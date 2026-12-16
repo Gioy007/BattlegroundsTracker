@@ -1,0 +1,67 @@
+# Battlegrounds Tracker
+
+A personal tracker for Hearthstone Battlegrounds that follows the game's log while you play and keeps your own history and statistics.
+
+## Language
+
+**Game**:
+A single Battlegrounds match, from hero pick to final **Placement**, played in one **Mode**. Only games seen through to the end count.
+_Avoid_: Match, partita, run
+
+**Mode**:
+The queue a **Game** was played in: Solo or Duos. Each mode has its own leaderboard, so their results are never mixed.
+_Avoid_: Game type, format
+
+**Placement**:
+Where you finished a **Game**: 1 to 8 in Solo, 1 to 4 (per team) in Duos.
+_Avoid_: Position, rank, posizione
+
+**Combat**:
+The fight between your board and one opponent's board at the end of each recruit turn.
+_Avoid_: Battle, fight, round
+
+**Last-seen board**:
+An opponent's board as it stood at your most recent **Combat** against them.
+_Avoid_: Ghost board, opponent history
+
+**Combat odds**:
+Your chances to win, tie or lose a **Combat**, shown only once that combat has started.
+_Avoid_: Simulation, prediction, Bob's Buddy
+
+**Rating**:
+Your Battlegrounds score in one **Mode**, as the game shows it; Solo and Duos each have their own.
+_Avoid_: MMR, rank, ELO
+
+**Session**:
+The **Games** you played in the last 12 hours, with your **Rating** at their start and now, per **Mode**.
+_Avoid_: Run, streak, today
+
+**Action**:
+A single move you make during a recruit turn: buy, sell, play, refresh, freeze, tier up, hero power or reposition.
+_Avoid_: Click, input, move
+
+**APM**:
+**Actions** per minute of recruit time in a **Game**; time spent in **Combat** does not count.
+_Avoid_: Speed, actions per minute of game
+
+## Minions
+
+**Tier**:
+The tavern level, 1 to 7, that decides which minions and **Tavern spells** the shop can offer; also the level a card belongs to.
+_Avoid_: Tavern tier, tech level, level
+
+**Tavern spell**:
+A spell the shop offers alongside minions, belonging to a **Tier** like they do.
+_Avoid_: Shop spell, BG spell
+
+**Tribe**:
+A minion type that can make up a lobby, such as Beast, Mech or Undead.
+_Avoid_: Race, minion type, subset
+
+**Lobby tribes**:
+The five **Tribes** whose minions can appear in a given **Game**.
+_Avoid_: Available races, active tribes
+
+**Golden**:
+The upgraded version of a minion you get by combining three copies of it.
+_Avoid_: Premium, tripled, gold
