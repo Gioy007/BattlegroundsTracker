@@ -1,6 +1,6 @@
 using BgTracker;
 
-public class PowerParserTests
+public class TrackerTests
 {
     const string Log = """
         D 22:17:30.0 GameState.DebugPrintPower() - CREATE_GAME
@@ -56,7 +56,7 @@ public class PowerParserTests
     public void ReportsPickTierCombatAndPlacement()
     {
         var events = new List<string>();
-        var parser = new PowerParser(events.Add);
+        var parser = new Tracker(events.Add);
         foreach (var line in Log.Split('\n')) parser.Feed(line.TrimEnd('\r'));
 
         Assert.Equal(

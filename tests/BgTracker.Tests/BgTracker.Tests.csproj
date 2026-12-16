@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\BgTracker\BgTracker.csproj" />
+    <ProjectReference Include="..\..\src\BgTracker.Core\BgTracker.Core.csproj" />
   </ItemGroup>
 
 </Project>

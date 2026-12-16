@@ -7,4 +7,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\BgTracker.Core\BgTracker.Core.csproj" />
+  </ItemGroup>
+
 </Project>

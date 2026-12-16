@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace BgTracker;
 
 /// <summary>Turns Power.log lines into readable Battlegrounds events.</summary>
-public sealed partial class PowerParser(Action<string> emit)
+public sealed partial class Tracker(Action<string> emit)
 {
     sealed class Entity
     {

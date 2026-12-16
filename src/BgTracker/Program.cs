@@ -5,7 +5,7 @@ using Microsoft.Win32;
 if (args.Length > 0)
 {
     // Replay a saved Power.log and exit.
-    var parser = new PowerParser(Console.WriteLine);
+    var parser = new Tracker(Console.WriteLine);
     var pending = new StringBuilder();
     using var reader = Open(args[0]);
     Pump(reader, pending, parser);
@@ -22,7 +22,7 @@ static StreamReader Open(string path) =>
     new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8);
 
 // Feeds every complete line; a trailing partial line waits in `pending` until the game finishes writing it.
-static void Pump(StreamReader reader, StringBuilder pending, PowerParser parser)
+static void Pump(StreamReader reader, StringBuilder pending, Tracker parser)
 {
     var buffer = new char[1 << 16];
     for (int n; (n = reader.Read(buffer)) > 0;)
@@ -43,7 +43,7 @@ static void Tail(string logsDir)
     Console.WriteLine($"In ascolto su {logsDir} (Ctrl+C per uscire)");
     string? path = null;
     StreamReader? reader = null;
-    var parser = new PowerParser(Console.WriteLine);
+    var parser = new Tracker(Console.WriteLine);
     var pending = new StringBuilder();
     var nextScan = DateTime.MinValue;
     while (true)
@@ -63,7 +63,7 @@ static void Tail(string logsDir)
             // shortcut: re-reads the whole session to rebuild state; if startup gets slow, seek back to the last CREATE_GAME like HDT does.
             reader?.Dispose();
             reader = Open(path);
-            parser = new PowerParser(Console.WriteLine);
+            parser = new Tracker(Console.WriteLine);
             pending.Clear();
             Console.WriteLine($"# {path}");
         }
