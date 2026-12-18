@@ -1,10 +1,13 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace BgTracker;
 
 /// <summary>The tracker core: reads Power.log lines and keeps the state of the current Battlegrounds Game.</summary>
 /// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
-public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
+/// <param name="gamesDir">Where completed Games are saved; without it nothing is saved.</param>
+/// <param name="sessionStart">When the log's session began, from its session folder: log lines carry only the time of day.</param>
+public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime sessionStart = default)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
@@ -24,10 +27,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, current, ourHero;
-    bool inGame;
+    bool inGame, spectating;
+    DateTime now = sessionStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
 
     // Only GameState lines: PowerTaskList repeats the same data later, as the client animates it.
-    [GeneratedRegex(@"^D [\d:.]+ GameState\.DebugPrint(Power|Game)\(\) - \s*(.*?)\s*$")] private static partial Regex LineRx();
+    [GeneratedRegex(@"^D (?<time>[\d:.]+) GameState\.DebugPrint(Power|Game)\(\) - \s*(.*?)\s*$")] private static partial Regex LineRx();
     [GeneratedRegex(@"^tag=(\S+) value=(\S*)$")] private static partial Regex TagRx();
     [GeneratedRegex(@"^TAG_CHANGE Entity=(.+?) tag=(\S+) value=(\S*)")] private static partial Regex TagChangeRx();
     [GeneratedRegex(@"^FULL_ENTITY - (?:Creating ID=(\d+)|Updating (.+?)) CardID=(\S*)$")] private static partial Regex FullEntityRx();
@@ -42,6 +46,9 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
         var m = LineRx().Match(line);
         if (!m.Success) return;
         var text = m.Groups[2].Value;
+        // Lines carry only the time of day: a time earlier than the previous line's means midnight has passed.
+        if (TimeSpan.TryParse(m.Groups["time"].Value, CultureInfo.InvariantCulture, out var time))
+            now = (time < now.TimeOfDay ? now.Date.AddDays(1) : now.Date) + time;
 
         if (m.Groups[1].Value == "Game")
         {
@@ -53,7 +60,10 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
             else if (text.StartsWith("BuildNumber=") && int.TryParse(text["BuildNumber=".Length..], out var b) && b != build)
-                Cards = loadCards?.Invoke(build = b) ?? Cards.None;
+            {
+                build = b;
+                Cards = loadCards?.Invoke(b) ?? Cards.None;
+            }
             return;
         }
 
@@ -61,8 +71,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
         {
             // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero; handle it when reconnects show up in real logs.
             entities.Clear(); playerNames.Clear();
-            ourHero = 0; inGame = false; Game = null;
+            ourHero = 0; inGame = false; Game = null; gameStart = now;
         }
+        // Spectator markers, as in "================== Start Spectator Game ==================".
+        else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
+        else if (text.Contains("End Spectator Mode")) spectating = false;
         else if (TagRx().Match(text) is { Success: true } t)
             Get(current).Tags[t.Groups[1].Value] = t.Groups[2].Value;
         else if (TagChangeRx().Match(text) is { Success: true } tc)
@@ -128,6 +141,9 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
             {
                 Game!.Placement = Get(ourHero).Int("PLAYER_LEADERBOARD_PLACE");
                 inGame = false;
+                // Saved only when seen from hero pick to end, and played by us.
+                if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
+                    History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).

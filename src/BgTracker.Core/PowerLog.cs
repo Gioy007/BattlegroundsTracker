@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32;
@@ -13,6 +14,14 @@ public static class PowerLog
         Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone", "InstallLocation", null) as string
             ?? throw new InvalidOperationException("Hearthstone not found in the registry."),
         "Logs");
+
+    /// <summary>When a log's game session began: from its folder's name (Hearthstone_yyyy_MM_dd_HH_mm_ss), else the folder's creation time.</summary>
+    public static DateTime SessionStart(string logPath)
+    {
+        var dir = Path.GetDirectoryName(logPath)!;
+        return DateTime.TryParseExact(Path.GetFileName(dir), "'Hearthstone_'yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
+            ? start : Directory.GetCreationTime(dir);
+    }
 
     /// <summary>Feeds every line of a saved Power.log.</summary>
     public static void Replay(string path, Action<string> feed)
