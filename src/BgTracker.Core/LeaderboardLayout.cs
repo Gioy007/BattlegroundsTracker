@@ -9,7 +9,8 @@ public static class LeaderboardLayout
     /// <summary>The bounds of a portrait in the client area, the top one being 0.</summary>
     public static (double Left, double Top, double Width, double Height) Portrait(int index, double width, double height, Mode mode)
     {
-        // Shares of the client height: Solo measured on the client, Duos taken from HDT (eight smaller portraits, a gap between teams).
+        // Shares of the client height, measured on the Solo client; Duos has eight smaller portraits with a gap between teams.
+        // shortcut: the Duos shares come from HDT and were never measured here, measure them on the Duos client when a hover picks the wrong portrait.
         var gaps = mode == Mode.Duos ? 0.137 : 0;
         var portrait = 0.69 * (1 - gaps) / 8;
         var top = 0.15 + index * portrait + index / 2 * (0.69 * gaps / 3);

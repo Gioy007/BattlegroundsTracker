@@ -25,14 +25,16 @@ static class Program
         var cardsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
         var gamesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
         using var http = new HttpClient();
-        // Reads run on the log follower: at a Game's end the Rating after can hold it up to 15 s, while the game receives it.
+        // shortcut: reads run on the log follower, so at a Game's end the Rating after holds it up to 15 s while the game receives it,
+        // move that read off the follower if the overlay visibly lags after Games.
         var memory = new MemoryReader();
         Tracker NewTracker(string logPath) =>
             new(build => Cards.Load(build, cardsDir, http), gamesDir, PowerLog.LaunchStart(logPath), memory, liveFrom: DateTime.Now);
 
         // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
         // or, before the log's first Game, from the newest saved Game's build.
-        // shortcut: a Game that leaves the 12 hours while the panel is up stays in the Session until the next Game ends; refresh on a timer if that matters.
+        // shortcut: a Game that leaves the 12 hours while the panel is up stays in the Session until the panel shows again,
+        // refresh it on a timer if the panel gets left up for hours between Games.
         void ShowSessionPanel(Cards cards)
         {
             var games = History.Load(gamesDir, DateTime.Now);

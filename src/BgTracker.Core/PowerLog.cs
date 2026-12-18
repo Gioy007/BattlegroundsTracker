@@ -57,7 +57,7 @@ public static class PowerLog
             }
             if (path != null && (reader == null || reader.BaseStream.Length < reader.BaseStream.Position))
             {
-                // shortcut: re-reads the whole log to rebuild state; if startup gets slow, seek back to the last CREATE_GAME like HDT does.
+                // shortcut: re-reads the whole log to rebuild state, seek back to the last CREATE_GAME like HDT does once catching up takes seconds.
                 reader?.Dispose();
                 reader = Open(path);
                 pending.Clear();

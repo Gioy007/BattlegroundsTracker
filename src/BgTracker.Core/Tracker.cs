@@ -82,7 +82,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
         if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.ReadRating(Game!.Mode)), true);
         // The Lobby tribes are read once, at the first live line from hero pick on: the log's take over only if that fails.
-        // shortcut: no retry if the game hasn't filled them in yet at that moment; retry each turn if live checks show it.
+        // shortcut: no retry if the game hasn't filled them in yet at that moment, retry each turn if live Games still list every Tribe after the pick.
         if (inGame && ourHero != 0 && !lobbyTribesRead && now >= liveFrom)
         {
             lobbyTribesRead = true;
@@ -114,7 +114,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
         if (text == "CREATE_GAME")
         {
-            // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero; handle it when reconnects show up in real logs.
+            // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero, handle it when reconnects show up in real logs.
             entities.Clear(); playerNames.Clear(); tribesSeen.Clear();
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
@@ -199,6 +199,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     };
 
     // The game's race IDs (TAG_RACE, as in HearthSim's enums) of the Battlegrounds Tribes, named as in cards.json's races.
+    // shortcut: one ID missing here makes the tracker drop memory's Lobby tribes for the log's, add it when a patch brings a new Tribe.
     static readonly Dictionary<int, string> Races = new()
     {
         [11] = "UNDEAD", [14] = "MURLOC", [15] = "DEMON", [17] = "MECHANICAL", [18] = "ELEMENTAL",
@@ -223,7 +224,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     // One portrait per player: the first hero with a place, since a hero that dies gets a copy with its place too.
     // Duos teammates share their team's place, so they end up next to each other.
-    // shortcut: teammates keep the order their heroes were created in, unverified against the Duos client; calibrate it there.
+    // shortcut: teammates keep the order their heroes were created in, unverified on the Duos client, check it there when a hover shows the wrong board.
     void UpdateLeaderboard()
     {
         var us = Player(dummy: false);
