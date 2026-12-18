@@ -10,8 +10,8 @@ public class RatingTests : IDisposable
     // Scripted memory readings: your Rating per Mode now, and the one the game receives when a Game ends.
     sealed class Ratings(int? solo = null, int? duos = null, int? after = null) : IMemoryReader
     {
-        public int? Read(Mode mode) => mode == Mode.Duos ? duos : solo;
-        public int? ReadAfterGame() => after;
+        public int? ReadRating(Mode mode) => mode == Mode.Duos ? duos : solo;
+        public int? ReadRatingAfterGame() => after;
         public IReadOnlyList<int>? ReadLobbyTribes() => null;
     }
 
@@ -27,8 +27,8 @@ public class RatingTests : IDisposable
     // What the memory reader does when Hearthstone isn't running or an update moved its data.
     sealed class BrokenReader : IMemoryReader
     {
-        public int? Read(Mode mode) => throw new InvalidOperationException("Hearthstone is not running.");
-        public int? ReadAfterGame() => throw new ArgumentException("Field '_NewRating' does not exist.");
+        public int? ReadRating(Mode mode) => throw new InvalidOperationException("Hearthstone is not running.");
+        public int? ReadRatingAfterGame() => throw new ArgumentException("Field '_NewRating' does not exist.");
         public IReadOnlyList<int>? ReadLobbyTribes() => throw new InvalidOperationException("Hearthstone is not running.");
     }
 

@@ -138,8 +138,8 @@ public class TierListTests
     // Scripted memory readings: the Lobby tribes as the game holds them, a list of race IDs (TAG_RACE); no Rating.
     sealed class Memory(Func<IReadOnlyList<int>?> lobbyTribes) : IMemoryReader
     {
-        public int? Read(Mode mode) => null;
-        public int? ReadAfterGame() => null;
+        public int? ReadRating(Mode mode) => null;
+        public int? ReadRatingAfterGame() => null;
         public IReadOnlyList<int>? ReadLobbyTribes() => lobbyTribes();
     }
 

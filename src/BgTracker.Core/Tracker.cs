@@ -30,7 +30,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
-    int gameEntity, current, ourHero, actions;
+    int gameEntity, currentEntity, ourHero, actions;
     int? ratingBefore;
     bool inGame, spectating, ratingBeforeRead, lobbyTribesRead;
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
@@ -76,7 +76,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
-        if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.Read(Game!.Mode)), true);
+        if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.ReadRating(Game!.Mode)), true);
         // The Lobby tribes are read once, at the first live line from hero pick on; if that fails, the log's take over.
         // shortcut: no retry if the game hasn't filled them in yet at that moment; retry each turn if live checks show it.
         if (inGame && ourHero != 0 && !lobbyTribesRead && now >= liveFrom)
@@ -116,8 +116,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         else if (text.Contains("End Spectator Mode")) spectating = false;
         else if (TagRx().Match(text) is { Success: true } t)
         {
-            Get(current).Tags[t.Groups[1].Value] = t.Groups[2].Value;
-            SeeTribe(current, t.Groups[1].Value, t.Groups[2].Value);
+            Get(currentEntity).Tags[t.Groups[1].Value] = t.Groups[2].Value;
+            SeeTribe(currentEntity, t.Groups[1].Value, t.Groups[2].Value);
         }
         else if (TagChangeRx().Match(text) is { Success: true } tc)
         {
@@ -130,20 +130,20 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)
         {
-            current = fe.Groups[1].Success ? int.Parse(fe.Groups[1].Value) : Resolve(fe.Groups[2].Value);
-            Get(current).CardId = fe.Groups[3].Value;
+            currentEntity = fe.Groups[1].Success ? int.Parse(fe.Groups[1].Value) : Resolve(fe.Groups[2].Value);
+            Get(currentEntity).CardId = fe.Groups[3].Value;
         }
         else if (ShowEntityRx().Match(text) is { Success: true } se)
         {
-            current = Resolve(se.Groups[1].Value);
-            Get(current).CardId = se.Groups[2].Value;
+            currentEntity = Resolve(se.Groups[1].Value);
+            Get(currentEntity).CardId = se.Groups[2].Value;
         }
         else if (HideEntityRx().Match(text) is { Success: true } he)
             Get(Resolve(he.Groups[1].Value)).Tags[he.Groups[2].Value] = he.Groups[3].Value;
         else if (HeaderRx().Match(text) is { Success: true } h)
         {
-            current = int.Parse(h.Groups[1].Value);
-            if (text.StartsWith("GameEntity")) gameEntity = current;
+            currentEntity = int.Parse(h.Groups[1].Value);
+            if (text.StartsWith("GameEntity")) gameEntity = currentEntity;
         }
         else if (InCombat() && text.StartsWith("BLOCK_START BlockType=ATTACK"))
             SeeOpponentBoard();
@@ -252,7 +252,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
                     History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
-                        ratingBefore, ReadMemory(r => r.ReadAfterGame())));
+                        ratingBefore, ReadMemory(r => r.ReadRatingAfterGame())));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).

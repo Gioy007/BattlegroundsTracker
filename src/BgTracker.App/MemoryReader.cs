@@ -14,7 +14,7 @@ sealed class MemoryReader : IMemoryReader
     IAssemblyImage? image;
     int processId;
 
-    public int? Read(Mode mode)
+    public int? ReadRating(Mode mode)
     {
         foreach (var value in Service("NetCache")?["m_netCache"]?["valueSlots"] ?? Array.Empty<object>())
             if (value?.TypeDefinition.Name == "NetCacheBaconRatingInfo")
@@ -22,7 +22,7 @@ sealed class MemoryReader : IMemoryReader
         return null;
     }
 
-    public int? ReadAfterGame()
+    public int? ReadRatingAfterGame()
     {
         // The game receives the new Rating a moment after the Game ends: wait for it like Firestone does, 10 tries 1.5 s apart.
         for (var attempt = 0; attempt < 10; attempt++, Thread.Sleep(1500))

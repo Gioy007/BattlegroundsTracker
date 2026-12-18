@@ -55,7 +55,7 @@ sealed class LastSeenBoardPanel : Border
         if (hero == shown) return;
         shown = hero;
         // Us and our Duos teammate: nothing the game doesn't already show.
-        if (hero is not { Opponent: true })
+        if (hero is not { IsOpponent: true })
         {
             Visibility = Visibility.Collapsed;
             return;

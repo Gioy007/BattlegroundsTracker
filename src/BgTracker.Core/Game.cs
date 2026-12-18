@@ -11,10 +11,10 @@ public sealed record Minion(string CardId, int Attack, int Health, bool Golden);
 public sealed record LastSeenBoard(string Hero, int Turn, IReadOnlyList<Minion> Minions);
 
 /// <summary>
-/// A hero on the in-game leaderboard. Opponent is false for us and our Duos teammate;
+/// A hero on the in-game leaderboard. IsOpponent is false for us and our Duos teammate;
 /// Board is an opponent's Last-seen board, null until we fight them.
 /// </summary>
-public sealed record LeaderboardHero(string Hero, bool Opponent, LastSeenBoard? Board);
+public sealed record LeaderboardHero(string Hero, bool IsOpponent, LastSeenBoard? Board);
 
 /// <summary>The current Battlegrounds Game, as far as the log has shown it.</summary>
 public sealed class Game(Mode mode)

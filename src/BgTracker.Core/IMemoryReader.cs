@@ -7,10 +7,10 @@ namespace BgTracker;
 public interface IMemoryReader
 {
     /// <summary>Your Rating in a Mode, as the game holds it now.</summary>
-    int? Read(Mode mode);
+    int? ReadRating(Mode mode);
 
     /// <summary>Your Rating after the Game that just ended, once the game has received it.</summary>
-    int? ReadAfterGame();
+    int? ReadRatingAfterGame();
 
     /// <summary>The current Game's Lobby tribes, as the game's race IDs (TAG_RACE).</summary>
     IReadOnlyList<int>? ReadLobbyTribes();

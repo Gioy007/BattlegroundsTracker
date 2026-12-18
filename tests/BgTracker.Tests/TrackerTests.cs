@@ -414,7 +414,7 @@ public class TrackerTests
         var game = Replay(SoloLeaderboard)!;
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], game.Leaderboard.Select(h => h.Hero));
-        Assert.Equal([true, true, false, true], game.Leaderboard.Select(h => h.Opponent));
+        Assert.Equal([true, true, false, true], game.Leaderboard.Select(h => h.IsOpponent));
     }
 
     [Fact]
@@ -495,7 +495,7 @@ public class TrackerTests
             """, TeammateFightsFirst, CombatAgainstTeamOnTurn3)!;
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_T", "HERO_E", "HERO_F"], game.Leaderboard.Select(h => h.Hero));
-        Assert.Equal([true, true, false, false, true, true], game.Leaderboard.Select(h => h.Opponent));
+        Assert.Equal([true, true, false, false, true, true], game.Leaderboard.Select(h => h.IsOpponent));
         Assert.Equal([3, 3, null, null, null, null], game.Leaderboard.Select(h => h.Board?.Turn));
     }
 

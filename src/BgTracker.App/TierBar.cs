@@ -18,7 +18,7 @@ sealed class TierBar : StackPanel
     readonly Border list = new() { Background = Dark, Padding = new Thickness(8), Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
     readonly DispatcherTimer goldenDelay = new() { Interval = TimeSpan.FromSeconds(0.4) };
     IReadOnlyList<TierGroup>[]? lists;
-    bool pending;
+    bool lobbyTribesUnknown;
     int open; // the Tier whose list is open; 0 for none
     TextBlock? hovered;
     (Game?, IReadOnlyList<string>?, Cards?) shown; // what Follow last sent, on the follower's thread
@@ -61,10 +61,10 @@ sealed class TierBar : StackPanel
         if (now == shown) return;
         shown = now;
         var lists = game is null ? null : Enumerable.Range(1, 7).Select(tracker.TierList).ToArray();
-        var pending = game?.LobbyTribes is null;
+        var lobbyTribesUnknown = game?.LobbyTribes is null;
         Dispatcher.InvokeAsync(() =>
         {
-            (this.lists, this.pending) = (lists, pending);
+            (this.lists, this.lobbyTribesUnknown) = (lists, lobbyTribesUnknown);
             Visibility = lists is null ? Visibility.Collapsed : Visibility.Visible;
             Open(lists is null ? 0 : open);
         });
@@ -79,7 +79,7 @@ sealed class TierBar : StackPanel
         var groups = lists![tier - 1];
         var content = new StackPanel();
         if (groups.Count == 0) content.Children.Add(Note("No card data for this game build."));
-        else if (pending) content.Children.Add(Note("Lobby tribes not known yet: every Tribe is listed."));
+        else if (lobbyTribesUnknown) content.Children.Add(Note("Lobby tribes not known yet: every Tribe is listed."));
         var columns = new WrapPanel { MaxWidth = 1800 };
         foreach (var group in groups)
         {
