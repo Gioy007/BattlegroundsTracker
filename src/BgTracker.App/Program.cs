@@ -26,9 +26,9 @@ static class Program
         var gamesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
         using var http = new HttpClient();
         // Reads run on the log follower: at a Game's end the Rating after can hold it up to 15 s, while the game receives it.
-        var ratings = new MemoryRatingReader();
+        var memory = new MemoryReader();
         Tracker NewTracker(string logPath) =>
-            new(build => Cards.Load(build, cardsDir, http), gamesDir, PowerLog.SessionStart(logPath), ratings, liveFrom: DateTime.Now);
+            new(build => Cards.Load(build, cardsDir, http), gamesDir, PowerLog.SessionStart(logPath), memory, liveFrom: DateTime.Now);
 
         // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
         // or, before this session's first Game, from the newest saved Game's build.

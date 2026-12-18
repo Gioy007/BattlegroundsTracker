@@ -1,0 +1,17 @@
+namespace BgTracker;
+
+/// <summary>
+/// Reads your Rating and the Lobby tribes from the game's memory, read-only (ADR 0002).
+/// A read that fails (game not running, offsets changed by an update) gives null or throws: the value is then unknown.
+/// </summary>
+public interface IMemoryReader
+{
+    /// <summary>Your Rating in a Mode, as the game holds it now.</summary>
+    int? Read(Mode mode);
+
+    /// <summary>Your Rating after the Game that just ended, once the game has received it.</summary>
+    int? ReadAfterGame();
+
+    /// <summary>The current Game's Lobby tribes, as the game's race IDs (TAG_RACE).</summary>
+    IReadOnlyList<int>? ReadLobbyTribes();
+}

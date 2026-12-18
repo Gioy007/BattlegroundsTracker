@@ -8,10 +8,11 @@ public class RatingTests : IDisposable
     public void Dispose() => Directory.Delete(gamesDir, recursive: true);
 
     // Scripted memory readings: your Rating per Mode now, and the one the game receives when a Game ends.
-    sealed class Ratings(int? solo = null, int? duos = null, int? after = null) : IRatingReader
+    sealed class Ratings(int? solo = null, int? duos = null, int? after = null) : IMemoryReader
     {
         public int? Read(Mode mode) => mode == Mode.Duos ? duos : solo;
         public int? ReadAfterGame() => after;
+        public IReadOnlyList<int>? ReadLobbyTribes() => null;
     }
 
     [Fact]
@@ -24,10 +25,11 @@ public class RatingTests : IDisposable
     }
 
     // What the memory reader does when Hearthstone isn't running or an update moved its data.
-    sealed class BrokenReader : IRatingReader
+    sealed class BrokenReader : IMemoryReader
     {
         public int? Read(Mode mode) => throw new InvalidOperationException("Hearthstone is not running.");
         public int? ReadAfterGame() => throw new ArgumentException("Field '_NewRating' does not exist.");
+        public IReadOnlyList<int>? ReadLobbyTribes() => throw new InvalidOperationException("Hearthstone is not running.");
     }
 
     [Fact]
@@ -83,11 +85,11 @@ public class RatingTests : IDisposable
 
     GameRecord SavedGame() => Assert.Single(History.Load(gamesDir, now: new(2026, 12, 14, 1, 0, 0)).Session);
 
-    void Replay(IRatingReader ratings, params string[] excerpts) => Replay(ratings, liveFrom: default, excerpts);
+    void Replay(IMemoryReader ratings, params string[] excerpts) => Replay(ratings, liveFrom: default, excerpts);
 
-    void Replay(IRatingReader ratings, DateTime liveFrom, params string[] excerpts)
+    void Replay(IMemoryReader ratings, DateTime liveFrom, params string[] excerpts)
     {
-        var tracker = new Tracker(gamesDir: gamesDir, sessionStart: SessionStart, ratings: ratings, liveFrom: liveFrom);
+        var tracker = new Tracker(gamesDir: gamesDir, sessionStart: SessionStart, memory: ratings, liveFrom: liveFrom);
         foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
     }
 }

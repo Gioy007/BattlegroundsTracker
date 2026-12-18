@@ -4,11 +4,11 @@ using HackF5.UnitySpy;
 namespace BgTracker;
 
 /// <summary>
-/// Reads your Rating from Hearthstone's memory with Firestone's UnitySpy fork, strictly read-only (ADR 0002).
+/// Reads your Rating and the Lobby tribes from Hearthstone's memory with Firestone's UnitySpy fork, strictly read-only (ADR 0002).
 /// The object paths are those of Firestone's HearthstoneImage and BattlegroundsInfoReader (unity-spy-.net4.5, MIT, at 71d31783).
-/// Any failure throws, and the tracker core shows the Rating as unknown.
+/// Any failure throws, and the tracker core shows the Rating as unknown and takes the Lobby tribes from the log.
 /// </summary>
-sealed class MemoryRatingReader : IRatingReader
+sealed class MemoryReader : IMemoryReader
 {
     // The game's Assembly-CSharp, built once per game process: building it walks every loaded class, which takes a while.
     IAssemblyImage? image;
@@ -31,6 +31,17 @@ sealed class MemoryRatingReader : IRatingReader
             if (rating != null) return rating;
         }
         return null;
+    }
+
+    public IReadOnlyList<int>? ReadLobbyTribes()
+    {
+        var races = Image()["GameState"]?["s_instance"]?["m_availableRacesInBattlegroundsExcludingAmalgam"];
+        if (races == null) return null;
+        int count = races["_size"];
+        var items = races["_items"];
+        var tribes = new List<int>();
+        for (var i = 0; i < count; i++) tribes.Add(items[i]);
+        return tribes;
     }
 
     // A service from the game's service locator, found by its type name.

@@ -129,6 +129,74 @@ public class TierListTests
         ], Describe(tracker.TierList(3)));
     }
 
+    // The pick, and the next line as in the real logs.
+    const string Pick = """
+        D 22:17:45.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Me#1234 tag=HERO_ENTITY value=83
+        D 22:17:45.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Kel'Thuzad id=83 zone=HAND zonePos=3 cardId=TB_BaconShop_HERO_KelThuzad player=3] tag=PLAYER_ID value=3
+        """;
+
+    // Scripted memory readings: the Lobby tribes as the game holds them, a list of race IDs (TAG_RACE); no Rating.
+    sealed class Memory(Func<IReadOnlyList<int>?> lobbyTribes) : IMemoryReader
+    {
+        public int? Read(Mode mode) => null;
+        public int? ReadAfterGame() => null;
+        public IReadOnlyList<int>? ReadLobbyTribes() => lobbyTribes();
+    }
+
+    // Undead, Murloc, Mech, Beast and Pirate.
+    static readonly Memory MemoryTribes = new(() => [11, 14, 17, 20, 23]);
+
+    [Fact]
+    public void FromHeroPickTheListHoldsTheLobbyTribesReadFromMemory()
+    {
+        var tracker = Replay(MemoryTribes, default, Lobby("GT_BATTLEGROUNDS"), Pick);
+
+        Assert.Equal(["BEAST", "MECHANICAL", "MURLOC", "PIRATE", "UNDEAD"], tracker.Game!.LobbyTribes);
+        Assert.Equal([
+            "Beast: Treasure Parrot 5/5",
+            "Mech: Bot Launcher 3/1",
+            "Murloc: Greymist Infiltrator 4/6",
+            "Pirate: Timecap'n Hooktail 1/4, Treasure Parrot 5/5",
+            "Neutral: Iron Groundskeeper 2/2",
+            "Tavern spells: Shiny Ring",
+        ], Describe(tracker.TierList(3)));
+    }
+
+    [Fact]
+    public void ATrackerStartedAfterHeroPickReadsTheLobbyTribesFromMemoryAtItsFirstLiveLine()
+    {
+        // Started at 22:30: memory shows only the present, so it isn't read for the log's past.
+        var tracker = Replay(MemoryTribes, new(2026, 12, 13, 22, 30, 0), Lobby("GT_BATTLEGROUNDS"), Pick, FirstShop);
+        Assert.Null(tracker.Game!.LobbyTribes);
+
+        Feed(tracker, "D 22:30:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=7");
+        Assert.Equal(["BEAST", "MECHANICAL", "MURLOC", "PIRATE", "UNDEAD"], tracker.Game!.LobbyTribes);
+    }
+
+    // What the memory reader gives when Hearthstone isn't running or an update moved its data, when the game holds
+    // no Lobby tribes, or when an update brings a Tribe the tracker doesn't know (126, Aberration, isn't one yet).
+    [Theory]
+    [InlineData("broken")]
+    [InlineData("missing")]
+    [InlineData("empty")]
+    [InlineData("unknown tribe")]
+    public void WhenMemoryCantGiveTheLobbyTribesTheListFallsBackOnTheLogs(string reading)
+    {
+        var memory = new Memory(reading switch
+        {
+            "broken" => () => throw new ArgumentException("Field 'm_availableRacesInBattlegroundsExcludingAmalgam' does not exist."),
+            "missing" => () => null,
+            "empty" => () => [],
+            _ => () => [11, 14, 17, 20, 126],
+        });
+
+        var tracker = Replay(memory, default, Lobby("GT_BATTLEGROUNDS"), Pick);
+        Assert.Null(tracker.Game!.LobbyTribes);
+
+        Feed(tracker, FirstShop, LaterShops);
+        Assert.Equal(["DRAGON", "MECHANICAL", "PIRATE", "QUILBOAR", "UNDEAD"], tracker.Game!.LobbyTribes);
+    }
+
     [Fact]
     public void AMinionInTheListLinksToItsGoldenVersion()
     {
@@ -140,11 +208,18 @@ public class TierListTests
     static string[] Describe(IReadOnlyList<TierGroup> list) => [.. list.Select(group =>
         $"{group.Name}: {string.Join(", ", group.Cards.Select(c => c.IsPoolSpell ? c.Name : $"{c.Name} {c.Attack}/{c.Health}"))}")];
 
-    static Tracker Replay(params string[] excerpts)
+    static Tracker Replay(params string[] excerpts) => Replay(null, default, excerpts);
+
+    static Tracker Replay(IMemoryReader? memory, DateTime liveFrom, params string[] excerpts)
     {
-        var tracker = new Tracker(_ => Fixture());
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
+        var tracker = new Tracker(_ => Fixture(), sessionStart: new(2026, 12, 13, 22, 0, 0), memory: memory, liveFrom: liveFrom);
+        Feed(tracker, excerpts);
         return tracker;
+    }
+
+    static void Feed(Tracker tracker, params string[] excerpts)
+    {
+        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
     }
 
     static Cards Fixture()

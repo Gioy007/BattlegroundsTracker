@@ -7,10 +7,11 @@ namespace BgTracker;
 /// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
 /// <param name="gamesDir">Where completed Games are saved; without it nothing is saved.</param>
 /// <param name="sessionStart">When the log's session began, from its session folder: log lines carry only the time of day.</param>
-/// <param name="ratings">Reads your Rating from the game's memory; without it the Rating is unknown.</param>
+/// <param name="memory">Reads your Rating and the Lobby tribes from the game's memory; without it the Rating is unknown
+/// and the Lobby tribes come from the log.</param>
 /// <param name="liveFrom">When the tracker started: lines logged from then on are live, the earlier ones are the log's past.</param>
 public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime sessionStart = default,
-    IRatingReader? ratings = null, DateTime liveFrom = default)
+    IMemoryReader? memory = null, DateTime liveFrom = default)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
@@ -31,7 +32,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, current, ourHero, actions;
     int? ratingBefore;
-    bool inGame, spectating, ratingBeforeRead;
+    bool inGame, spectating, ratingBeforeRead, lobbyTribesRead;
     DateTime now = sessionStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
     DateTime? recruitStart; // set while a recruit phase is on screen
     TimeSpan recruitTime; // of the recruit phases already over
@@ -75,7 +76,15 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
-        if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadRating(r => r.Read(Game!.Mode)), true);
+        if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.Read(Game!.Mode)), true);
+        // The Lobby tribes are read once, at the first live line from hero pick on; if that fails, the log's take over.
+        // shortcut: no retry if the game hasn't filled them in yet at that moment; retry each turn if live checks show it.
+        if (inGame && ourHero != 0 && !lobbyTribesRead && now >= liveFrom)
+        {
+            lobbyTribesRead = true;
+            if (ReadMemory(r => r.ReadLobbyTribes()) is { Count: > 0 } races && races.All(Races.ContainsKey))
+                Game!.LobbyTribes = [.. races.Select(race => Races[race]).Order()];
+        }
 
         if (source == "GameState.DebugPrintGame")
         {
@@ -83,7 +92,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             {
                 inGame = text.StartsWith("GameType=GT_BATTLEGROUNDS");
                 if (inGame) Game = new(text.Contains("_DUO") ? Mode.Duos : Mode.Solo);
-                (ratingBefore, ratingBeforeRead) = (null, false);
+                (ratingBefore, ratingBeforeRead, lobbyTribesRead) = (null, false, false);
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
@@ -140,12 +149,12 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             SeeOpponentBoard();
     }
 
-    // A memory reader breaks with game updates: its failure leaves the Rating unknown and never takes the tracker down.
+    // A memory reader breaks with game updates: its failure leaves the value unknown and never takes the tracker down.
     // Memory shows only the present, so it is read for live lines only, not for the log's past.
-    int? ReadRating(Func<IRatingReader, int?> read)
+    T? ReadMemory<T>(Func<IMemoryReader, T> read)
     {
-        try { return ratings is null || now < liveFrom ? null : read(ratings); }
-        catch (Exception) { return null; }
+        try { return memory is null || now < liveFrom ? default : read(memory); }
+        catch (Exception) { return default; }
     }
 
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
@@ -177,6 +186,13 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     static string? Tribe(string subset) => subset switch
     {
         "MECH" => "MECHANICAL", "QUILLBOAR" => "QUILBOAR", "ELEMENTALS" => "ELEMENTAL", "ALL" or "TOTEM" => null, _ => subset,
+    };
+
+    // The game's race IDs (TAG_RACE, as in HearthSim's enums) of the Battlegrounds Tribes, named as in cards.json's races.
+    static readonly Dictionary<int, string> Races = new()
+    {
+        [11] = "UNDEAD", [14] = "MURLOC", [15] = "DEMON", [17] = "MECHANICAL", [18] = "ELEMENTAL",
+        [20] = "BEAST", [23] = "PIRATE", [24] = "DRAGON", [43] = "QUILBOAR", [92] = "NAGA",
     };
 
     // Records the board of the opponent now fighting, once per Combat, before their first attack.
@@ -236,7 +252,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
                     History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
-                        ratingBefore, ReadRating(r => r.ReadAfterGame())));
+                        ratingBefore, ReadMemory(r => r.ReadAfterGame())));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).
