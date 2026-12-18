@@ -3,10 +3,15 @@ using System.Text.RegularExpressions;
 namespace BgTracker;
 
 /// <summary>The tracker core: reads Power.log lines and keeps the state of the current Battlegrounds Game.</summary>
-public sealed partial class Tracker
+/// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
+public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
+
+    /// <summary>Card data of the game build in the log.</summary>
+    public Cards Cards { get; private set; } = Cards.None;
+    int build;
 
     sealed class Entity
     {
@@ -47,6 +52,8 @@ public sealed partial class Tracker
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
+            else if (text.StartsWith("BuildNumber=") && int.TryParse(text["BuildNumber=".Length..], out var b) && b != build)
+                Cards = loadCards?.Invoke(build = b) ?? Cards.None;
             return;
         }
 

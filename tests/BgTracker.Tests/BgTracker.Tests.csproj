@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- A few real cards from HearthstoneJSON's enUS cards.json, build 258741. -->
+    <None Include="cards.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\BgTracker.Core\BgTracker.Core.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,9 @@
+[
+  {"cardClass":"NEUTRAL","dbfId":59194,"health":0,"id":"TB_BaconShop_HERO_KelThuzad","mechanics":["CANT_BE_DESTROYED"],"name":"Kel'Thuzad","set":"BATTLEGROUNDS","type":"HERO"},
+  {"attack":1,"battlegroundsPremiumDbfId":103677,"classes":["ROGUE","WARRIOR"],"cost":0,"dbfId":103676,"elite":true,"health":4,"id":"BG27_005","isBattlegroundsPoolMinion":true,"mechanics":["TRIGGER_VISUAL"],"name":"Timecap'n Hooktail","race":"PIRATE","races":["DRAGON","PIRATE"],"set":"BATTLEGROUNDS","techLevel":3,"type":"MINION"},
+  {"attack":2,"battlegroundsNormalDbfId":103676,"classes":["ROGUE","WARRIOR"],"cost":0,"dbfId":103677,"elite":true,"health":8,"id":"BG27_005_G","mechanics":["TRIGGER_VISUAL"],"name":"Timecap'n Hooktail","race":"PIRATE","races":["DRAGON","PIRATE"],"set":"BATTLEGROUNDS","techLevel":3,"type":"MINION"},
+  {"attack":5,"battlegroundsPremiumDbfId":86994,"cardClass":"NEUTRAL","cost":0,"dbfId":86783,"health":5,"id":"BG22_402","isBattlegroundsPoolMinion":true,"mechanics":["START_OF_COMBAT","TRIGGER_VISUAL","VENOMOUS"],"name":"Mantid Queen","set":"BATTLEGROUNDS","techLevel":6,"type":"MINION"},
+  {"cardClass":"NEUTRAL","cost":2,"dbfId":109230,"id":"BG28_168","isBattlegroundsPoolSpell":true,"name":"Shiny Ring","set":"BATTLEGROUNDS","spellSchool":"TAVERN","techLevel":3,"type":"BATTLEGROUND_SPELL"},
+  {"cardClass":"NEUTRAL","cost":3,"dbfId":104027,"id":"BG28_509","isBattlegroundsPoolSpell":false,"name":"Brann's Blessing","referencedTags":["BATTLECRY"],"set":"BATTLEGROUNDS","spellSchool":"TAVERN","techLevel":4,"type":"BATTLEGROUND_SPELL"},
+  {"attack":5,"battlegroundsPremiumDbfId":117327,"cardClass":"MAGE","cost":0,"dbfId":117326,"health":1,"id":"BGDUO31_201","isBattlegroundsDuosExclusive":true,"isBattlegroundsPoolMinion":true,"mechanics":["END_OF_TURN_TRIGGER"],"name":"Gathering Stormer","race":"ELEMENTAL","races":["ELEMENTAL"],"set":"BATTLEGROUNDS","techLevel":2,"type":"MINION"}
+]
