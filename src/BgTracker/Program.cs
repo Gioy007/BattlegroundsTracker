@@ -1,14 +1,13 @@
 using BgTracker;
 
 var cardsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
-var gamesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
 using var http = new HttpClient();
 Tracker NewTracker(string logPath) => new(build =>
 {
     var cards = Cards.Load(build, cardsDir, http);
     Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs" : $"# Card data for build {build}");
     return cards;
-}, gamesDir, PowerLog.LaunchStart(logPath));
+}, launchStart: PowerLog.LaunchStart(logPath));
 
 var tracker = new Tracker(); // replaced by the log's own tracker before its first line
 var report = new Report();
@@ -16,7 +15,7 @@ Action<string> feed = line => { tracker.Feed(line); report.Print(tracker); };
 
 if (args.Length > 0)
 {
-    // Replay a saved Power.log, saving its completed Games, and exit.
+    // Replay a saved Power.log and exit. Only the app saves Games: importing old logs is out of scope.
     tracker = NewTracker(args[0]);
     PowerLog.Replay(args[0], feed);
     return;
