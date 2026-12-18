@@ -20,7 +20,7 @@ sealed class SessionPanel : Border
         BorderThickness = new Thickness(2);
         CornerRadius = new CornerRadius(6);
         Padding = new Thickness(12, 8, 12, 8);
-        Width = 470;
+        Width = 560;
         MaxHeight = 640;
         Visibility = Visibility.Collapsed;
         Child = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -42,12 +42,12 @@ sealed class SessionPanel : Border
         foreach (var game in games.Older) rows.Children.Add(Row(game, "MMM d, HH:mm", cards));
     }
 
-    // Hero, Mode, Placement and end time, in fixed columns that line up across rows; the hero's name takes the width left.
+    // Hero, Mode, Placement, APM and end time, in fixed columns that line up across rows; the hero's name takes the width left.
     static Grid Row(GameRecord game, string timeFormat, Cards cards)
     {
         var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        string[] cells = [cards.Name(game.Hero), game.Mode.ToString(), Ordinal(game.Placement), game.End.ToString(timeFormat, CultureInfo.InvariantCulture)];
-        double[] widths = [0, 64, 50, 128];
+        string[] cells = [cards.Name(game.Hero), game.Mode.ToString(), Ordinal(game.Placement), game.Apm is { } apm ? $"{apm} APM" : "", game.End.ToString(timeFormat, CultureInfo.InvariantCulture)];
+        double[] widths = [0, 64, 50, 76, 128];
         for (var i = 0; i < cells.Length; i++)
         {
             row.ColumnDefinitions.Add(new() { Width = i == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(widths[i]) });

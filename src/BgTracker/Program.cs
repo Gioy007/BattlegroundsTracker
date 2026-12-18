@@ -66,6 +66,6 @@ sealed class Report
             var minions = board.Minions.Select(m => $"{cards.Name(m.CardId)} {m.Attack}/{m.Health}{(m.Golden ? " golden" : "")}");
             Console.WriteLine($"  Last-seen board of {cards.Name(board.Hero)} (turn {board.Turn}): {(board.Minions.Count == 0 ? "empty" : string.Join(", ", minions))}");
         }
-        if (now.Placement != placement) Console.WriteLine($"Game over: Placement {placement = now.Placement}");
+        if (now.Placement != placement) Console.WriteLine($"Game over: Placement {placement = now.Placement}, {now.Apm} APM");
     }
 }

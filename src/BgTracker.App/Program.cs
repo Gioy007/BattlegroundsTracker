@@ -40,7 +40,7 @@ static class Program
         new Thread(() =>
         {
             var tracker = new Tracker(); // replaced by the log's own tracker before its first line
-            (Mode?, int?) shown = default;
+            (Mode?, int?, int?) shown = default;
             ShowSessionPanel(Cards.None);
             PowerLog.Follow(logsDir, path => tracker = NewTracker(path), line =>
             {
@@ -49,10 +49,10 @@ static class Program
                 overlay.LastSeenBoards.Follow(tracker);
                 // Only a Game in progress: a finished one already has its Placement.
                 var game = tracker.Game is { Placement: null } g ? g : null;
-                var now = (game?.Mode, game?.Turn);
+                var now = (game?.Mode, game?.Turn, game?.Apm);
                 if (now == shown) return;
                 shown = now;
-                var text = game is null ? "" : $"{now.Item1}, turn {now.Item2}";
+                var text = game is null ? "" : $"{now.Item1}, turn {now.Item2}, {now.Item3} APM";
                 overlay.Dispatcher.InvokeAsync(() => overlay.ShowStatus(text));
                 if (game is null) ShowSessionPanel(tracker.Cards);
                 else overlay.Dispatcher.InvokeAsync(() => overlay.Session.Visibility = Visibility.Collapsed);

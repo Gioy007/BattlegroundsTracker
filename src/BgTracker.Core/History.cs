@@ -5,10 +5,11 @@ namespace BgTracker;
 
 /// <summary>
 /// A completed Game as saved in the games folder; Id is its GAME_SEED, Hero the picked hero's card ID.
+/// Apm is null in Games saved before the tracker counted Actions.
 /// RatingBefore and RatingAfter are your Rating in its Mode before and after it, null when unknown.
 /// </summary>
-public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples,
-    int? RatingBefore = null, int? RatingAfter = null);
+public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples, int? Apm,
+    int? RatingBefore, int? RatingAfter);
 
 /// <summary>The completed Games, one JSON file each, named by GAME_SEED (ADR 0001).</summary>
 public static class History

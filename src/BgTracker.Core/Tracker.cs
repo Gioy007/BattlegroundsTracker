@@ -29,13 +29,17 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
-    int gameEntity, current, ourHero;
+    int gameEntity, current, ourHero, actions;
     int? ratingBefore;
     bool inGame, spectating, ratingBeforeRead;
     DateTime now = sessionStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
+    DateTime? recruitStart; // set while a recruit phase is on screen
+    TimeSpan recruitTime; // of the recruit phases already over
 
-    // Only GameState lines: PowerTaskList repeats the same data later, as the client animates it.
-    [GeneratedRegex(@"^D (?<time>[\d:.]+) GameState\.DebugPrint(Power|Game)\(\) - \s*(.*?)\s*$")] private static partial Regex LineRx();
+    // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it:
+    // it is read only for when a Combat ends on screen.
+    [GeneratedRegex(@"^D (?<time>[\d:.]+) (?<source>GameState\.DebugPrintPower|GameState\.DebugPrintGame|GameState\.SendOption|PowerTaskList\.DebugPrintPower)\(\) - \s*(?<text>.*?)\s*$")]
+    private static partial Regex LineRx();
     [GeneratedRegex(@"^tag=(\S+) value=(\S*)$")] private static partial Regex TagRx();
     [GeneratedRegex(@"^TAG_CHANGE Entity=(.+?) tag=(\S+) value=(\S*)")] private static partial Regex TagChangeRx();
     [GeneratedRegex(@"^FULL_ENTITY - (?:Creating ID=(\d+)|Updating (.+?)) CardID=(\S*)$")] private static partial Regex FullEntityRx();
@@ -49,16 +53,31 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     {
         var m = LineRx().Match(line);
         if (!m.Success) return;
-        var text = m.Groups[2].Value;
+        var text = m.Groups["text"].Value;
         // Lines carry only the time of day: a time earlier than the previous line's means midnight has passed.
         if (TimeSpan.TryParse(m.Groups["time"].Value, CultureInfo.InvariantCulture, out var time))
             now = (time < now.TimeOfDay ? now.Date.AddDays(1) : now.Date) + time;
+
+        var source = m.Groups["source"].Value;
+        // Every Action (buy, sell, play, refresh, freeze, tier up, hero power, reposition) is one option we send.
+        if (source == "GameState.SendOption")
+        {
+            if (recruitStart != null) actions++;
+            return;
+        }
+        // GameState gets a whole Combat from the server at once; the next recruit phase starts when the client has shown it.
+        if (source == "PowerTaskList.DebugPrintPower")
+        {
+            if (inGame && text == "TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0") recruitStart = now;
+            return;
+        }
+
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
         if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadRating(r => r.Read(Game!.Mode)), true);
 
-        if (m.Groups[1].Value == "Game")
+        if (source == "GameState.DebugPrintGame")
         {
             if (text.StartsWith("GameType="))
             {
@@ -81,6 +100,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero; handle it when reconnects show up in real logs.
             entities.Clear(); playerNames.Clear(); tribesSeen.Clear();
             ourHero = 0; inGame = false; Game = null; gameStart = now;
+            actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
@@ -195,9 +215,14 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         if (id == gameEntity)
         {
             // In Battlegrounds the game TURN counts recruit and combat phases separately.
-            if (tag == "TURN") Game!.Turn = (int.Parse(value) + 1) / 2;
+            if (tag == "TURN")
+            {
+                Game!.Turn = (int.Parse(value) + 1) / 2;
+                if (value == "1") recruitStart = now;
+            }
             else if (tag == "BACON_IN_COMBAT_PHASE" && value == "1")
             {
+                EndRecruit();
                 var opponentId = Player(dummy: false)?.Int("NEXT_OPPONENT_PLAYER_ID");
                 var opponent = entities.Values.FirstOrDefault(e =>
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
@@ -205,11 +230,12 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {
+                EndRecruit(); // a Game conceded during a recruit phase
                 Game!.Placement = Get(ourHero).Int("PLAYER_LEADERBOARD_PLACE");
                 inGame = false;
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
-                    History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples,
+                    History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
                         ratingBefore, ReadRating(r => r.ReadAfterGame())));
             }
         }
@@ -228,6 +254,15 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         // Tier and triples live on the hero entity, not on the Player entity.
         else if (id == ourHero && tag == "PLAYER_TECH_LEVEL") Game!.Tier = int.Parse(value);
         else if (id == ourHero && tag == "PLAYER_TRIPLES") Game!.Triples = int.Parse(value);
+    }
+
+    // APM changes only as a recruit phase ends, so it doesn't jump around on the first Actions of a turn.
+    void EndRecruit()
+    {
+        if (recruitStart is not { } start) return;
+        recruitTime += now - start;
+        recruitStart = null;
+        if (recruitTime > TimeSpan.Zero) Game!.Apm = (int)Math.Round(actions / recruitTime.TotalMinutes);
     }
 
     Entity Get(int id) => entities.TryGetValue(id, out var e) ? e : entities[id] = new Entity();
