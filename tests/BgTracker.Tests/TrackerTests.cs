@@ -499,10 +499,5 @@ public class TrackerTests
         Assert.Equal([3, 3, null, null, null, null], game.Leaderboard.Select(h => h.Board?.Turn));
     }
 
-    static Game? Replay(params string[] excerpts)
-    {
-        var tracker = new Tracker();
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
-        return tracker.Game;
-    }
+    static Game? Replay(params string[] excerpts) => new Tracker().Replay(excerpts).Game;
 }

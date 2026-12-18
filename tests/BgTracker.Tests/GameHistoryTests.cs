@@ -129,9 +129,5 @@ public class GameHistoryTests : IDisposable
 
     void Replay(params string[] excerpts) => Replay(LaunchStart, excerpts);
 
-    void Replay(DateTime launchStart, params string[] excerpts)
-    {
-        var tracker = new Tracker(gamesDir: gamesDir, launchStart: launchStart);
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
-    }
+    void Replay(DateTime launchStart, params string[] excerpts) => new Tracker(gamesDir: gamesDir, launchStart: launchStart).Replay(excerpts);
 }

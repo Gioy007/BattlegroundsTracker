@@ -1,4 +1,5 @@
 using BgTracker;
+using static TestHelpers;
 
 public class CardDataTests : IDisposable
 {
@@ -22,7 +23,7 @@ public class CardDataTests : IDisposable
     public void HeroIsNamedFromTheCardDataOfTheLogsBuild()
     {
         int? build = null;
-        var tracker = Replay(new Tracker(b => { build = b; return Fixture(); }), KelThuzadPick);
+        var tracker = new Tracker(b => { build = b; return CardsFixture(); }).Replay(KelThuzadPick);
 
         Assert.Equal(258741, build);
         Assert.Equal("Kel'Thuzad", tracker.Cards.Name(tracker.Game!.Hero!));
@@ -31,17 +32,17 @@ public class CardDataTests : IDisposable
     [Fact]
     public void AMinionHasItsTierAndAllItsTribes()
     {
-        var hooktail = Fixture()["BG27_005"]!;
+        var hooktail = CardsFixture()["BG27_005"]!;
 
         Assert.Equal(3, hooktail.Tier);
         Assert.Equal(["DRAGON", "PIRATE"], hooktail.Tribes);
-        Assert.Empty(Fixture()["BG22_402"]!.Tribes); // Mantid Queen is neutral
+        Assert.Empty(CardsFixture()["BG22_402"]!.Tribes); // Mantid Queen is neutral
     }
 
     [Fact]
     public void AMinionLinksToItsGoldenVersion()
     {
-        var golden = Fixture()["BG27_005"]!.Golden!;
+        var golden = CardsFixture()["BG27_005"]!.Golden!;
 
         Assert.Equal(("BG27_005_G", "Timecap'n Hooktail", 2, 8), (golden.Id, golden.Name, golden.Attack, golden.Health));
         Assert.Null(golden.Golden);
@@ -56,7 +57,7 @@ public class CardDataTests : IDisposable
     [InlineData("TB_BaconShop_HERO_KelThuzad", false, false, false)]
     public void CardsKnowWhetherTheyAreInTheShopPoolAndWhetherOnlyInDuos(string id, bool poolMinion, bool poolSpell, bool duosOnly)
     {
-        var card = Fixture()[id]!;
+        var card = CardsFixture()[id]!;
 
         Assert.Equal((poolMinion, poolSpell, duosOnly), (card.IsPoolMinion, card.IsPoolSpell, card.IsDuosOnly));
     }
@@ -83,7 +84,7 @@ public class CardDataTests : IDisposable
     [Fact]
     public void WithNoNetworkAndNoCacheTheGameIsTrackedWithCardIds()
     {
-        var tracker = Replay(new Tracker(build => Cards.Load(build, cacheDir, new HttpClient(new FakeHttp(null)))), KelThuzadPick);
+        var tracker = new Tracker(build => Cards.Load(build, cacheDir, new HttpClient(new FakeHttp(null)))).Replay(KelThuzadPick);
 
         Assert.Equal("TB_BaconShop_HERO_KelThuzad", tracker.Game!.Hero);
         Assert.Equal("TB_BaconShop_HERO_KelThuzad", tracker.Cards.Name(tracker.Game.Hero!));
@@ -103,17 +104,5 @@ public class CardDataTests : IDisposable
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(Send(request, cancellationToken));
-    }
-
-    static Cards Fixture()
-    {
-        using var json = File.OpenRead("cards.json");
-        return Cards.Parse(json);
-    }
-
-    static Tracker Replay(Tracker tracker, params string[] excerpts)
-    {
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
-        return tracker;
     }
 }

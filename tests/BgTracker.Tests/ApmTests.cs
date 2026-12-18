@@ -92,10 +92,5 @@ public class ApmTests : IDisposable
         Assert.Null(Assert.Single(History.Load(gamesDir, new(2026, 12, 18, 21, 0, 0)).Session).Apm);
     }
 
-    Game Replay(params string[] excerpts)
-    {
-        var tracker = new Tracker(gamesDir: gamesDir, launchStart: new(2026, 12, 18, 19, 55, 0));
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
-        return tracker.Game!;
-    }
+    Game Replay(params string[] excerpts) => new Tracker(gamesDir: gamesDir, launchStart: new(2026, 12, 18, 19, 55, 0)).Replay(excerpts).Game!;
 }

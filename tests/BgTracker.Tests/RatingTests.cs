@@ -7,18 +7,10 @@ public class RatingTests : IDisposable
 
     public void Dispose() => Directory.Delete(gamesDir, recursive: true);
 
-    // Scripted memory readings: your Rating per Mode now, and the one the game receives when a Game ends.
-    sealed class Ratings(int? solo = null, int? duos = null, int? after = null) : IMemoryReader
-    {
-        public int? ReadRating(Mode mode) => mode == Mode.Duos ? duos : solo;
-        public int? ReadRatingAfterGame() => after;
-        public IReadOnlyList<int>? ReadLobbyTribes() => null;
-    }
-
     [Fact]
     public void YourRatingBeforeAndAfterAGameIsSavedInItsRecord()
     {
-        Replay(new Ratings(solo: 6500, after: 6568), Game(), Complete());
+        Replay(new ScriptedMemory(solo: 6500, after: 6568), Game(), Complete());
 
         var game = SavedGame();
         Assert.Equal((6500, 6568), (game.RatingBefore, game.RatingAfter));
@@ -45,7 +37,7 @@ public class RatingTests : IDisposable
     public void AGameThatEndedBeforeTheTrackerStartedHasAnUnknownRating()
     {
         // Memory shows only the present: read now, it would give the Rating after every Game since.
-        Replay(new Ratings(solo: 6700, after: 6700), liveFrom: new(2026, 12, 13, 22, 30, 0), Game(), Complete());
+        Replay(new ScriptedMemory(solo: 6700, after: 6700), liveFrom: new(2026, 12, 13, 22, 30, 0), Game(), Complete());
 
         var game = SavedGame();
         Assert.Equal(((int?)null, (int?)null), (game.RatingBefore, game.RatingAfter));
@@ -55,7 +47,7 @@ public class RatingTests : IDisposable
     public void ATrackerStartedDuringAGameStillReadsYourRatingBeforeIt()
     {
         // The Game began at 21:40 and ends at 22:02; the Rating doesn't change until it ends.
-        Replay(new Ratings(solo: 6500, after: 6568), liveFrom: new(2026, 12, 13, 22, 0, 0), Game(), Complete());
+        Replay(new ScriptedMemory(solo: 6500, after: 6568), liveFrom: new(2026, 12, 13, 22, 0, 0), Game(), Complete());
 
         var game = SavedGame();
         Assert.Equal((6500, 6568), (game.RatingBefore, game.RatingAfter));
@@ -65,10 +57,10 @@ public class RatingTests : IDisposable
     public void TheSessionShowsPerModeYourRatingAtItsStartAndNow()
     {
         // Game 1 ended more than 12 hours before now: it isn't part of the Session.
-        Replay(new Ratings(solo: 6000, after: 6100), Game("1", start: "21:40:00.0", end: "22:00:00.0"), Complete("22:00:00.0"));
-        Replay(new Ratings(solo: 6400, after: 6450), Game("2", start: "22:40:00.0", end: "23:00:00.0"), Complete("23:00:00.0"));
-        Replay(new Ratings(solo: 6450, duos: 7000, after: 6950), Game("3", "GT_BATTLEGROUNDS_DUO", "23:10:00.0", "23:30:00.0"), Complete("23:30:00.0"));
-        Replay(new Ratings(solo: 6450, after: 6520), Game("4", start: "23:35:00.0", end: "23:55:00.0"), Complete("23:55:00.0"));
+        Replay(new ScriptedMemory(solo: 6000, after: 6100), Game("1", start: "21:40:00.0", end: "22:00:00.0"), Complete("22:00:00.0"));
+        Replay(new ScriptedMemory(solo: 6400, after: 6450), Game("2", start: "22:40:00.0", end: "23:00:00.0"), Complete("23:00:00.0"));
+        Replay(new ScriptedMemory(solo: 6450, duos: 7000, after: 6950), Game("3", "GT_BATTLEGROUNDS_DUO", "23:10:00.0", "23:30:00.0"), Complete("23:30:00.0"));
+        Replay(new ScriptedMemory(solo: 6450, after: 6520), Game("4", start: "23:35:00.0", end: "23:55:00.0"), Complete("23:55:00.0"));
 
         var session = History.Load(gamesDir, now: new(2026, 12, 14, 10, 30, 0)).Session;
 
@@ -87,9 +79,6 @@ public class RatingTests : IDisposable
 
     void Replay(IMemoryReader ratings, params string[] excerpts) => Replay(ratings, liveFrom: default, excerpts);
 
-    void Replay(IMemoryReader ratings, DateTime liveFrom, params string[] excerpts)
-    {
-        var tracker = new Tracker(gamesDir: gamesDir, launchStart: LaunchStart, memory: ratings, liveFrom: liveFrom);
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
-    }
+    void Replay(IMemoryReader ratings, DateTime liveFrom, params string[] excerpts) =>
+        new Tracker(gamesDir: gamesDir, launchStart: LaunchStart, memory: ratings, liveFrom: liveFrom).Replay(excerpts);
 }

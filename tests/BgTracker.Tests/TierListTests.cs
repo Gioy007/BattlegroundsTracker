@@ -1,4 +1,5 @@
 using BgTracker;
+using static TestHelpers;
 
 public class TierListTests
 {
@@ -135,16 +136,8 @@ public class TierListTests
         D 22:17:45.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Kel'Thuzad id=83 zone=HAND zonePos=3 cardId=TB_BaconShop_HERO_KelThuzad player=3] tag=PLAYER_ID value=3
         """;
 
-    // Scripted memory readings: the Lobby tribes as the game holds them, a list of race IDs (TAG_RACE); no Rating.
-    sealed class Memory(Func<IReadOnlyList<int>?> lobbyTribes) : IMemoryReader
-    {
-        public int? ReadRating(Mode mode) => null;
-        public int? ReadRatingAfterGame() => null;
-        public IReadOnlyList<int>? ReadLobbyTribes() => lobbyTribes();
-    }
-
     // Undead, Murloc, Mech, Beast and Pirate.
-    static readonly Memory MemoryTribes = new(() => [11, 14, 17, 20, 23]);
+    static readonly ScriptedMemory MemoryTribes = new(lobbyTribes: () => [11, 14, 17, 20, 23]);
 
     [Fact]
     public void FromHeroPickTheListHoldsTheLobbyTribesReadFromMemory()
@@ -169,7 +162,7 @@ public class TierListTests
         var tracker = Replay(MemoryTribes, new(2026, 12, 13, 22, 30, 0), Lobby("GT_BATTLEGROUNDS"), Pick, FirstShop);
         Assert.Null(tracker.Game!.LobbyTribes);
 
-        Feed(tracker, "D 22:30:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=7");
+        tracker.Replay("D 22:30:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=7");
         Assert.Equal(["BEAST", "MECHANICAL", "MURLOC", "PIRATE", "UNDEAD"], tracker.Game!.LobbyTribes);
     }
 
@@ -182,7 +175,7 @@ public class TierListTests
     [InlineData("unknown tribe")]
     public void WhenMemoryCantGiveTheLobbyTribesTheListFallsBackOnTheLogs(string reading)
     {
-        var memory = new Memory(reading switch
+        var memory = new ScriptedMemory(lobbyTribes: reading switch
         {
             "broken" => () => throw new ArgumentException("Field 'm_availableRacesInBattlegroundsExcludingAmalgam' does not exist."),
             "missing" => () => null,
@@ -193,7 +186,7 @@ public class TierListTests
         var tracker = Replay(memory, default, Lobby("GT_BATTLEGROUNDS"), Pick);
         Assert.Null(tracker.Game!.LobbyTribes);
 
-        Feed(tracker, FirstShop, LaterShops);
+        tracker.Replay(FirstShop, LaterShops);
         Assert.Equal(["DRAGON", "MECHANICAL", "PIRATE", "QUILBOAR", "UNDEAD"], tracker.Game!.LobbyTribes);
     }
 
@@ -210,21 +203,6 @@ public class TierListTests
 
     static Tracker Replay(params string[] excerpts) => Replay(null, default, excerpts);
 
-    static Tracker Replay(IMemoryReader? memory, DateTime liveFrom, params string[] excerpts)
-    {
-        var tracker = new Tracker(_ => Fixture(), launchStart: new(2026, 12, 13, 22, 0, 0), memory: memory, liveFrom: liveFrom);
-        Feed(tracker, excerpts);
-        return tracker;
-    }
-
-    static void Feed(Tracker tracker, params string[] excerpts)
-    {
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
-    }
-
-    static Cards Fixture()
-    {
-        using var json = File.OpenRead("cards.json");
-        return Cards.Parse(json);
-    }
+    static Tracker Replay(IMemoryReader? memory, DateTime liveFrom, params string[] excerpts) =>
+        new Tracker(_ => CardsFixture(), launchStart: new(2026, 12, 13, 22, 0, 0), memory: memory, liveFrom: liveFrom).Replay(excerpts);
 }
