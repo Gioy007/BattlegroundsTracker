@@ -21,6 +21,9 @@ public sealed class Game(Mode mode)
     /// <summary>Card ID of the picked hero; null until the pick.</summary>
     public string? Hero { get; internal set; }
 
+    /// <summary>The Battlegrounds turn: a recruit phase and the Combat after it; 0 before the first.</summary>
+    public int Turn { get; internal set; }
+
     public int Tier { get; internal set; }
 
     public int Triples { get; internal set; }

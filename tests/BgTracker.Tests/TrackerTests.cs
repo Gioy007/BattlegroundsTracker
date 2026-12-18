@@ -348,6 +348,16 @@ public class TrackerTests
         Assert.Equal((2, 1), (game.Tier, game.Triples));
     }
 
+    [Fact]
+    public void TurnMovesOnWhenTheNextRecruitTurnStarts()
+    {
+        var game = Replay(DuosLobby, HeroPick, CombatOnTurn1, """
+            D 22:18:46.9 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value=3
+            """)!;
+
+        Assert.Equal(2, game.Turn);
+    }
+
     static Game? Replay(params string[] excerpts)
     {
         var tracker = new Tracker();

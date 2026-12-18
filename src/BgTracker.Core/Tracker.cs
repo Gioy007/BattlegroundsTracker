@@ -108,13 +108,14 @@ public sealed partial class Tracker
     {
         if (id == gameEntity)
         {
-            if (tag == "BACON_IN_COMBAT_PHASE" && value == "1")
+            // In Battlegrounds the game TURN counts recruit and combat phases separately.
+            if (tag == "TURN") Game!.Turn = (int.Parse(value) + 1) / 2;
+            else if (tag == "BACON_IN_COMBAT_PHASE" && value == "1")
             {
                 var opponentId = Player(dummy: false)?.Int("NEXT_OPPONENT_PLAYER_ID");
                 var opponent = entities.Values.FirstOrDefault(e =>
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
-                // In Battlegrounds the game TURN counts recruit and combat phases separately.
-                Game!.Combat = new((Get(gameEntity).Int("TURN") + 1) / 2, opponent?.CardId);
+                Game!.Combat = new(Game.Turn, opponent?.CardId);
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {
