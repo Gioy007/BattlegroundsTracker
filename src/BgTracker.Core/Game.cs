@@ -46,8 +46,8 @@ public sealed class Game(Mode mode)
     /// <summary>Where we finished, read when the Game completes; null until then.</summary>
     public int? Placement { get; internal set; }
 
-    /// <summary>Actions per minute of recruit time so far, updated as each Combat begins and when the Game ends.</summary>
-    public int Apm { get; internal set; }
+    /// <summary>Actions per minute of recruit time so far, updated as each Combat begins and when the Game ends; null until then.</summary>
+    public int? Apm { get; internal set; }
 
     internal readonly Dictionary<int, LastSeenBoard> lastSeenBoards = [];
 

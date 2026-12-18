@@ -56,7 +56,7 @@ static class Program
                 var now = (Mode: game?.Mode, Turn: game?.Turn, Apm: game?.Apm, tracker.InAnyGame);
                 if (now == shown) return;
                 shown = now;
-                var text = game is null ? "" : $"{now.Mode}, turn {now.Turn}, {now.Apm} APM";
+                var text = game is null ? "" : $"{now.Mode}, turn {now.Turn}" + (now.Apm is { } apm ? $", {apm} APM" : "");
                 overlay.Dispatcher.InvokeAsync(() => overlay.ShowStatus(text));
                 // Out of the way during any game, Battlegrounds or not, where it would take clicks meant for the game.
                 if (!now.InAnyGame) ShowSessionPanel(tracker.Cards);

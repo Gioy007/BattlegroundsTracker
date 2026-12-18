@@ -61,6 +61,13 @@ public class ApmTests : IDisposable
     }
 
     [Fact]
+    public void ApmIsUnknownBeforeTheFirstCombat()
+    {
+        // Turn 1's recruit phase, up to its last Action.
+        Assert.Null(Replay(string.Join('\n', Turn1.Split('\n').SkipLast(3))).Apm);
+    }
+
+    [Fact]
     public void ApmIsKnownFromTheFirstCombat()
     {
         Assert.Equal(4, Replay(Turn1).Apm);
