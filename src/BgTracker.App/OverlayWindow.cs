@@ -59,7 +59,7 @@ sealed class OverlayWindow : Window
             // Clicks go through to the game except over the overlay's own controls: whatever on the canvas is hit-testable.
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
             {
-                GetCursorPos(out var cursor);
+                var cursor = System.Windows.Forms.Cursor.Position;
                 var overControl = Opacity > 0 && root.InputHitTest(root.PointFromScreen(new(cursor.X, cursor.Y))) is not null;
                 var style = GetWindowLong(hwnd, GwlExStyle);
                 var wanted = overControl ? style & ~WsExTransparent : style | WsExTransparent;
@@ -106,7 +106,6 @@ sealed class OverlayWindow : Window
     const nint HwndTopmost = -1;
 
     struct Rect { public int Left, Top, Right, Bottom; }
-    struct CursorPoint { public int X, Y; }
 
     delegate void WinEventProc(nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint thread, uint time);
 
@@ -122,5 +121,4 @@ sealed class OverlayWindow : Window
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
     [DllImport("user32.dll")] static extern nint SetWinEventHook(uint eventMin, uint eventMax, nint module, WinEventProc callback, uint processId, uint threadId, uint flags);
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(nint hook);
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
 }

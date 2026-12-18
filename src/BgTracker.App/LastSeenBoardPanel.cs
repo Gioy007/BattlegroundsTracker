@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -47,7 +46,8 @@ sealed class LastSeenBoardPanel : Border
     void Update()
     {
         var window = Window.GetWindow(this);
-        if (window is not { IsLoaded: true, Opacity: > 0 } || !GetCursorPos(out var cursor)) return;
+        if (window is not { IsLoaded: true, Opacity: > 0 }) return;
+        var cursor = System.Windows.Forms.Cursor.Position;
         var at = window.PointFromScreen(new Point(cursor.X, cursor.Y));
         var index = LeaderboardLayout.PortraitAt(at.X, at.Y, window.ActualWidth, window.ActualHeight, mode);
         var hero = index < leaderboard.Count ? leaderboard[index.Value] : null;
@@ -89,8 +89,4 @@ sealed class LastSeenBoardPanel : Border
 
     static TextBlock Row(string text, Brush color, FontWeight? weight = null) =>
         new() { Text = text, Foreground = color, FontSize = 20, FontWeight = weight ?? FontWeights.Normal };
-
-    struct CursorPoint { public int X, Y; }
-
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
 }
