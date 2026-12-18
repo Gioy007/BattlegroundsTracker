@@ -23,6 +23,8 @@ sealed class OverlayWindow : Window
 
     public TierBar TierBar { get; } = new();
 
+    public LastSeenBoardPanel LastSeenBoards { get; } = new();
+
     public OverlayWindow()
     {
         WindowStyle = WindowStyle.None;
@@ -40,7 +42,7 @@ sealed class OverlayWindow : Window
         };
         Canvas.SetLeft(statusBox, 16);
         Canvas.SetTop(statusBox, 16);
-        var root = new Canvas { Children = { statusBox, TierBar } };
+        var root = new Canvas { Children = { statusBox, TierBar, LastSeenBoards } };
         Content = root;
         SizeChanged += (_, _) => root.RenderTransform = new ScaleTransform(ActualHeight / BaselineHeight, ActualHeight / BaselineHeight);
         // Crossing onto a monitor with another DPI makes WPF resize the window: put it back over the game.
