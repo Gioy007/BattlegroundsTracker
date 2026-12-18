@@ -36,13 +36,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
-    int gameEntity, currentEntity, ourHero, actions;
+    int gameEntity, currentEntity, ourHero;
     int? ratingBefore;
-    bool inGame, spectating, ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory;
+    bool inGame, spectating, ratingBeforeRead;
     bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
-    DateTime? recruitStart; // set while a recruit phase is on screen
-    TimeSpan recruitTime; // of the recruit phases already over
 
     // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it:
     // it is read only for when a Combat ends on screen.
@@ -67,16 +65,9 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             now = (time < now.TimeOfDay ? now.Date.AddDays(1) : now.Date) + time;
 
         var source = m.Groups["source"].Value;
-        // Every Action (buy, sell, play, refresh, freeze, tier up, hero power, reposition, Activate power, Duos pass) is one option we send.
-        if (source == "GameState.SendOption")
+        if (source is "GameState.SendOption" or "PowerTaskList.DebugPrintPower")
         {
-            if (recruitStart != null) actions++;
-            return;
-        }
-        // GameState gets a whole Combat from the server at once; the next recruit phase starts when the client has shown it.
-        if (source == "PowerTaskList.DebugPrintPower")
-        {
-            if (inGame && text == "TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0") recruitStart = now;
+            SeeRecruitLine(source, text);
             return;
         }
 
@@ -84,17 +75,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
         if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.ReadRating(Game!.Mode)), true);
-        // The Lobby tribes are read once, at the first live line from hero pick on: the log's take over only if that fails.
-        // shortcut: no retry if the game hasn't filled them in yet at that moment, retry each turn if live Games still list every Tribe after the pick.
-        if (inGame && ourHero != 0 && !lobbyTribesRead && now >= liveFrom)
-        {
-            lobbyTribesRead = true;
-            if (ReadMemory(r => r.ReadLobbyTribes()) is { Count: > 0 } raceIds && raceIds.All(Tribes.ByRaceId.ContainsKey))
-            {
-                Game!.LobbyTribes = [.. raceIds.Select(id => Tribes.ByRaceId[id]).Order()];
-                lobbyTribesFromMemory = true;
-            }
-        }
+        ReadLobbyTribesFromMemory();
 
         if (source == "GameState.DebugPrintGame")
         {
@@ -172,29 +153,6 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
 
-    readonly HashSet<(int Entity, string Tribe)> tribesSeen = [];
-    bool tribesChanged;
-
-    // A shop minion loses its BACON_SUBSET_ tag when bought, and may get it before IS_BACON_POOL_MINION: remember tags, count later.
-    void SeeTribe(int id, string tag, string value)
-    {
-        if (!inGame || value != "1") return;
-        tribesChanged |= tag == "IS_BACON_POOL_MINION"
-            || tag.StartsWith("BACON_SUBSET_") && Tribes.FromSubsetTag(tag["BACON_SUBSET_".Length..]) is { } tribe && tribesSeen.Add((id, tribe));
-    }
-
-    // Lobby tribes from the log: the five Tribes most pool minions were tagged with. Only minions with one Tribe count:
-    // a dual-tribe minion is in the pool when either of its Tribes is, so its other one may be outside the lobby.
-    void CountLobbyTribes()
-    {
-        tribesChanged = false;
-        var top = tribesSeen.GroupBy(s => s.Entity)
-            .Where(minion => minion.Count() == 1 && Get(minion.Key).Int("IS_BACON_POOL_MINION") == 1)
-            .CountBy(minion => minion.Single().Tribe)
-            .OrderByDescending(c => c.Value).Take(5).Select(c => c.Key).Order().ToList();
-        if (top.Count == 5 && !lobbyTribesFromMemory && !(Game!.LobbyTribes ?? []).SequenceEqual(top)) Game.LobbyTribes = top;
-    }
-
     // Records the board of the opponent now fighting, once per Combat, as it entered: before Start of Combat effects and attacks.
     // In Duos each member of the opposing team enters the Combat with a fresh board.
     void SeeOpponentBoard()
@@ -270,15 +228,6 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         // Tier and triples live on the hero entity, not on the Player entity.
         else if (id == ourHero && tag == "PLAYER_TECH_LEVEL") Game!.Tier = int.Parse(value);
         else if (id == ourHero && tag == "PLAYER_TRIPLES") Game!.Triples = int.Parse(value);
-    }
-
-    // APM changes only as a recruit phase ends, so it doesn't jump around on the first Actions of a turn.
-    void EndRecruit()
-    {
-        if (recruitStart is not { } start) return;
-        recruitTime += now - start;
-        recruitStart = null;
-        if (recruitTime > TimeSpan.Zero) Game!.Apm = (int)Math.Round(actions / recruitTime.TotalMinutes);
     }
 
     Entity Get(int id) => entities.TryGetValue(id, out var e) ? e : entities[id] = new Entity();
