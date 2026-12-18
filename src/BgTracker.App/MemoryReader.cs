@@ -25,12 +25,12 @@ sealed class MemoryReader : IMemoryReader
     public int? ReadRatingAfterGame()
     {
         // The game receives the new Rating a moment after the Game ends: wait for it like Firestone does, 10 tries 1.5 s apart.
-        for (var attempt = 0; attempt < 10; attempt++, Thread.Sleep(1500))
+        for (var attempt = 1; ; attempt++)
         {
             int? rating = Image()["GameState"]?["s_instance"]?["m_gameEntity"]?["<RatingChangeData>k__BackingField"]?["_NewRating"];
-            if (rating != null) return rating;
+            if (rating != null || attempt == 10) return rating;
+            Thread.Sleep(1500);
         }
-        return null;
     }
 
     public IReadOnlyList<int>? ReadLobbyTribes()
