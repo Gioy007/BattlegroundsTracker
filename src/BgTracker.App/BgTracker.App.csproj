@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BgTracker.Core\BgTracker.Core.csproj" />
+    <ProjectReference Include="..\UnitySpy\UnitySpy.csproj" />
   </ItemGroup>
 
 </Project>

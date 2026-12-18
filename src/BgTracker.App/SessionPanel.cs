@@ -6,7 +6,8 @@ using System.Windows.Media;
 namespace BgTracker;
 
 /// <summary>
-/// The Session panel, shown between Games on the left of the overlay: the Session's Games, then all older Games, newest first.
+/// The Session panel, shown between Games on the left of the overlay: your Rating per Mode at the Session's start and now,
+/// the Session's Games, then all older Games, newest first.
 /// It scrolls, so it is one of the overlay's interactive regions.
 /// </summary>
 sealed class SessionPanel : Border
@@ -20,7 +21,7 @@ sealed class SessionPanel : Border
         BorderThickness = new Thickness(2);
         CornerRadius = new CornerRadius(6);
         Padding = new Thickness(12, 8, 12, 8);
-        Width = 560;
+        Width = 630;
         MaxHeight = 640;
         Visibility = Visibility.Collapsed;
         Child = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -35,6 +36,8 @@ sealed class SessionPanel : Border
         Visibility = Visibility.Visible;
         rows.Children.Clear();
         rows.Children.Add(Header("Session (last 12 hours)"));
+        foreach (var (mode, rating) in History.Ratings(games.Session).OrderBy(r => r.Key))
+            rows.Children.Add(Text($"{mode} Rating: {rating.Start?.ToString() ?? "unknown"} at start, {rating.Now?.ToString() ?? "unknown"} now", Brushes.White));
         if (games.Session.Count == 0) rows.Children.Add(Text("No Games yet", Brushes.Gray));
         foreach (var game in games.Session) rows.Children.Add(Row(game, "HH:mm", cards));
         if (games.Older.Count == 0) return;
@@ -42,12 +45,14 @@ sealed class SessionPanel : Border
         foreach (var game in games.Older) rows.Children.Add(Row(game, "MMM d, HH:mm", cards));
     }
 
-    // Hero, Mode, Placement, APM and end time, in fixed columns that line up across rows; the hero's name takes the width left.
+    // Hero, Mode, Placement, Rating change ("?" when unknown), APM and end time, in fixed columns that line up across rows;
+    // the hero's name takes the width left.
     static Grid Row(GameRecord game, string timeFormat, Cards cards)
     {
         var row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        string[] cells = [cards.Name(game.Hero), game.Mode.ToString(), Ordinal(game.Placement), game.Apm is { } apm ? $"{apm} APM" : "", game.End.ToString(timeFormat, CultureInfo.InvariantCulture)];
-        double[] widths = [0, 64, 50, 76, 128];
+        string[] cells = [cards.Name(game.Hero), game.Mode.ToString(), Ordinal(game.Placement), (game.RatingAfter - game.RatingBefore)?.ToString("+0;-0;0") ?? "?",
+            game.Apm is { } apm ? $"{apm} APM" : "", game.End.ToString(timeFormat, CultureInfo.InvariantCulture)];
+        double[] widths = [0, 64, 50, 56, 76, 128];
         for (var i = 0; i < cells.Length; i++)
         {
             row.ColumnDefinitions.Add(new() { Width = i == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(widths[i]) });
