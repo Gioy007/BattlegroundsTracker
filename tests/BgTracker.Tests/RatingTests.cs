@@ -56,7 +56,7 @@ public class RatingTests : IDisposable
     [Fact]
     public void TheSessionShowsPerModeYourRatingAtItsStartAndNow()
     {
-        // Game 1 ended more than 12 hours before now: it isn't part of the Session.
+        // Game 1 ended more than 12 hours before now: it isn't part of the Session. Memory can't be read now.
         Replay(new ScriptedMemory(solo: 6000, after: 6100), Game("1", start: "21:40:00.0", end: "22:00:00.0"), Complete("22:00:00.0"));
         Replay(new ScriptedMemory(solo: 6400, after: 6450), Game("2", start: "22:40:00.0", end: "23:00:00.0"), Complete("23:00:00.0"));
         Replay(new ScriptedMemory(solo: 6450, duos: 7000, after: 6950), Game("3", "GT_BATTLEGROUNDS_DUO", "23:10:00.0", "23:30:00.0"), Complete("23:30:00.0"));
@@ -64,7 +64,25 @@ public class RatingTests : IDisposable
 
         var session = History.Load(gamesDir, now: new(2026, 12, 14, 10, 30, 0)).Session;
 
-        Assert.Equal(new Dictionary<Mode, (int?, int?)> { [Mode.Solo] = (6400, 6520), [Mode.Duos] = (7000, 6950) }, History.Ratings(session));
+        Assert.Equal(new Dictionary<Mode, (int?, int?)> { [Mode.Solo] = (6400, 6520), [Mode.Duos] = (7000, 6950) }, History.Ratings(session, new BrokenReader()));
+    }
+
+    [Fact]
+    public void YourRatingNowIsTheLatestReadingFromMemory()
+    {
+        Replay(new ScriptedMemory(solo: 6400, after: 6450), Game("2", start: "22:40:00.0", end: "23:00:00.0"), Complete("23:00:00.0"));
+        var session = History.Load(gamesDir, now: new(2026, 12, 14, 10, 30, 0)).Session;
+
+        // The Rating moved on since that Game, say through one the tracker didn't see through.
+        Assert.Equal((6400, 6480), History.Ratings(session, new ScriptedMemory(solo: 6480))[Mode.Solo]);
+    }
+
+    [Fact]
+    public void ASessionWithoutGamesInAModeShowsYourRatingNowAsItsStart()
+    {
+        // Only Games change your Rating: in a Mode without any, the Session began where it is now.
+        Assert.Equal(new Dictionary<Mode, (int?, int?)> { [Mode.Solo] = (6480, 6480), [Mode.Duos] = (7000, 7000) },
+            History.Ratings([], new ScriptedMemory(solo: 6480, duos: 7000)));
     }
 
     [Fact]
@@ -72,7 +90,7 @@ public class RatingTests : IDisposable
     {
         Replay(new BrokenReader(), Game(), Complete());
 
-        Assert.Equal(((int?)null, (int?)null), History.Ratings([SavedGame()])[Mode.Solo]);
+        Assert.Equal(((int?)null, (int?)null), History.Ratings([SavedGame()], new BrokenReader())[Mode.Solo]);
     }
 
     GameRecord SavedGame() => Assert.Single(History.Load(gamesDir, now: new(2026, 12, 14, 1, 0, 0)).Session);

@@ -30,13 +30,13 @@ sealed class SessionPanel : Border
         Canvas.SetTop(this, 200);
     }
 
-    /// <summary>Shows the panel with the saved Games, naming heroes from the card data.</summary>
-    public void Show((IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older) games, Cards cards)
+    /// <summary>Shows the panel with the saved Games and your Rating per Mode, naming heroes from the card data.</summary>
+    public void Show((IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older) games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings, Cards cards)
     {
         Visibility = Visibility.Visible;
         rows.Children.Clear();
         rows.Children.Add(Header("Session (last 12 hours)"));
-        foreach (var (mode, rating) in History.Ratings(games.Session).OrderBy(r => r.Key))
+        foreach (var (mode, rating) in ratings.OrderBy(r => r.Key))
             rows.Children.Add(Text($"{mode} Rating: {rating.Start?.ToString() ?? "unknown"} at start, {rating.Now?.ToString() ?? "unknown"} now", Brushes.White));
         if (games.Session.Count == 0) rows.Children.Add(Text("No Games yet", Brushes.Gray));
         foreach (var game in games.Session) rows.Children.Add(Row(game, "HH:mm", cards));

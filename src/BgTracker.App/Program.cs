@@ -36,8 +36,9 @@ static class Program
         void ShowSessionPanel(Cards cards)
         {
             var games = History.Load(gamesDir, DateTime.Now);
+            var ratings = History.Ratings(games.Session, memory);
             if (cards == Cards.None && games.Session.Concat(games.Older).FirstOrDefault() is { } newest) cards = Cards.Load(newest.Build, cardsDir, http);
-            overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(games, cards));
+            overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(games, ratings, cards));
         }
 
         new Thread(() =>

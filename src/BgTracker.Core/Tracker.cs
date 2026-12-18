@@ -159,13 +159,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         }
     }
 
-    // A memory reader breaks with game updates: its failure leaves the value unknown and never takes the tracker down.
     // Memory shows only the present, so it is read for live lines only, not for the log's past.
-    T? ReadMemory<T>(Func<IMemoryReader, T> read)
-    {
-        try { return memory is null || now < liveFrom ? default : read(memory); }
-        catch (Exception) { return default; }
-    }
+    T? ReadMemory<T>(Func<IMemoryReader, T> read) => now < liveFrom ? default : IMemoryReader.TryRead(memory, read);
 
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
 

@@ -28,9 +28,22 @@ public static class History
         return ([.. games[true]], [.. games[false]]);
     }
 
-    /// <summary>Your Rating per Mode played in these Games: before the earliest and after the latest; null when unknown.</summary>
-    public static IReadOnlyDictionary<Mode, (int? Start, int? Now)> Ratings(IReadOnlyList<GameRecord> games) =>
-        games.GroupBy(g => g.Mode).ToDictionary(mode => mode.Key, mode => (mode.MinBy(g => g.End)!.RatingBefore, mode.MaxBy(g => g.End)!.RatingAfter));
+    /// <summary>
+    /// Your Rating per Mode over these Games: before the earliest, and now, as memory reads it or else after the latest;
+    /// null when unknown. A Mode is left out when it has neither Games nor a reading.
+    /// </summary>
+    public static IReadOnlyDictionary<Mode, (int? Start, int? Now)> Ratings(IReadOnlyList<GameRecord> games, IMemoryReader? memory)
+    {
+        var ratings = new Dictionary<Mode, (int? Start, int? Now)>();
+        foreach (var mode in Enum.GetValues<Mode>())
+        {
+            var played = games.Where(g => g.Mode == mode).OrderBy(g => g.End).ToList();
+            var now = IMemoryReader.TryRead(memory, r => r.ReadRating(mode)) ?? played.LastOrDefault()?.RatingAfter;
+            // Only Games change your Rating: in a Mode without any, it started where it is now.
+            if (played.Count > 0 || now != null) ratings[mode] = (played.Count > 0 ? played[0].RatingBefore : now, now);
+        }
+        return ratings;
+    }
 
     // A file that is not a Game record (edited by hand, say) is left out rather than taking the panel down.
     static GameRecord? Read(string path)

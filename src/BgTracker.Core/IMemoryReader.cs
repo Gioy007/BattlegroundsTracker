@@ -14,4 +14,11 @@ public interface IMemoryReader
 
     /// <summary>The current Game's Lobby tribes, as the game's race IDs (TAG_RACE).</summary>
     IReadOnlyList<int>? ReadLobbyTribes();
+
+    // A memory reader breaks with game updates: its failure leaves the value unknown and never takes the tracker down.
+    internal static T? TryRead<T>(IMemoryReader? memory, Func<IMemoryReader, T> read)
+    {
+        try { return memory is null ? default : read(memory); }
+        catch (Exception) { return default; }
+    }
 }
