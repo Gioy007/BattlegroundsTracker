@@ -177,8 +177,8 @@ public class TrackerTests
         D 22:17:45.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=3] tag=PLAYER_TECH_LEVEL value=1
         """;
 
-    // Our teammate fights first: our Player's hero is briefly a copy of the teammate's hero, at their Tier.
-    const string TeammateFightsFirst = """
+    // Our teammate's Combat comes first: our Player's hero is briefly a copy of the teammate's hero, at their Tier.
+    const string TeammateInCombatFirst = """
         D 22:19:35.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1
         D 22:19:36.0 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=1208 CardID=HERO_T
         D 22:19:36.0 GameState.DebugPrintPower() -         tag=CONTROLLER value=3
@@ -294,7 +294,7 @@ public class TrackerTests
     }
 
     [Fact]
-    public void AnOpponentNotFoughtYetHasNoLastSeenBoard()
+    public void AnOpponentNotMetInCombatYetHasNoLastSeenBoard()
     {
         var game = Replay(DuosLobby, HeroPick, CombatOnTurn1)!;
 
@@ -367,7 +367,7 @@ public class TrackerTests
     }
 
     [Fact]
-    public void AnOpponentFoughtWithAnEmptyBoardHasAnEmptyLastSeenBoard()
+    public void AnOpponentMetInCombatWithAnEmptyBoardHasAnEmptyLastSeenBoard()
     {
         // With an empty board there is no attack: the Combat ends as soon as it starts.
         var game = Replay(DuosLobby, HeroPick, """
@@ -394,7 +394,7 @@ public class TrackerTests
     [Fact]
     public void HeroPickIgnoresTheTeammatesCombatCopy()
     {
-        var game = Replay(DuosLobby, HeroPick, TeammateFightsFirst)!;
+        var game = Replay(DuosLobby, HeroPick, TeammateInCombatFirst)!;
 
         Assert.Equal(["HERO_A", "HERO_B"], game.HeroesOffered);
         Assert.Equal("HERO_B", game.Hero);
@@ -406,7 +406,7 @@ public class TrackerTests
         var game = Replay(DuosLobby, HeroPick, """
             D 22:18:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=3] tag=PLAYER_TECH_LEVEL value=2
             D 22:18:20.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=3] tag=PLAYER_TRIPLES value=1
-            """, TeammateFightsFirst)!;
+            """, TeammateInCombatFirst)!;
 
         Assert.Equal((2, 1), (game.Tier, game.Triples));
     }
@@ -481,7 +481,7 @@ public class TrackerTests
     }
 
     [Fact]
-    public void LeaderboardShowsTheLastSeenBoardOfEachOpponentFoughtAndNoneForTheOthers()
+    public void LeaderboardShowsTheLastSeenBoardOfEachOpponentMetInCombatAndNoneForTheOthers()
     {
         // Turn 1 Combat against PlayerID 4 (HERO_D), who enters it as a combat copy of their hero.
         var game = Replay(SoloLeaderboard, """
@@ -555,7 +555,7 @@ public class TrackerTests
             D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero F id=114 zone=SETASIDE zonePos=0 cardId=HERO_F player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
             D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero T id=126 zone=SETASIDE zonePos=0 cardId=HERO_T player=11] tag=PLAYER_LEADERBOARD_PLACE value=2
             D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
-            """, TeammateFightsFirst, CombatAgainstTeamOnTurn3)!;
+            """, TeammateInCombatFirst, CombatAgainstTeamOnTurn3)!;
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_T", "HERO_E", "HERO_F"], game.Leaderboard.Select(h => h.Hero));
         Assert.Equal([true, true, false, false, true, true], game.Leaderboard.Select(h => h.IsOpponent));

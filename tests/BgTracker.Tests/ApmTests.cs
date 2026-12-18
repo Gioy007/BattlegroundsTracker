@@ -6,7 +6,7 @@ public class ApmTests : IDisposable
 
     public void Dispose() => Directory.Delete(gamesDir, recursive: true);
 
-    // Hero pick takes a minute, then turn 1's recruit phase lasts 30 seconds with 2 Actions.
+    // Hero pick takes a minute, then turn 1's recruit turn lasts 30 seconds with 2 Actions.
     // Each Action is one option the client sends; the hero pick is a choice, not an Action.
     const string Turn1 = """
         D 20:00:00.0 GameState.DebugPrintPower() - CREATE_GAME
@@ -32,7 +32,7 @@ public class ApmTests : IDisposable
         """;
 
     // The server sends the whole Combat at once and ends it a second later; the client shows it until 20:02:00.
-    // Turn 2's recruit phase then lasts 30 seconds with 4 Actions.
+    // Turn 2's recruit turn then lasts 30 seconds with 4 Actions.
     const string Turn2 = """
         D 20:01:31.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value=3
         D 20:01:31.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
@@ -63,7 +63,7 @@ public class ApmTests : IDisposable
     [Fact]
     public void ApmIsUnknownBeforeTheFirstCombat()
     {
-        // Turn 1's recruit phase, up to its last Action.
+        // Turn 1's recruit turn, up to its last Action.
         Assert.Null(Replay(string.Join('\n', Turn1.Split('\n').SkipLast(3))).Apm);
     }
 

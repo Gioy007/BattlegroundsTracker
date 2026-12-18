@@ -153,7 +153,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
 
-    // Records the board of the opponent now fighting, once per Combat, as it entered: before Start of Combat effects and attacks.
+    // Records the board of the opponent in the current Combat, once per Combat, as it entered: before Start of Combat effects and attacks.
     // In Duos each member of the opposing team enters the Combat with a fresh board.
     void SeeOpponentBoard()
     {
@@ -204,7 +204,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {
-                EndRecruit(); // a Game conceded during a recruit phase
+                EndRecruit(); // a Game conceded during a recruit turn
                 Game!.Placement = Get(ourHero).Int("PLAYER_LEADERBOARD_PLACE");
                 inGame = false;
                 // Saved only when seen from hero pick to end, and played by us.

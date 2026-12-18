@@ -4,7 +4,7 @@ namespace BgTracker;
 // the game's log, its memory and its screen name them otherwise.
 static class Tribes
 {
-    // The race of minions that belong to every Tribe, and so to every lobby.
+    // cards.json's race for minions of every Tribe, which are in every lobby.
     public const string All = "ALL";
 
     // What the game calls minions without a Tribe.

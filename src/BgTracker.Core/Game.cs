@@ -12,7 +12,7 @@ public sealed record LastSeenBoard(string Hero, int Turn, IReadOnlyList<Minion> 
 
 /// <summary>
 /// A hero on the in-game leaderboard. IsOpponent is false for us and our Duos teammate;
-/// Board is an opponent's Last-seen board, null until we fight them.
+/// Board is an opponent's Last-seen board, null until a Combat against them.
 /// </summary>
 public sealed record LeaderboardHero(string Hero, bool IsOpponent, LastSeenBoard? Board);
 
@@ -27,7 +27,7 @@ public sealed class Game(Mode mode)
     /// <summary>Card ID of the picked hero; null until the pick.</summary>
     public string? Hero { get; internal set; }
 
-    /// <summary>The Battlegrounds turn: a recruit phase and the Combat after it; 0 before the first.</summary>
+    /// <summary>The Battlegrounds turn: a recruit turn and the Combat after it; 0 before the first.</summary>
     public int Turn { get; internal set; }
 
     public int Tier { get; internal set; }
@@ -51,7 +51,7 @@ public sealed class Game(Mode mode)
 
     internal readonly Dictionary<int, LastSeenBoard> lastSeenBoards = [];
 
-    /// <summary>Each opponent's Last-seen board by PlayerID; an opponent not fought yet has none.</summary>
+    /// <summary>Each opponent's Last-seen board by PlayerID; an opponent not met in Combat yet has none.</summary>
     public IReadOnlyDictionary<int, LastSeenBoard> LastSeenBoards => lastSeenBoards;
 
     /// <summary>
