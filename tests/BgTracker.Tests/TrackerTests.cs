@@ -358,6 +358,147 @@ public class TrackerTests
         Assert.Equal(2, game.Turn);
     }
 
+    // A Solo lobby: we are PlayerID 5 and pick HERO_B; three opponents, all created at place 1, then sorted.
+    const string SoloLeaderboard = """
+        D 16:48:04.0 GameState.DebugPrintPower() - CREATE_GAME
+        D 16:48:04.0 GameState.DebugPrintPower() -     GameEntity EntityID=7
+        D 16:48:04.0 GameState.DebugPrintPower() -     Player EntityID=8 PlayerID=5 GameAccountId=[hi=1 lo=2]
+        D 16:48:04.0 GameState.DebugPrintPower() -         tag=CARDTYPE value=PLAYER
+        D 16:48:04.0 GameState.DebugPrintPower() -         tag=PLAYER_ID value=5
+        D 16:48:04.0 GameState.DebugPrintPower() -     Player EntityID=9 PlayerID=13 GameAccountId=[hi=0 lo=0]
+        D 16:48:04.0 GameState.DebugPrintPower() -         tag=CARDTYPE value=PLAYER
+        D 16:48:04.0 GameState.DebugPrintPower() -         tag=PLAYER_ID value=13
+        D 16:48:04.0 GameState.DebugPrintPower() -         tag=BACON_DUMMY_PLAYER value=1
+        D 16:48:04.0 GameState.DebugPrintGame() - GameType=GT_BATTLEGROUNDS
+        D 16:48:04.0 GameState.DebugPrintGame() - PlayerID=5, PlayerName=Me#1234
+        D 16:48:04.0 GameState.DebugPrintGame() - PlayerID=13, PlayerName=The Innkeeper
+        D 16:48:04.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=81 CardID=HERO_A
+        D 16:48:04.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=5
+        D 16:48:04.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+        D 16:48:04.0 GameState.DebugPrintPower() -     tag=ZONE value=HAND
+        D 16:48:04.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=83 CardID=HERO_B
+        D 16:48:04.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=5
+        D 16:48:04.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+        D 16:48:04.0 GameState.DebugPrintPower() -     tag=ZONE value=HAND
+        D 16:48:10.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero B id=83 zone=HAND zonePos=2 cardId=HERO_B player=5] tag=PLAYER_LEADERBOARD_PLACE value=1
+        D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=81 tag=ZONE value=GRAVEYARD
+        D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=83 tag=ZONE value=PLAY
+        D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=Me#1234 tag=HERO_ENTITY value=83
+        D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=83 tag=PLAYER_ID value=5
+        D 16:48:20.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=111 CardID=HERO_C
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=13
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=PLAYER_ID value=3
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=ZONE value=SETASIDE
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=PLAYER_LEADERBOARD_PLACE value=1
+        D 16:48:20.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=112 CardID=HERO_D
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=13
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=PLAYER_ID value=4
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=ZONE value=SETASIDE
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=PLAYER_LEADERBOARD_PLACE value=1
+        D 16:48:20.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=113 CardID=HERO_E
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=13
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=PLAYER_ID value=6
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=ZONE value=SETASIDE
+        D 16:48:20.0 GameState.DebugPrintPower() -     tag=PLAYER_LEADERBOARD_PLACE value=1
+        D 16:48:21.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=13] tag=PLAYER_LEADERBOARD_PLACE value=2
+        D 16:48:21.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=5] tag=PLAYER_LEADERBOARD_PLACE value=3
+        D 16:48:21.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=13] tag=PLAYER_LEADERBOARD_PLACE value=4
+        """;
+
+    [Fact]
+    public void LeaderboardListsTheHeroesTopToBottomByPlace()
+    {
+        var game = Replay(SoloLeaderboard)!;
+
+        Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], game.Leaderboard.Select(h => h.Hero));
+        Assert.Equal([true, true, false, true], game.Leaderboard.Select(h => h.Opponent));
+    }
+
+    [Fact]
+    public void LeaderboardShowsTheLastSeenBoardOfEachOpponentFoughtAndNoneForTheOthers()
+    {
+        // Turn 1 Combat against PlayerID 4 (HERO_D), who enters it as a combat copy of their hero.
+        var game = Replay(SoloLeaderboard, """
+            D 16:49:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=Me#1234 tag=NEXT_OPPONENT_PLAYER_ID value=4
+            D 16:49:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=2
+            D 16:49:00.1 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1
+            D 16:49:00.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=613 CardID=HERO_D
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=13
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            D 16:49:00.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=613 tag=PLAYER_ID value=4
+            D 16:49:00.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=SomeOpponent tag=HERO_ENTITY value=613
+            D 16:49:00.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=613 tag=BACON_COMBAT_PHASE_HERO value=1
+            D 16:49:00.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=616 CardID=MINION_Y
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=13
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=ATK value=6
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=HEALTH value=4
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=PREMIUM value=1
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=1
+            D 16:49:00.5 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity=[entityName=Minion Y id=616 zone=PLAY zonePos=1 cardId=MINION_Y player=13] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1
+            D 16:49:00.5 GameState.DebugPrintPower() - BLOCK_END
+            D 16:49:00.8 GameState.DebugPrintPower() -     TAG_CHANGE Entity=SomeOpponent tag=HERO_ENTITY value=50
+            D 16:49:00.9 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
+            """)!;
+
+        Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], game.Leaderboard.Select(h => h.Hero));
+        var board = game.Leaderboard[1].Board!;
+        Assert.Equal(1, board.Turn);
+        Assert.Equal([new Minion("MINION_Y", 6, 4, Golden: true)], board.Minions);
+        Assert.Equal([null, null, null], new[] { 0, 2, 3 }.Select(i => game.Leaderboard[i].Board));
+    }
+
+    [Fact]
+    public void AHeroCopiedWhenItDiesKeepsItsSingleLeaderboardPortrait()
+    {
+        var game = Replay(SoloLeaderboard, """
+            D 16:57:10.0 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=12912 CardID=HERO_B
+            D 16:57:10.0 GameState.DebugPrintPower() -         tag=CONTROLLER value=5
+            D 16:57:10.0 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+            D 16:57:10.0 GameState.DebugPrintPower() -         tag=ZONE value=SETASIDE
+            D 16:57:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=12912 tag=PLAYER_LEADERBOARD_PLACE value=3
+            D 16:57:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=12912 tag=PLAYER_ID value=5
+            D 16:57:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=12912 tag=COPIED_FROM_ENTITY_ID value=83
+            """)!;
+
+        Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], game.Leaderboard.Select(h => h.Hero));
+    }
+
+    [Fact]
+    public void DuosLeaderboardKeepsTeammatesTogetherAndOurTeamIsNoOpponent()
+    {
+        // Teams by place: PlayerIDs 5 and 6 first, then us (3) with our teammate (4), then 7 and 8.
+        var game = Replay(DuosLobby, HeroPick, """
+            D 22:17:50.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=126 CardID=HERO_T
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=11
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=PLAYER_ID value=4
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=ZONE value=SETASIDE
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:50.0 GameState.DebugPrintPower() - FULL_ENTITY - Creating ID=114 CardID=HERO_F
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=CONTROLLER value=11
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=PLAYER_ID value=8
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=ZONE value=SETASIDE
+            D 22:17:50.0 GameState.DebugPrintPower() -     tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=3] tag=PLAYER_LEADERBOARD_PLACE value=2
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero F id=114 zone=SETASIDE zonePos=0 cardId=HERO_F player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero T id=126 zone=SETASIDE zonePos=0 cardId=HERO_T player=11] tag=PLAYER_LEADERBOARD_PLACE value=2
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
+            """, TeammateFightsFirst, CombatAgainstTeamOnTurn3)!;
+
+        Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_T", "HERO_E", "HERO_F"], game.Leaderboard.Select(h => h.Hero));
+        Assert.Equal([true, true, false, false, true, true], game.Leaderboard.Select(h => h.Opponent));
+        Assert.Equal([3, 3, null, null, null, null], game.Leaderboard.Select(h => h.Board?.Turn));
+    }
+
     static Game? Replay(params string[] excerpts)
     {
         var tracker = new Tracker();

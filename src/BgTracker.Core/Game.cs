@@ -10,6 +10,12 @@ public sealed record Minion(string CardId, int Attack, int Health, bool Golden);
 /// <summary>An opponent's minions, in board order, as the Combat on Turn began.</summary>
 public sealed record LastSeenBoard(string Hero, int Turn, IReadOnlyList<Minion> Minions);
 
+/// <summary>
+/// A hero on the in-game leaderboard. Opponent is false for us and our Duos teammate;
+/// Board is an opponent's Last-seen board, null until we fight them.
+/// </summary>
+public sealed record LeaderboardHero(string Hero, bool Opponent, LastSeenBoard? Board);
+
 /// <summary>The current Battlegrounds Game, as far as the log has shown it.</summary>
 public sealed class Game(Mode mode)
 {
@@ -38,4 +44,10 @@ public sealed class Game(Mode mode)
 
     /// <summary>Each opponent's Last-seen board by PlayerID; an opponent not fought yet has none.</summary>
     public IReadOnlyDictionary<int, LastSeenBoard> LastSeenBoards => lastSeenBoards;
+
+    /// <summary>
+    /// The heroes on the in-game leaderboard, top to bottom; in Duos teammates sit next to each other.
+    /// Replaced as a whole on every change, so another thread can read it.
+    /// </summary>
+    public IReadOnlyList<LeaderboardHero> Leaderboard { get; internal set; } = [];
 }

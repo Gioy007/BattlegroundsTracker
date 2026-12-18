@@ -109,10 +109,26 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
             .Where(e => e.Tag("CARDTYPE") == "MINION" && e.Tag("ZONE") == "PLAY" && e.Int("CONTROLLER") == dummy.Int("PLAYER_ID"))
             .OrderBy(e => e.Int("ZONE_POSITION"))
             .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))]);
+        UpdateLeaderboard();
+    }
+
+    // One portrait per player: the first hero with a place, since a hero that dies gets a copy with its place too.
+    // Duos teammates share their team's place, so they end up next to each other.
+    // shortcut: teammates keep the order their heroes were created in, unverified against the Duos client; calibrate it there.
+    void UpdateLeaderboard()
+    {
+        var us = Player(dummy: false);
+        int[] ourTeam = [us?.Int("PLAYER_ID") ?? 0, us?.Int("BACON_DUO_TEAMMATE_PLAYER_ID") ?? 0];
+        Game!.Leaderboard = [.. entities.Values
+            .Where(e => e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") != 0 && e.Int("PLAYER_LEADERBOARD_PLACE") != 0)
+            .DistinctBy(e => e.Int("PLAYER_ID"))
+            .OrderBy(e => e.Int("PLAYER_LEADERBOARD_PLACE"))
+            .Select(e => new LeaderboardHero(e.CardId, !ourTeam.Contains(e.Int("PLAYER_ID")), Game.LastSeenBoards.GetValueOrDefault(e.Int("PLAYER_ID"))))];
     }
 
     void OnTagChange(int id, string tag, string value)
     {
+        if (tag is "PLAYER_LEADERBOARD_PLACE" or "PLAYER_ID") UpdateLeaderboard();
         if (id == gameEntity)
         {
             // In Battlegrounds the game TURN counts recruit and combat phases separately.
