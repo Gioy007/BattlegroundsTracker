@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Firestone's UnitySpy fork, MIT (see LICENSE): the UnitySpy folder of https://github.com/Zero-to-Heroes/unity-spy-.net4.5
+    at commit 71d31783e0e393710c99b2767c814035239749ae, without its GUI view models (Crawler) and assembly info.
+    Rebuilt for .NET 10. Local changes are marked "BgTracker:"; Annotations.cs stands in for the JetBrains.Annotations package.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>HackF5.UnitySpy</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Upstream code, kept as it is: its unused catch variables are not ours to fix. -->
+    <NoWarn>$(NoWarn);CS0168</NoWarn>
+  </PropertyGroup>
+
+</Project>
