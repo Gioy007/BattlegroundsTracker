@@ -6,11 +6,11 @@ namespace BgTracker;
 /// <summary>The tracker core: reads Power.log lines and keeps the state of the current Battlegrounds Game.</summary>
 /// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
 /// <param name="gamesDir">Where completed Games are saved; without it nothing is saved.</param>
-/// <param name="sessionStart">When the log's session began, from its session folder: log lines carry only the time of day.</param>
+/// <param name="launchStart">When the game launch that wrote the log began, from its launch folder: log lines carry only the time of day.</param>
 /// <param name="memory">Reads your Rating and the Lobby tribes from the game's memory; without it the Rating is unknown
 /// and the Lobby tribes come from the log.</param>
 /// <param name="liveFrom">When the tracker started: lines logged from then on are live, the earlier ones are the log's past.</param>
-public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime sessionStart = default,
+public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime launchStart = default,
     IMemoryReader? memory = null, DateTime liveFrom = default)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
@@ -33,7 +33,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     int gameEntity, current, ourHero, actions;
     int? ratingBefore;
     bool inGame, spectating, ratingBeforeRead, lobbyTribesRead;
-    DateTime now = sessionStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
+    DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
     DateTime? recruitStart; // set while a recruit phase is on screen
     TimeSpan recruitTime; // of the recruit phases already over
 

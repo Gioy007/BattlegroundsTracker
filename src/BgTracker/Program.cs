@@ -8,7 +8,7 @@ Tracker NewTracker(string logPath) => new(build =>
     var cards = Cards.Load(build, cardsDir, http);
     Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs" : $"# Card data for build {build}");
     return cards;
-}, gamesDir, PowerLog.SessionStart(logPath));
+}, gamesDir, PowerLog.LaunchStart(logPath));
 
 var tracker = new Tracker(); // replaced by the log's own tracker before its first line
 var report = new Report();

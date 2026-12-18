@@ -33,7 +33,7 @@ public class GameHistoryTests : IDisposable
         D {end} PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE
         """;
 
-    internal static readonly DateTime SessionStart = new(2026, 12, 13, 21, 38, 0);
+    internal static readonly DateTime LaunchStart = new(2026, 12, 13, 21, 38, 0);
 
     [Fact]
     public void ACompletedGameIsSavedAsOneJsonFileNamedByItsSeed()
@@ -48,11 +48,11 @@ public class GameHistoryTests : IDisposable
     }
 
     [Fact]
-    public void AGameCrossingMidnightEndsOnTheNextDayOfItsSessionFolder()
+    public void AGameCrossingMidnightEndsOnTheNextDayOfItsLaunchFolder()
     {
-        var sessionStart = PowerLog.SessionStart(@"D:\Games\Hearthstone\Logs\Hearthstone_2026_12_13_22_42_02\Power.log");
+        var launchStart = PowerLog.LaunchStart(@"D:\Games\Hearthstone\Logs\Hearthstone_2026_12_13_22_42_02\Power.log");
 
-        Replay(sessionStart, Game(start: "23:40:17.1", end: "00:02:53.3"), Complete("00:02:53.3"));
+        Replay(launchStart, Game(start: "23:40:17.1", end: "00:02:53.3"), Complete("00:02:53.3"));
 
         var game = Assert.Single(History.Load(gamesDir, now: new(2026, 12, 14, 1, 0, 0)).Session);
         Assert.Equal((new DateTime(2026, 12, 13, 23, 40, 17, 100), new DateTime(2026, 12, 14, 0, 2, 53, 300)), (game.Start, game.End));
@@ -127,11 +127,11 @@ public class GameHistoryTests : IDisposable
         Assert.Equal(["2.json"], Directory.GetFiles(gamesDir).Select(Path.GetFileName));
     }
 
-    void Replay(params string[] excerpts) => Replay(SessionStart, excerpts);
+    void Replay(params string[] excerpts) => Replay(LaunchStart, excerpts);
 
-    void Replay(DateTime sessionStart, params string[] excerpts)
+    void Replay(DateTime launchStart, params string[] excerpts)
     {
-        var tracker = new Tracker(gamesDir: gamesDir, sessionStart: sessionStart);
+        var tracker = new Tracker(gamesDir: gamesDir, launchStart: launchStart);
         foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
     }
 }

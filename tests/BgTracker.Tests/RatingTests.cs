@@ -89,7 +89,7 @@ public class RatingTests : IDisposable
 
     void Replay(IMemoryReader ratings, DateTime liveFrom, params string[] excerpts)
     {
-        var tracker = new Tracker(gamesDir: gamesDir, sessionStart: SessionStart, memory: ratings, liveFrom: liveFrom);
+        var tracker = new Tracker(gamesDir: gamesDir, launchStart: LaunchStart, memory: ratings, liveFrom: liveFrom);
         foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
     }
 }

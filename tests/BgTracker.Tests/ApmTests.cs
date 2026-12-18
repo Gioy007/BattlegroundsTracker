@@ -94,7 +94,7 @@ public class ApmTests : IDisposable
 
     Game Replay(params string[] excerpts)
     {
-        var tracker = new Tracker(gamesDir: gamesDir, sessionStart: new(2026, 12, 18, 19, 55, 0));
+        var tracker = new Tracker(gamesDir: gamesDir, launchStart: new(2026, 12, 18, 19, 55, 0));
         foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
         return tracker.Game!;
     }

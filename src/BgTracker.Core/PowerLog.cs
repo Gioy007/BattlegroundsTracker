@@ -15,8 +15,8 @@ public static class PowerLog
             ?? throw new InvalidOperationException("Hearthstone not found in the registry."),
         "Logs");
 
-    /// <summary>When a log's game session began: from its folder's name (Hearthstone_yyyy_MM_dd_HH_mm_ss), else the folder's creation time.</summary>
-    public static DateTime SessionStart(string logPath)
+    /// <summary>When the game launch that wrote a log began: from its launch folder's name (Hearthstone_yyyy_MM_dd_HH_mm_ss), else the folder's creation time.</summary>
+    public static DateTime LaunchStart(string logPath)
     {
         var dir = Path.GetDirectoryName(logPath)!;
         return DateTime.TryParseExact(Path.GetFileName(dir), "'Hearthstone_'yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
@@ -33,7 +33,7 @@ public static class PowerLog
     }
 
     /// <summary>
-    /// Follows the Power.log of the newest game session as the game writes it, and never returns.
+    /// Follows the Power.log of the newest game launch as the game writes it, and never returns.
     /// Calls <paramref name="restart"/> with the log's path whenever it starts reading one from the beginning,
     /// so the caller can drop what it built from the previous one.
     /// </summary>
@@ -48,7 +48,7 @@ public static class PowerLog
             if (DateTime.UtcNow >= nextScan)
             {
                 nextScan = DateTime.UtcNow.AddSeconds(5);
-                // Every game launch creates a new session folder: follow the newest one that has a Power.log.
+                // Every game launch creates a new launch folder: follow the newest one that has a Power.log.
                 var newest = (Directory.Exists(logsDir) ? Directory.GetDirectories(logsDir) : [])
                     .OrderByDescending(Directory.GetCreationTimeUtc)
                     .Select(dir => Path.Combine(dir, "Power.log"))
@@ -57,7 +57,7 @@ public static class PowerLog
             }
             if (path != null && (reader == null || reader.BaseStream.Length < reader.BaseStream.Position))
             {
-                // shortcut: re-reads the whole session to rebuild state; if startup gets slow, seek back to the last CREATE_GAME like HDT does.
+                // shortcut: re-reads the whole log to rebuild state; if startup gets slow, seek back to the last CREATE_GAME like HDT does.
                 reader?.Dispose();
                 reader = Open(path);
                 pending.Clear();
