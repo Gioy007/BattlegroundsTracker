@@ -1,79 +1,19 @@
-﻿using System.Text;
-using BgTracker;
-using Microsoft.Win32;
+﻿using BgTracker;
+
+var tracker = new Tracker();
+var report = new Report();
+Action<string> feed = line => { tracker.Feed(line); report.Print(tracker.Game); };
 
 if (args.Length > 0)
 {
     // Replay a saved Power.log and exit.
-    var tracker = new Tracker();
-    var report = new Report();
-    Action<string> feed = line => { tracker.Feed(line); report.Print(tracker.Game); };
-    var pending = new StringBuilder();
-    using var reader = Open(args[0]);
-    Pump(reader, pending, feed);
-    feed(pending.ToString());
+    PowerLog.Replay(args[0], feed);
     return;
 }
 
-var installDir = Registry.GetValue(
-    @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone", "InstallLocation", null) as string
-    ?? throw new InvalidOperationException("Hearthstone not found in the registry.");
-Tail(Path.Combine(installDir, "Logs"));
-
-static StreamReader Open(string path) =>
-    new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8);
-
-// Feeds every complete line; a trailing partial line waits in `pending` until the game finishes writing it.
-static void Pump(StreamReader reader, StringBuilder pending, Action<string> feed)
-{
-    var buffer = new char[1 << 16];
-    for (int n; (n = reader.Read(buffer)) > 0;)
-    {
-        var span = buffer.AsSpan(0, n);
-        for (int nl; (nl = span.IndexOf('\n')) >= 0; span = span[(nl + 1)..])
-        {
-            pending.Append(span[..nl]);
-            feed(pending.ToString().TrimEnd('\r'));
-            pending.Clear();
-        }
-        pending.Append(span);
-    }
-}
-
-static void Tail(string logsDir)
-{
-    Console.WriteLine($"Watching {logsDir} (Ctrl+C to quit)");
-    string? path = null;
-    StreamReader? reader = null;
-    var tracker = new Tracker();
-    var report = new Report();
-    var pending = new StringBuilder();
-    var nextScan = DateTime.MinValue;
-    while (true)
-    {
-        if (DateTime.UtcNow >= nextScan)
-        {
-            nextScan = DateTime.UtcNow.AddSeconds(5);
-            // Every game launch creates a new session folder: follow the newest one that has a Power.log.
-            var newest = Directory.GetDirectories(logsDir)
-                .OrderByDescending(Directory.GetCreationTimeUtc)
-                .Select(dir => Path.Combine(dir, "Power.log"))
-                .FirstOrDefault(File.Exists);
-            if (newest != path) { path = newest; reader?.Dispose(); reader = null; }
-        }
-        if (path != null && (reader == null || reader.BaseStream.Length < reader.BaseStream.Position))
-        {
-            // shortcut: re-reads the whole session to rebuild state; if startup gets slow, seek back to the last CREATE_GAME like HDT does.
-            reader?.Dispose();
-            reader = Open(path);
-            tracker = new Tracker();
-            pending.Clear();
-            Console.WriteLine($"# {path}");
-        }
-        if (reader != null) Pump(reader, pending, line => { tracker.Feed(line); report.Print(tracker.Game); });
-        Thread.Sleep(100);
-    }
-}
+var logsDir = PowerLog.LogsDir();
+Console.WriteLine($"Watching {logsDir} (Ctrl+C to quit)");
+PowerLog.Follow(logsDir, path => { tracker = new Tracker(); Console.WriteLine($"# {path}"); }, feed);
 
 /// <summary>Prints, in English, what changed in the tracker's Game since the previous line.</summary>
 sealed class Report
