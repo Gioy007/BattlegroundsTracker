@@ -64,7 +64,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             now = (time < now.TimeOfDay ? now.Date.AddDays(1) : now.Date) + time;
 
         var source = m.Groups["source"].Value;
-        // Every Action (buy, sell, play, refresh, freeze, tier up, hero power, reposition) is one option we send.
+        // Every Action (buy, sell, play, refresh, freeze, tier up, hero power, reposition, Activate power, Duos pass) is one option we send.
         if (source == "GameState.SendOption")
         {
             if (recruitStart != null) actions++;

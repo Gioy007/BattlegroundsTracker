@@ -37,7 +37,7 @@ The **Games** you played in the last 12 hours, with your **Rating** at their sta
 _Avoid_: Run, streak, today
 
 **Action**:
-A single move you make during a recruit turn: buy, sell, play, refresh, freeze, tier up, hero power or reposition.
+A single move you make during a recruit turn: buy, sell, play, refresh, freeze, tier up, hero power, reposition, a minion's Activate power or, in Duos, a pass to your teammate.
 _Avoid_: Click, input, move
 
 **APM**:
