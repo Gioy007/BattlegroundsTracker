@@ -81,6 +81,8 @@ public sealed class Cards
 
     public Card? this[string id] => byId.GetValueOrDefault(id);
 
+    internal IEnumerable<Card> All => byId.Values;
+
     /// <summary>The card's English name, or its card ID when the card data doesn't know it.</summary>
     public string Name(string id) => this[id]?.Name ?? id;
 }

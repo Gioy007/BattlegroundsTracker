@@ -32,6 +32,7 @@ sealed class Report
     int tier, triples;
     Combat? combat;
     int? placement;
+    IReadOnlyList<string>? lobbyTribes;
     readonly HashSet<LastSeenBoard> boards = [];
 
     public void Print(Tracker tracker)
@@ -40,7 +41,7 @@ sealed class Report
         var cards = tracker.Cards;
         if (now != game)
         {
-            (game, hero, tier, triples, combat, placement) = (now, null, 0, 0, null, null);
+            (game, hero, tier, triples, combat, placement, lobbyTribes) = (now, null, 0, 0, null, null, null);
             boards.Clear();
             Console.WriteLine($"Game started: {now.Mode}");
         }
@@ -52,6 +53,7 @@ sealed class Report
         }
         if (now.Tier != tier) Console.WriteLine($"Tier {tier = now.Tier}");
         if (now.Triples != triples) Console.WriteLine($"Triples: {triples = now.Triples}");
+        if (now.LobbyTribes != lobbyTribes) Console.WriteLine($"Lobby tribes: {string.Join(", ", lobbyTribes = now.LobbyTribes!)}");
         if (now.Combat != combat)
         {
             combat = now.Combat!;
