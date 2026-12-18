@@ -31,7 +31,7 @@ sealed class SessionPanel : Border
     }
 
     /// <summary>Shows the panel with the saved Games and your Rating per Mode, naming heroes from the card data.</summary>
-    public void Show((IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older) games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings, Cards cards)
+    public void Show(SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings, Cards cards)
     {
         Visibility = Visibility.Visible;
         rows.Children.Clear();

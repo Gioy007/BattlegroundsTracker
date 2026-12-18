@@ -11,21 +11,22 @@ namespace BgTracker;
 public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples, int? Apm,
     int? RatingBefore, int? RatingAfter);
 
+/// <summary>The saved Games, newest first: the Session (Games that ended in the 12 hours up to now), then all older Games.</summary>
+public sealed record SavedGames(IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older);
+
 /// <summary>The completed Games, one JSON file each, named by GAME_SEED (ADR 0001).</summary>
 public static class History
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    /// <summary>
-    /// The Session panel's content, newest first: the Session (Games that ended in the 12 hours up to now), then all older Games.
-    /// </summary>
-    public static (IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older) Load(string dir, DateTime now)
+    /// <summary>The Session panel's Games.</summary>
+    public static SavedGames Load(string dir, DateTime now)
     {
         var games = (Directory.Exists(dir) ? Directory.GetFiles(dir, "*.json") : [])
             .Select(Read).OfType<GameRecord>()
             .OrderByDescending(g => g.End)
             .ToLookup(g => g.End >= now.AddHours(-12));
-        return ([.. games[true]], [.. games[false]]);
+        return new([.. games[true]], [.. games[false]]);
     }
 
     /// <summary>
