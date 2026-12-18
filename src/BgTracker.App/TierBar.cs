@@ -60,7 +60,7 @@ sealed class TierBar : StackPanel
         var now = (game, game?.LobbyTribes, tracker.Cards);
         if (now == shown) return;
         shown = now;
-        var lists = game is null ? null : Enumerable.Range(1, 7).Select(tracker.TierList).ToArray();
+        var lists = game is null ? null : Enumerable.Range(1, 7).Select(tier => tracker.Cards.TierList(tier, game)).ToArray();
         var lobbyTribesUnknown = game?.LobbyTribes is null;
         Dispatcher.InvokeAsync(() =>
         {

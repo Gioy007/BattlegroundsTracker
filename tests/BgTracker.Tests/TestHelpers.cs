@@ -9,6 +9,9 @@ static class TestHelpers
         return tracker;
     }
 
+    /// <summary>The Tier list of the tracker's current Game.</summary>
+    public static IReadOnlyList<TierGroup> TierList(this Tracker tracker, int tier) => tracker.Cards.TierList(tier, tracker.Game!);
+
     /// <summary>A few real cards from HearthstoneJSON's enUS cards.json, build 258741.</summary>
     public static Cards CardsFixture()
     {

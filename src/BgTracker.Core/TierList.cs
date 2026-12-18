@@ -3,18 +3,17 @@ namespace BgTracker;
 /// <summary>Cards of one Tier list group: the minions of a Tribe, the neutral minions, or the Tavern spells.</summary>
 public sealed record TierGroup(string Name, IReadOnlyList<Card> Cards);
 
-public sealed partial class Tracker
+public sealed partial class Cards
 {
     /// <summary>
-    /// What the shop can offer at a Tier in the current Game: pool minions grouped by Tribe, a dual-tribe minion under each,
+    /// What the shop can offer at a Tier in a Game: pool minions grouped by Tribe, a dual-tribe minion under each,
     /// then neutral minions, then Tavern spells. Only the Lobby tribes once known, every Tribe until then;
-    /// Duos-only cards only in Duos. Empty outside a Game.
+    /// Duos-only cards only in Duos.
     /// </summary>
-    public IReadOnlyList<TierGroup> TierList(int tier)
+    public IReadOnlyList<TierGroup> TierList(int tier, Game game)
     {
-        if (Game is not { } game) return [];
         bool InLobby(string tribe) => tribe == Tribes.All || game.LobbyTribes is null || game.LobbyTribes.Contains(tribe);
-        var cards = Cards.All.Where(c => c.Tier == tier && (!c.IsDuosOnly || game.Mode == Mode.Duos)).OrderBy(c => c.Name).ToList();
+        var cards = All.Where(c => c.Tier == tier && (!c.IsDuosOnly || game.Mode == Mode.Duos)).OrderBy(c => c.Name).ToList();
         return [.. cards.Where(c => c.IsPoolMinion)
             .SelectMany(c => c.Tribes.Count == 0 ? new[] { Tribes.Neutral } : c.Tribes.Where(InLobby).Select(Tribes.DisplayName), (card, group) => (card, group))
             .GroupBy(m => m.group, m => m.card)
