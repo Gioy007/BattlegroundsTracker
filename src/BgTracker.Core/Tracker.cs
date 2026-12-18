@@ -32,7 +32,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, currentEntity, ourHero, actions;
     int? ratingBefore;
-    bool inGame, spectating, ratingBeforeRead, lobbyTribesRead;
+    bool inGame, spectating, ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory;
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
     DateTime? recruitStart; // set while a recruit phase is on screen
     TimeSpan recruitTime; // of the recruit phases already over
@@ -77,13 +77,16 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
         if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.ReadRating(Game!.Mode)), true);
-        // The Lobby tribes are read once, at the first live line from hero pick on; if that fails, the log's take over.
+        // The Lobby tribes are read once, at the first live line from hero pick on: the log's take over only if that fails.
         // shortcut: no retry if the game hasn't filled them in yet at that moment; retry each turn if live checks show it.
         if (inGame && ourHero != 0 && !lobbyTribesRead && now >= liveFrom)
         {
             lobbyTribesRead = true;
             if (ReadMemory(r => r.ReadLobbyTribes()) is { Count: > 0 } races && races.All(Races.ContainsKey))
+            {
                 Game!.LobbyTribes = [.. races.Select(race => Races[race]).Order()];
+                lobbyTribesFromMemory = true;
+            }
         }
 
         if (source == "GameState.DebugPrintGame")
@@ -92,7 +95,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             {
                 inGame = text.StartsWith("GameType=GT_BATTLEGROUNDS");
                 if (inGame) Game = new(text.Contains("_DUO") ? Mode.Duos : Mode.Solo);
-                (ratingBefore, ratingBeforeRead, lobbyTribesRead) = (null, false, false);
+                (ratingBefore, ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory) = (null, false, false, false);
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
@@ -179,7 +182,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             .Where(minion => minion.Count() == 1 && Get(minion.Key).Int("IS_BACON_POOL_MINION") == 1)
             .CountBy(minion => minion.Single().Tribe)
             .OrderByDescending(c => c.Value).Take(5).Select(c => c.Key).Order().ToList();
-        if (top.Count == 5 && !(Game!.LobbyTribes ?? []).SequenceEqual(top)) Game.LobbyTribes = top;
+        if (top.Count == 5 && !lobbyTribesFromMemory && !(Game!.LobbyTribes ?? []).SequenceEqual(top)) Game.LobbyTribes = top;
     }
 
     // BACON_SUBSET_ tags name some Tribes differently from cards.json's races; ALL and TOTEM are not Tribes.

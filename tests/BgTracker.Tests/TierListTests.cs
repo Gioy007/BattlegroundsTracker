@@ -156,6 +156,14 @@ public class TierListTests
     }
 
     [Fact]
+    public void TheLobbyTribesReadFromMemoryStayWhateverTheShopShows()
+    {
+        var tracker = Replay(MemoryTribes, default, Lobby("GT_BATTLEGROUNDS"), Pick, FirstShop, LaterShops);
+
+        Assert.Equal(["BEAST", "MECHANICAL", "MURLOC", "PIRATE", "UNDEAD"], tracker.Game!.LobbyTribes);
+    }
+
+    [Fact]
     public void ATrackerStartedAfterHeroPickReadsTheLobbyTribesFromMemoryAtItsFirstLiveLine()
     {
         // Started at 22:30: memory shows only the present, so it isn't read for the log's past.
