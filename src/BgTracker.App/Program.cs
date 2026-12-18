@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using System.Windows;
 
 namespace BgTracker;
@@ -20,13 +22,18 @@ static class Program
         };
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
+        var cardsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
+        using var http = new HttpClient();
+        Tracker NewTracker() => new(build => Cards.Load(build, cardsDir, http));
+
         new Thread(() =>
         {
-            var tracker = new Tracker();
+            var tracker = NewTracker();
             (Mode?, int?) shown = default;
-            PowerLog.Follow(logsDir, _ => tracker = new Tracker(), line =>
+            PowerLog.Follow(logsDir, _ => tracker = NewTracker(), line =>
             {
                 tracker.Feed(line);
+                overlay.TierBar.Follow(tracker);
                 // Only a Game in progress: a finished one already has its Placement.
                 var game = tracker.Game is { Placement: null } g ? g : null;
                 var now = (game?.Mode, game?.Turn);
