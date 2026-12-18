@@ -32,8 +32,7 @@ sealed class LastSeenBoardPanel : Border
     /// <summary>Called on the log follower's thread after each line: takes the leaderboard of the Game in progress when it changes.</summary>
     public void Follow(Tracker tracker)
     {
-        // Only a Game in progress: a finished one already has its Placement.
-        var game = tracker.Game is { Placement: null } g ? g : null;
+        var game = tracker.GameInProgress;
         if (game?.Leaderboard == followed) return;
         followed = game?.Leaderboard;
         var (mode, leaderboard, cards) = (game?.Mode ?? Mode.Solo, followed ?? [], tracker.Cards);

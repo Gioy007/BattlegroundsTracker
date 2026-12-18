@@ -53,8 +53,7 @@ static class Program
                 tracker.Feed(line);
                 overlay.TierBar.Follow(tracker);
                 overlay.LastSeenBoards.Follow(tracker);
-                // Only a Game in progress: a finished one already has its Placement.
-                var game = tracker.Game is { Placement: null } g ? g : null;
+                var game = tracker.GameInProgress;
                 var now = (Mode: game?.Mode, Turn: game?.Turn, Apm: game?.Apm, tracker.InAnyGame);
                 if (now == shown) return;
                 shown = now;

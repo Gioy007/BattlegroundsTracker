@@ -56,7 +56,7 @@ sealed class TierBar : StackPanel
     /// <summary>Called on the log follower's thread after each line: shows the bar during a Game and updates its lists when they change.</summary>
     public void Follow(Tracker tracker)
     {
-        var game = tracker.Game is { Placement: null } g ? g : null;
+        var game = tracker.GameInProgress;
         var now = (game, game?.LobbyTribes, tracker.Cards);
         if (now == shown) return;
         shown = now;

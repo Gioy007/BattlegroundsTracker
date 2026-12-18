@@ -16,6 +16,9 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
 
+    /// <summary>The Game being played; null once it has its Placement, and outside Battlegrounds.</summary>
+    public Game? GameInProgress => Game is { Placement: null } game ? game : null;
+
     /// <summary>True from the start of any game, Battlegrounds or not, until it ends.</summary>
     public bool InAnyGame { get; private set; }
 
