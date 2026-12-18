@@ -22,14 +22,12 @@ static class Program
         };
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
-        var cardsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
-        var gamesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
         using var http = new HttpClient();
         // shortcut: reads run on the log follower, so at a Game's end the Rating after holds it up to 15 s while the game receives it,
         // move that read off the follower if the overlay visibly lags after Games.
         var memory = new MemoryReader();
         Tracker NewTracker(string logPath) =>
-            new(build => Cards.Load(build, cardsDir, http), gamesDir, PowerLog.LaunchStart(logPath), memory, liveFrom: DateTime.Now);
+            new(build => Cards.Load(build, Cards.CacheDir, http), History.Dir, PowerLog.LaunchStart(logPath), memory, liveFrom: DateTime.Now);
 
         // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
         // or, before the log's first Game, from the newest saved Game's build.
@@ -37,9 +35,9 @@ static class Program
         // refresh it on a timer if the panel gets left up for hours between Games.
         void ShowSessionPanel(Cards cards)
         {
-            var games = History.Load(gamesDir, DateTime.Now);
+            var games = History.Load(History.Dir, DateTime.Now);
             var ratings = History.Ratings(games.Session, memory);
-            if (cards == Cards.None && games.Session.Concat(games.Older).FirstOrDefault() is { } newest) cards = Cards.Load(newest.Build, cardsDir, http);
+            if (cards == Cards.None && games.Session.Concat(games.Older).FirstOrDefault() is { } newest) cards = Cards.Load(newest.Build, Cards.CacheDir, http);
             overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(games, ratings, cards));
         }
 

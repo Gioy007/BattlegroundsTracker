@@ -17,6 +17,9 @@ public sealed record SavedGames(IReadOnlyList<GameRecord> Session, IReadOnlyList
 /// <summary>The completed Games, one JSON file each, named by GAME_SEED (ADR 0001).</summary>
 public static class History
 {
+    /// <summary>The games folder, %LOCALAPPDATA%\BattlegroundsTracker\games.</summary>
+    public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
+
     static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>The Session panel's Games.</summary>

@@ -37,6 +37,9 @@ public sealed class Card
 /// <summary>Card data for one game build, from HearthstoneJSON's enUS cards.json.</summary>
 public sealed class Cards
 {
+    /// <summary>The card data cache, one file per game build in %LOCALAPPDATA%\BattlegroundsTracker\cards.</summary>
+    public static readonly string CacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
+
     /// <summary>No card data: every card shows as its card ID.</summary>
     public static readonly Cards None = new([]);
 
