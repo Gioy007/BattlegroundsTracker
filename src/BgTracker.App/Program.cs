@@ -23,14 +23,26 @@ static class Program
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
         var cardsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
+        var gamesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
         using var http = new HttpClient();
-        Tracker NewTracker() => new(build => Cards.Load(build, cardsDir, http));
+        Tracker NewTracker(string logPath) => new(build => Cards.Load(build, cardsDir, http), gamesDir, PowerLog.SessionStart(logPath));
+
+        // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
+        // or, before this session's first Game, from the newest saved Game's build.
+        // shortcut: a Game that leaves the 12 hours while the panel is up stays in the Session until the next Game ends; refresh on a timer if that matters.
+        void ShowSessionPanel(Cards cards)
+        {
+            var games = History.Load(gamesDir, DateTime.Now);
+            if (cards == Cards.None && games.Session.Concat(games.Older).FirstOrDefault() is { } newest) cards = Cards.Load(newest.Build, cardsDir, http);
+            overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(games, cards));
+        }
 
         new Thread(() =>
         {
-            var tracker = NewTracker();
+            var tracker = new Tracker(); // replaced by the log's own tracker before its first line
             (Mode?, int?) shown = default;
-            PowerLog.Follow(logsDir, _ => tracker = NewTracker(), line =>
+            ShowSessionPanel(Cards.None);
+            PowerLog.Follow(logsDir, path => tracker = NewTracker(path), line =>
             {
                 tracker.Feed(line);
                 overlay.TierBar.Follow(tracker);
@@ -42,6 +54,8 @@ static class Program
                 shown = now;
                 var text = game is null ? "" : $"{now.Item1}, turn {now.Item2}";
                 overlay.Dispatcher.InvokeAsync(() => overlay.ShowStatus(text));
+                if (game is null) ShowSessionPanel(tracker.Cards);
+                else overlay.Dispatcher.InvokeAsync(() => overlay.Session.Visibility = Visibility.Collapsed);
             });
         }) { IsBackground = true, Name = "Power.log follower" }.Start();
 

@@ -1,0 +1,48 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace BgTracker;
+
+/// <summary>A completed Game as saved in the games folder; Id is its GAME_SEED, Hero the picked hero's card ID.</summary>
+public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples);
+
+/// <summary>The completed Games, one JSON file each, named by GAME_SEED (ADR 0001).</summary>
+public static class History
+{
+    static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    /// <summary>
+    /// The Session panel's content, newest first: the Session (Games that ended in the 12 hours up to now), then all older Games.
+    /// </summary>
+    public static (IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older) Load(string dir, DateTime now)
+    {
+        var games = (Directory.Exists(dir) ? Directory.GetFiles(dir, "*.json") : [])
+            .Select(Read).OfType<GameRecord>()
+            .OrderByDescending(g => g.End)
+            .ToLookup(g => g.End >= now.AddHours(-12));
+        return ([.. games[true]], [.. games[false]]);
+    }
+
+    // A file that is not a Game record (edited by hand, say) is left out rather than taking the panel down.
+    static GameRecord? Read(string path)
+    {
+        try { return JsonSerializer.Deserialize<GameRecord>(File.ReadAllText(path), Json); }
+        catch (Exception e) when (e is JsonException or IOException) { return null; }
+    }
+
+    /// <summary>Saves a Game unless its file already exists: re-reading a log never duplicates or rewrites a Game.</summary>
+    internal static void Save(string dir, GameRecord game)
+    {
+        var path = Path.Combine(dir, $"{game.Id}.json");
+        if (File.Exists(path)) return;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            // Written aside and moved in place, so a crash never leaves a half-written file that would block the Game for good.
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(game, Json));
+            File.Move(path + ".tmp", path);
+        }
+        // A Game that can't be written (disk full, or another tracker saved it first) is skipped; the next re-read of the log retries it.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}

@@ -8,7 +8,7 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// A transparent window over Hearthstone's client area that lets every click through and never takes focus.
+/// A transparent window over Hearthstone's client area that lets clicks through, except on its own controls, and never takes focus.
 /// It waits for the game window, follows it as it moves or resizes, and turns invisible while the game is minimized.
 /// </summary>
 sealed class OverlayWindow : Window
@@ -22,6 +22,7 @@ sealed class OverlayWindow : Window
     nint game, gameHook;
 
     public TierBar TierBar { get; } = new();
+    public SessionPanel Session { get; } = new();
 
     public LastSeenBoardPanel LastSeenBoards { get; } = new();
 
@@ -42,7 +43,7 @@ sealed class OverlayWindow : Window
         };
         Canvas.SetLeft(statusBox, 16);
         Canvas.SetTop(statusBox, 16);
-        var root = new Canvas { Children = { statusBox, TierBar, LastSeenBoards } };
+        var root = new Canvas { Children = { statusBox, TierBar, LastSeenBoards, Session } };
         Content = root;
         SizeChanged += (_, _) => root.RenderTransform = new ScaleTransform(ActualHeight / BaselineHeight, ActualHeight / BaselineHeight);
         // Crossing onto a monitor with another DPI makes WPF resize the window: put it back over the game.
