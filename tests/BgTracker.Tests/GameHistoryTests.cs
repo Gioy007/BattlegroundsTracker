@@ -7,7 +7,7 @@ public class GameHistoryTests : IDisposable
     public void Dispose() => Directory.Delete(gamesDir, recursive: true);
 
     // A Game up to its last Combat: we pick HERO_B, reach Tier 5 with 2 triples and finish 3rd.
-    static string Game(string seed = "397376243", string gameType = "GT_BATTLEGROUNDS", string start = "21:40:17.1", string end = "22:02:53.3") => $"""
+    internal static string Game(string seed = "397376243", string gameType = "GT_BATTLEGROUNDS", string start = "21:40:17.1", string end = "22:02:53.3") => $"""
         D {start} GameState.DebugPrintPower() - CREATE_GAME
         D {start} GameState.DebugPrintPower() -     GameEntity EntityID=7
         D {start} GameState.DebugPrintPower() -         tag=GAME_SEED value={seed}
@@ -28,12 +28,12 @@ public class GameHistoryTests : IDisposable
         """;
 
     // The log line that ends a Game; the game writes it with a trailing space.
-    static string Complete(string end = "22:02:53.3") => $"""
+    internal static string Complete(string end = "22:02:53.3") => $"""
         D {end} GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE
         D {end} PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE
         """;
 
-    static readonly DateTime SessionStart = new(2026, 12, 13, 21, 38, 0);
+    internal static readonly DateTime SessionStart = new(2026, 12, 13, 21, 38, 0);
 
     [Fact]
     public void ACompletedGameIsSavedAsOneJsonFileNamedByItsSeed()
@@ -43,7 +43,7 @@ public class GameHistoryTests : IDisposable
         var file = Assert.Single(Directory.GetFiles(gamesDir));
         Assert.Equal("397376243.json", Path.GetFileName(file));
         Assert.Equal(
-            """{"id":"397376243","mode":"Solo","start":"2026-12-13T21:40:17.1","end":"2026-12-13T22:02:53.3","build":258741,"hero":"HERO_B","placement":3,"tier":5,"triples":2}""",
+            """{"id":"397376243","mode":"Solo","start":"2026-12-13T21:40:17.1","end":"2026-12-13T22:02:53.3","build":258741,"hero":"HERO_B","placement":3,"tier":5,"triples":2,"ratingBefore":null,"ratingAfter":null}""",
             File.ReadAllText(file));
     }
 

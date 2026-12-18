@@ -7,7 +7,10 @@ namespace BgTracker;
 /// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
 /// <param name="gamesDir">Where completed Games are saved; without it nothing is saved.</param>
 /// <param name="sessionStart">When the log's session began, from its session folder: log lines carry only the time of day.</param>
-public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime sessionStart = default)
+/// <param name="ratings">Reads your Rating from the game's memory; without it the Rating is unknown.</param>
+/// <param name="liveFrom">When the tracker started: lines logged from then on are live, the earlier ones are the log's past.</param>
+public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime sessionStart = default,
+    IRatingReader? ratings = null, DateTime liveFrom = default)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
@@ -27,7 +30,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, current, ourHero;
-    bool inGame, spectating;
+    int? ratingBefore;
+    bool inGame, spectating, ratingBeforeRead;
     DateTime now = sessionStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
 
     // Only GameState lines: PowerTaskList repeats the same data later, as the client animates it.
@@ -51,6 +55,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             now = (time < now.TimeOfDay ? now.Date.AddDays(1) : now.Date) + time;
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
+        // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
+        if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadRating(r => r.Read(Game!.Mode)), true);
 
         if (m.Groups[1].Value == "Game")
         {
@@ -58,6 +64,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             {
                 inGame = text.StartsWith("GameType=GT_BATTLEGROUNDS");
                 if (inGame) Game = new(text.Contains("_DUO") ? Mode.Duos : Mode.Solo);
+                (ratingBefore, ratingBeforeRead) = (null, false);
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
@@ -111,6 +118,14 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         }
         else if (InCombat() && text.StartsWith("BLOCK_START BlockType=ATTACK"))
             SeeOpponentBoard();
+    }
+
+    // A memory reader breaks with game updates: its failure leaves the Rating unknown and never takes the tracker down.
+    // Memory shows only the present, so it is read for live lines only, not for the log's past.
+    int? ReadRating(Func<IRatingReader, int?> read)
+    {
+        try { return ratings is null || now < liveFrom ? null : read(ratings); }
+        catch (Exception) { return null; }
     }
 
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
@@ -194,7 +209,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 inGame = false;
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
-                    History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples));
+                    History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples,
+                        ratingBefore, ReadRating(r => r.ReadAfterGame())));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).

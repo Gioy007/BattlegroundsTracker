@@ -3,8 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace BgTracker;
 
-/// <summary>A completed Game as saved in the games folder; Id is its GAME_SEED, Hero the picked hero's card ID.</summary>
-public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples);
+/// <summary>
+/// A completed Game as saved in the games folder; Id is its GAME_SEED, Hero the picked hero's card ID.
+/// RatingBefore and RatingAfter are your Rating in its Mode before and after it, null when unknown.
+/// </summary>
+public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples,
+    int? RatingBefore = null, int? RatingAfter = null);
 
 /// <summary>The completed Games, one JSON file each, named by GAME_SEED (ADR 0001).</summary>
 public static class History
@@ -22,6 +26,10 @@ public static class History
             .ToLookup(g => g.End >= now.AddHours(-12));
         return ([.. games[true]], [.. games[false]]);
     }
+
+    /// <summary>Your Rating per Mode played in these Games: before the earliest and after the latest; null when unknown.</summary>
+    public static IReadOnlyDictionary<Mode, (int? Start, int? Now)> Ratings(IReadOnlyList<GameRecord> games) =>
+        games.GroupBy(g => g.Mode).ToDictionary(mode => mode.Key, mode => (mode.MinBy(g => g.End)!.RatingBefore, mode.MaxBy(g => g.End)!.RatingAfter));
 
     // A file that is not a Game record (edited by hand, say) is left out rather than taking the panel down.
     static GameRecord? Read(string path)
