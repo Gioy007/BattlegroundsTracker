@@ -22,35 +22,30 @@ static class Program
         };
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
-        var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker");
-        var gamesDir = Path.Combine(dataDir, "games");
+        var cardsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "cards");
+        var gamesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BattlegroundsTracker", "games");
         using var http = new HttpClient();
-        // The card data of the latest build asked for; only the follower thread asks.
-        var (cards, cardsBuild) = (Cards.None, 0);
-        Cards CardsOf(int build)
-        {
-            if (build != cardsBuild) (cards, cardsBuild) = (Cards.Load(build, Path.Combine(dataDir, "cards"), http), build);
-            return cards;
-        }
+        Tracker NewTracker(string logPath) => new(build => Cards.Load(build, cardsDir, http), gamesDir, PowerLog.SessionStart(logPath));
 
-        // Between Games: the saved Games, read again whenever a Game ends.
+        // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
+        // or, before this session's first Game, from the newest saved Game's build.
         // shortcut: a Game that leaves the 12 hours while the panel is up stays in the Session until the next Game ends; refresh on a timer if that matters.
-        void ShowSessionPanel()
+        void ShowSessionPanel(Cards cards)
         {
             var games = History.Load(gamesDir, DateTime.Now);
-            // Hero names from the log's card data; before this session's first Game, from the newest saved Game's build.
-            var names = cardsBuild == 0 && games.Session.Concat(games.Older).FirstOrDefault() is { } newest ? CardsOf(newest.Build) : cards;
-            overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(games, names));
+            if (cards == Cards.None && games.Session.Concat(games.Older).FirstOrDefault() is { } newest) cards = Cards.Load(newest.Build, cardsDir, http);
+            overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(games, cards));
         }
 
         new Thread(() =>
         {
-            var tracker = new Tracker();
+            var tracker = new Tracker(); // replaced by the log's own tracker before its first line
             (Mode?, int?) shown = default;
-            ShowSessionPanel();
-            PowerLog.Follow(logsDir, path => tracker = new Tracker(CardsOf, gamesDir, PowerLog.SessionStart(path)), line =>
+            ShowSessionPanel(Cards.None);
+            PowerLog.Follow(logsDir, path => tracker = NewTracker(path), line =>
             {
                 tracker.Feed(line);
+                overlay.TierBar.Follow(tracker);
                 // Only a Game in progress: a finished one already has its Placement.
                 var game = tracker.Game is { Placement: null } g ? g : null;
                 var now = (game?.Mode, game?.Turn);
@@ -58,7 +53,7 @@ static class Program
                 shown = now;
                 var text = game is null ? "" : $"{now.Item1}, turn {now.Item2}";
                 overlay.Dispatcher.InvokeAsync(() => overlay.ShowStatus(text));
-                if (game is null) ShowSessionPanel();
+                if (game is null) ShowSessionPanel(tracker.Cards);
                 else overlay.Dispatcher.InvokeAsync(() => overlay.Session.Visibility = Visibility.Collapsed);
             });
         }) { IsBackground = true, Name = "Power.log follower" }.Start();

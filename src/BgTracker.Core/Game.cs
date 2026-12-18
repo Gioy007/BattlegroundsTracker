@@ -28,6 +28,9 @@ public sealed class Game(Mode mode)
 
     public int Triples { get; internal set; }
 
+    /// <summary>The five Lobby tribes, named as in cards.json's races and sorted; null until the log has shown them.</summary>
+    public IReadOnlyList<string>? LobbyTribes { get; internal set; }
+
     /// <summary>The latest Combat; null before the first one.</summary>
     public Combat? Combat { get; internal set; }
 
