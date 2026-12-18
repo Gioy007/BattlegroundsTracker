@@ -33,6 +33,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     int gameEntity, currentEntity, ourHero, actions;
     int? ratingBefore;
     bool inGame, spectating, ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory;
+    bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
     DateTime? recruitStart; // set while a recruit phase is on screen
     TimeSpan recruitTime; // of the recruit phases already over
@@ -125,9 +126,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         else if (TagChangeRx().Match(text) is { Success: true } tc)
         {
             var id = Resolve(tc.Groups[1].Value);
-            // A Combat with an empty board has no attack: see the board as the opponent's hero leaves.
-            if (InCombat() && tc.Groups[2].Value == "HERO_ENTITY" && Get(id) == Player(dummy: true)) SeeOpponentBoard();
+            var heroChange = InCombat() && tc.Groups[2].Value == "HERO_ENTITY" && Get(id) == Player(dummy: true);
+            // No block may come between an opponent's hero entering with an empty board and leaving: see it as it leaves.
+            if (heroChange && boardPending) SeeOpponentBoard();
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
+            boardPending |= heroChange;
             SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
@@ -148,8 +151,12 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             currentEntity = int.Parse(h.Groups[1].Value);
             if (text.StartsWith("GameEntity")) gameEntity = currentEntity;
         }
-        else if (InCombat() && text.StartsWith("BLOCK_START BlockType=ATTACK"))
+        // An opponent's hero and board enter the Combat in one block: the next one is the first Start of Combat effect, or the first attack.
+        else if (boardPending && InCombat() && text.StartsWith("BLOCK_START"))
+        {
+            boardPending = false;
             SeeOpponentBoard();
+        }
     }
 
     // A memory reader breaks with game updates: its failure leaves the value unknown and never takes the tracker down.
@@ -198,7 +205,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         [20] = "BEAST", [23] = "PIRATE", [24] = "DRAGON", [43] = "QUILBOAR", [92] = "NAGA",
     };
 
-    // Records the board of the opponent now fighting, once per Combat, before their first attack.
+    // Records the board of the opponent now fighting, once per Combat, as it entered: before Start of Combat effects and attacks.
     // In Duos each member of the opposing team enters the Combat with a fresh board.
     void SeeOpponentBoard()
     {

@@ -230,6 +230,52 @@ public class TrackerTests
         Assert.Equal([new Minion("MINION_X", 3, 2, Golden: false), new Minion("MINION_Y", 6, 4, Golden: true)], board.Minions);
     }
 
+    // Turn 1 Combat against PlayerID 5 (HERO_C), laid out as in the real logs: their hero and board come in one trigger block,
+    // then Start of Combat effects run before the first attack. Ours sets MINION_X's Health to 1, their MINION_Y gives it +2 Attack.
+    const string CombatWithStartOfCombatEffects = """
+        D 22:18:46.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=Me#1234 tag=NEXT_OPPONENT_PLAYER_ID value=5
+        D 22:18:46.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=2
+        D 22:18:46.1 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1
+        D 22:18:46.2 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[entityName=BaconShop8PlayerEnchant id=51 zone=PLAY zonePos=0 cardId=TB_BaconShop_8P_PlayerE player=3] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+        D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=613 CardID=HERO_C
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=613 tag=PLAYER_ID value=5
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=SomeOpponent tag=HERO_ENTITY value=613
+        D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=617 CardID=MINION_X
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATK value=3
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=HEALTH value=2
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=1
+        D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=618 CardID=MINION_Y
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATK value=6
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=HEALTH value=4
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=2
+        D 22:18:46.2 GameState.DebugPrintPower() - BLOCK_END
+        D 22:18:46.3 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[entityName=Upper Hand id=70 zone=SECRET zonePos=0 cardId=BG28_573 player=3] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 TriggerKeyword=OBJECTIVE
+        D 22:18:46.3 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Minion X id=617 zone=PLAY zonePos=1 cardId=MINION_X player=11] tag=HEALTH value=1
+        D 22:18:46.3 GameState.DebugPrintPower() - BLOCK_END
+        D 22:18:46.4 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[entityName=Minion Y id=618 zone=PLAY zonePos=2 cardId=MINION_Y player=11] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=TRIGGER_VISUAL
+        D 22:18:46.4 GameState.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Minion X id=617 zone=PLAY zonePos=1 cardId=MINION_X player=11] tag=ATK value=5
+        D 22:18:46.4 GameState.DebugPrintPower() - BLOCK_END
+        D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity=[entityName=Minion X id=617 zone=PLAY zonePos=1 cardId=MINION_X player=11] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1
+        D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_END
+        """;
+
+    [Fact]
+    public void TheLastSeenBoardIsTakenBeforeStartOfCombatEffects()
+    {
+        var game = Replay(DuosLobby, HeroPick, CombatWithStartOfCombatEffects)!;
+
+        Assert.Equal([new Minion("MINION_X", 3, 2, Golden: false), new Minion("MINION_Y", 6, 4, Golden: false)], game.LastSeenBoards[5].Minions);
+    }
+
     [Fact]
     public void AnOpponentNotFoughtYetHasNoLastSeenBoard()
     {
