@@ -9,7 +9,7 @@ namespace BgTracker;
 
 /// <summary>
 /// A transparent window over Hearthstone's client area that lets clicks through, except on its own controls, and never takes focus.
-/// It waits for the game window, follows it as it moves or resizes, and turns invisible while the game is minimized.
+/// It waits for the game window, follows it as it moves or resizes, and turns invisible while the game is minimized or not in front.
 /// </summary>
 sealed class OverlayWindow : Window
 {
@@ -49,12 +49,12 @@ sealed class OverlayWindow : Window
         // Crossing onto a monitor with another DPI makes WPF resize the window: put it back over the game.
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(Follow);
 
-        onWinEvent = (_, _, hwnd, idObject, _, _, _) => { if (hwnd == game && idObject == ObjIdWindow) Follow(); };
+        onWinEvent = (_, eventType, hwnd, idObject, _, _, _) => { if (eventType == EventSystemForeground || hwnd == game && idObject == ObjIdWindow) Follow(); };
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             SetWindowLong(hwnd, GwlExStyle, GetWindowLong(hwnd, GwlExStyle) | WsExTransparent | WsExToolWindow | WsExNoActivate);
-            // Foreground changes and minimize/restore: the game can rise above the overlay when it takes focus.
+            // Foreground changes, to any window, and minimize/restore: the game can rise above the overlay when it takes focus.
             SetWinEventHook(EventSystemForeground, EventSystemMinimizeEnd, 0, onWinEvent, 0, 0, WinEventOutOfContext);
             // Clicks go through to the game except over the overlay's own controls: whatever on the canvas is hit-testable.
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
@@ -92,9 +92,11 @@ sealed class OverlayWindow : Window
     // Covers the game's client area. Both windows are measured in physical pixels, since the app is per-monitor DPI aware.
     void Follow()
     {
-        if (IsIconic(game) || !GetClientRect(game, out var rect) || rect.Right == 0 || rect.Bottom == 0) { Opacity = 0; return; }
+        var overlay = new WindowInteropHelper(this).Handle;
+        if (!OverlayVisibility.Shown(GetForegroundWindow(), game, overlay, IsIconic(game))
+            || !GetClientRect(game, out var rect) || rect.Right == 0 || rect.Bottom == 0) { Opacity = 0; return; }
         MapWindowPoints(game, 0, ref rect, 2);
-        SetWindowPos(new WindowInteropHelper(this).Handle, HwndTopmost, rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, SwpNoActivate);
+        SetWindowPos(overlay, HwndTopmost, rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, SwpNoActivate);
         Opacity = 1;
     }
 
@@ -111,6 +113,7 @@ sealed class OverlayWindow : Window
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern nint FindWindow(string className, string windowName);
     [DllImport("user32.dll")] static extern bool IsWindow(nint hwnd);
     [DllImport("user32.dll")] static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool GetClientRect(nint hwnd, out Rect rect);
     [DllImport("user32.dll")] static extern int MapWindowPoints(nint from, nint to, ref Rect points, uint count);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint hwnd, nint insertAfter, int x, int y, int width, int height, uint flags);
