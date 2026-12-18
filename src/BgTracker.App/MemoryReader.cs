@@ -35,10 +35,10 @@ sealed class MemoryReader : IMemoryReader
 
     public IReadOnlyList<int>? ReadLobbyTribes()
     {
-        var races = Image()["GameState"]?["s_instance"]?["m_availableRacesInBattlegroundsExcludingAmalgam"];
-        if (races == null) return null;
-        int count = races["_size"];
-        var items = races["_items"];
+        var lobbyTribes = Image()["GameState"]?["s_instance"]?["m_availableRacesInBattlegroundsExcludingAmalgam"];
+        if (lobbyTribes == null) return null;
+        int count = lobbyTribes["_size"];
+        var items = lobbyTribes["_items"];
         var tribes = new List<int>();
         for (var i = 0; i < count; i++) tribes.Add(items[i]);
         return tribes;

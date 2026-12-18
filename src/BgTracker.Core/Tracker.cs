@@ -89,9 +89,9 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         if (inGame && ourHero != 0 && !lobbyTribesRead && now >= liveFrom)
         {
             lobbyTribesRead = true;
-            if (ReadMemory(r => r.ReadLobbyTribes()) is { Count: > 0 } races && races.All(Races.ContainsKey))
+            if (ReadMemory(r => r.ReadLobbyTribes()) is { Count: > 0 } raceIds && raceIds.All(Tribes.ByRaceId.ContainsKey))
             {
-                Game!.LobbyTribes = [.. races.Select(race => Races[race]).Order()];
+                Game!.LobbyTribes = [.. raceIds.Select(id => Tribes.ByRaceId[id]).Order()];
                 lobbyTribesFromMemory = true;
             }
         }
@@ -180,7 +180,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     {
         if (!inGame || value != "1") return;
         tribesChanged |= tag == "IS_BACON_POOL_MINION"
-            || tag.StartsWith("BACON_SUBSET_") && Tribe(tag["BACON_SUBSET_".Length..]) is { } tribe && tribesSeen.Add((id, tribe));
+            || tag.StartsWith("BACON_SUBSET_") && Tribes.FromSubsetTag(tag["BACON_SUBSET_".Length..]) is { } tribe && tribesSeen.Add((id, tribe));
     }
 
     // Lobby tribes from the log: the five Tribes most pool minions were tagged with. Only minions with one Tribe count:
@@ -194,20 +194,6 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             .OrderByDescending(c => c.Value).Take(5).Select(c => c.Key).Order().ToList();
         if (top.Count == 5 && !lobbyTribesFromMemory && !(Game!.LobbyTribes ?? []).SequenceEqual(top)) Game.LobbyTribes = top;
     }
-
-    // BACON_SUBSET_ tags name some Tribes differently from cards.json's races; ALL and TOTEM are not Tribes.
-    static string? Tribe(string subset) => subset switch
-    {
-        "MECH" => "MECHANICAL", "QUILLBOAR" => "QUILBOAR", "ELEMENTALS" => "ELEMENTAL", "ALL" or "TOTEM" => null, _ => subset,
-    };
-
-    // The game's race IDs (TAG_RACE, as in HearthSim's enums) of the Battlegrounds Tribes, named as in cards.json's races.
-    // shortcut: one ID missing here makes the tracker drop memory's Lobby tribes for the log's, add it when a patch brings a new Tribe.
-    static readonly Dictionary<int, string> Races = new()
-    {
-        [11] = "UNDEAD", [14] = "MURLOC", [15] = "DEMON", [17] = "MECHANICAL", [18] = "ELEMENTAL",
-        [20] = "BEAST", [23] = "PIRATE", [24] = "DRAGON", [43] = "QUILBOAR", [92] = "NAGA",
-    };
 
     // Records the board of the opponent now fighting, once per Combat, as it entered: before Start of Combat effects and attacks.
     // In Duos each member of the opposing team enters the Combat with a fresh board.
