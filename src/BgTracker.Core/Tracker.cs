@@ -103,10 +103,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
-            else if (text.StartsWith("BuildNumber=") && int.TryParse(text["BuildNumber=".Length..], out var b) && b != build)
+            else if (text.StartsWith("BuildNumber=") && int.TryParse(text["BuildNumber=".Length..], out var b))
             {
                 build = b;
-                Cards = loadCards?.Invoke(b) ?? Cards.None;
+                // Card data missing or of another build (patch day) is tried again at each Game until it is this build's.
+                if (b != Cards.Build) Cards = loadCards?.Invoke(b) ?? Cards.None;
             }
             return;
         }

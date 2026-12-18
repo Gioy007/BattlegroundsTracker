@@ -5,7 +5,8 @@ using var http = new HttpClient();
 Tracker NewTracker(string logPath) => new(build =>
 {
     var cards = Cards.Load(build, cardsDir, http);
-    Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs" : $"# Card data for build {build}");
+    Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs"
+        : cards.Build == build ? $"# Card data for build {build}" : $"# No card data for build {build} yet: using build {cards.Build}'s");
     return cards;
 }, launchStart: PowerLog.LaunchStart(logPath));
 

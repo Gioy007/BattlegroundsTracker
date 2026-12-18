@@ -42,6 +42,9 @@ public sealed class Cards
 
     readonly Dictionary<string, Card> byId;
 
+    /// <summary>The game build this card data comes from; 0 when unknown.</summary>
+    public int Build { get; private set; }
+
     Cards(Card[] cards)
     {
         byId = cards.ToDictionary(c => c.Id);
@@ -51,7 +54,17 @@ public sealed class Cards
 
     public static Cards Parse(Stream json) => new(JsonSerializer.Deserialize<Card[]>(json, JsonSerializerOptions.Web)!);
 
-    /// <summary>The card data of a game build: from the cache, else downloaded once and cached; None when neither works.</summary>
+    static Cards Parse(Stream json, int build)
+    {
+        var cards = Parse(json);
+        cards.Build = build;
+        return cards;
+    }
+
+    /// <summary>
+    /// The card data of a game build: from the cache, else downloaded once and cached. Failing that, the newest cached build's,
+    /// which stands in on patch day until HearthstoneJSON has the new build; None when there is none.
+    /// </summary>
     public static Cards Load(int build, string cacheDir, HttpClient http)
     {
         var path = Path.Combine(cacheDir, $"{build}.json");
@@ -60,14 +73,14 @@ public sealed class Cards
             if (File.Exists(path))
             {
                 using var cached = File.OpenRead(path);
-                return Parse(cached);
+                return Parse(cached, build);
             }
             using var response = http.Send(new(HttpMethod.Get, $"https://api.hearthstonejson.com/v1/{build}/enUS/cards.json"));
             var json = new MemoryStream();
             response.EnsureSuccessStatusCode().Content.ReadAsStream().CopyTo(json);
             json.Position = 0;
             // Parse before caching, so a broken download is never cached.
-            var cards = Parse(json);
+            var cards = Parse(json, build);
             Directory.CreateDirectory(cacheDir);
             File.WriteAllBytes(path + ".tmp", json.ToArray());
             File.Move(path + ".tmp", path, overwrite: true);
@@ -75,8 +88,17 @@ public sealed class Cards
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or JsonException)
         {
-            return None;
+            // Not cached under the new build, so the tracker tries the download again at the next Game.
+            var newest = NewestCached(cacheDir);
+            return newest == 0 || newest == build ? None : Load(newest, cacheDir, http);
         }
+    }
+
+    // The newest build in the cache; 0 when there is none.
+    static int NewestCached(string cacheDir)
+    {
+        try { return Directory.GetFiles(cacheDir, "*.json").Select(f => int.TryParse(Path.GetFileNameWithoutExtension(f), out var b) ? b : 0).DefaultIfEmpty().Max(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
     }
 
     public Card? this[string id] => byId.GetValueOrDefault(id);
