@@ -1,0 +1,86 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace BgTracker;
+
+/// <summary>A card from HearthstoneJSON's cards.json.</summary>
+public sealed class Card
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+
+    /// <summary>The Tier the card belongs to; 0 for cards outside the shop.</summary>
+    [JsonPropertyName("techLevel")] public int Tier { get; init; }
+
+    /// <summary>All the card's Tribes; empty for neutral minions.</summary>
+    [JsonPropertyName("races")] public IReadOnlyList<string> Tribes { get; init; } = [];
+
+    public int Attack { get; init; }
+    public int Health { get; init; }
+
+    /// <summary>A minion the shop can offer; Golden versions are not in the pool.</summary>
+    [JsonPropertyName("isBattlegroundsPoolMinion")] public bool IsPoolMinion { get; init; }
+
+    /// <summary>A Tavern spell the shop can offer.</summary>
+    [JsonPropertyName("isBattlegroundsPoolSpell")] public bool IsPoolSpell { get; init; }
+
+    /// <summary>Only in Duos Games.</summary>
+    [JsonPropertyName("isBattlegroundsDuosExclusive")] public bool IsDuosOnly { get; init; }
+
+    /// <summary>The card's Golden version; null if it has none.</summary>
+    public Card? Golden { get; internal set; }
+
+    [JsonInclude] internal int DbfId { get; init; }
+    [JsonInclude, JsonPropertyName("battlegroundsPremiumDbfId")] internal int GoldenDbfId { get; init; }
+}
+
+/// <summary>Card data for one game build, from HearthstoneJSON's enUS cards.json.</summary>
+public sealed class Cards
+{
+    /// <summary>No card data: every card shows as its card ID.</summary>
+    public static readonly Cards None = new([]);
+
+    readonly Dictionary<string, Card> byId;
+
+    Cards(Card[] cards)
+    {
+        byId = cards.ToDictionary(c => c.Id);
+        var byDbfId = cards.ToDictionary(c => c.DbfId);
+        foreach (var card in cards) card.Golden = byDbfId.GetValueOrDefault(card.GoldenDbfId);
+    }
+
+    public static Cards Parse(Stream json) => new(JsonSerializer.Deserialize<Card[]>(json, JsonSerializerOptions.Web)!);
+
+    /// <summary>The card data of a game build: from the cache, else downloaded once and cached; None when neither works.</summary>
+    public static Cards Load(int build, string cacheDir, HttpClient http)
+    {
+        var path = Path.Combine(cacheDir, $"{build}.json");
+        try
+        {
+            if (File.Exists(path))
+            {
+                using var cached = File.OpenRead(path);
+                return Parse(cached);
+            }
+            using var response = http.Send(new(HttpMethod.Get, $"https://api.hearthstonejson.com/v1/{build}/enUS/cards.json"));
+            var json = new MemoryStream();
+            response.EnsureSuccessStatusCode().Content.ReadAsStream().CopyTo(json);
+            json.Position = 0;
+            // Parse before caching, so a broken download is never cached.
+            var cards = Parse(json);
+            Directory.CreateDirectory(cacheDir);
+            File.WriteAllBytes(path + ".tmp", json.ToArray());
+            File.Move(path + ".tmp", path, overwrite: true);
+            return cards;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or JsonException)
+        {
+            return None;
+        }
+    }
+
+    public Card? this[string id] => byId.GetValueOrDefault(id);
+
+    /// <summary>The card's English name, or its card ID when the card data doesn't know it.</summary>
+    public string Name(string id) => this[id]?.Name ?? id;
+}
