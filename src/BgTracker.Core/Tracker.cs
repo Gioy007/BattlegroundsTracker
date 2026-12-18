@@ -16,6 +16,9 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
 
+    /// <summary>True from the start of any game, Battlegrounds or not, until it ends.</summary>
+    public bool InAnyGame { get; private set; }
+
     /// <summary>Card data of the game build in the log.</summary>
     public Cards Cards { get; private set; } = Cards.None;
     int build;
@@ -112,7 +115,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         {
             // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero; handle it when reconnects show up in real logs.
             entities.Clear(); playerNames.Clear(); tribesSeen.Clear();
-            ourHero = 0; inGame = false; Game = null; gameStart = now;
+            ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
@@ -132,6 +135,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
             boardPending |= heroChange;
             SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
+            if (id == gameEntity && tc.Groups[2].Value == "STATE" && tc.Groups[3].Value == "COMPLETE") InAnyGame = false;
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)

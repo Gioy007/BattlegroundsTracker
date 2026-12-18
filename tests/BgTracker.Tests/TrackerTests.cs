@@ -92,6 +92,23 @@ public class TrackerTests
     }
 
     [Fact]
+    public void AGameOfAnyTypeIsOnFromItsStartToItsEnd()
+    {
+        var tracker = new Tracker();
+        Assert.False(tracker.InAnyGame);
+
+        tracker.Replay("""
+            D 22:17:30.0 GameState.DebugPrintPower() - CREATE_GAME
+            D 22:17:30.0 GameState.DebugPrintPower() -     GameEntity EntityID=1
+            D 22:17:30.0 GameState.DebugPrintGame() - GameType=GT_RANKED
+            """);
+        Assert.True(tracker.InAnyGame);
+
+        tracker.Replay("D 22:30:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");
+        Assert.False(tracker.InAnyGame);
+    }
+
+    [Fact]
     public void OtherGameTypesAreIgnored()
     {
         var game = Replay("""
