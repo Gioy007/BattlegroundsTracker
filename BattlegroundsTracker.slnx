@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/BgTracker/BgTracker.csproj" />
+    <Project Path="src/BgTracker.App/BgTracker.App.csproj" />
     <Project Path="src/BgTracker.Core/BgTracker.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
