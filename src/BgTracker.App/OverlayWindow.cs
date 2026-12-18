@@ -14,12 +14,14 @@ namespace BgTracker;
 sealed class OverlayWindow : Window
 {
     // Content is laid out for a game 1080 pixels high and scaled to the real height, whatever the display scaling.
-    const double BaselineHeight = 1080;
+    internal const double BaselineHeight = 1080;
 
     readonly TextBlock status = new() { Foreground = Brushes.White, FontSize = 24 };
     readonly Border statusBox;
     readonly WinEventProc onWinEvent; // kept in a field: native hooks call it for as long as the app runs
     nint game, gameHook;
+
+    public TierBar TierBar { get; } = new();
 
     public OverlayWindow()
     {
@@ -34,11 +36,11 @@ sealed class OverlayWindow : Window
         statusBox = new Border
         {
             Child = status, Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)),
-            Padding = new Thickness(10, 4, 10, 4), Visibility = Visibility.Collapsed,
+            Padding = new Thickness(10, 4, 10, 4), Visibility = Visibility.Collapsed, IsHitTestVisible = false,
         };
         Canvas.SetLeft(statusBox, 16);
         Canvas.SetTop(statusBox, 16);
-        var root = new Canvas { Children = { statusBox } };
+        var root = new Canvas { Children = { statusBox, TierBar } };
         Content = root;
         SizeChanged += (_, _) => root.RenderTransform = new ScaleTransform(ActualHeight / BaselineHeight, ActualHeight / BaselineHeight);
         // Crossing onto a monitor with another DPI makes WPF resize the window: put it back over the game.
@@ -51,6 +53,15 @@ sealed class OverlayWindow : Window
             SetWindowLong(hwnd, GwlExStyle, GetWindowLong(hwnd, GwlExStyle) | WsExTransparent | WsExToolWindow | WsExNoActivate);
             // Foreground changes and minimize/restore: the game can rise above the overlay when it takes focus.
             SetWinEventHook(EventSystemForeground, EventSystemMinimizeEnd, 0, onWinEvent, 0, 0, WinEventOutOfContext);
+            // Clicks go through to the game except over the overlay's own controls: whatever on the canvas is hit-testable.
+            new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
+            {
+                GetCursorPos(out var cursor);
+                var overControl = Opacity > 0 && root.InputHitTest(root.PointFromScreen(new(cursor.X, cursor.Y))) is not null;
+                var style = GetWindowLong(hwnd, GwlExStyle);
+                var wanted = overControl ? style & ~WsExTransparent : style | WsExTransparent;
+                if (wanted != style) SetWindowLong(hwnd, GwlExStyle, wanted);
+            }, Dispatcher).Start();
         };
         new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => FindGame(), Dispatcher).Start();
     }
@@ -90,6 +101,7 @@ sealed class OverlayWindow : Window
     const nint HwndTopmost = -1;
 
     struct Rect { public int Left, Top, Right, Bottom; }
+    struct CursorPoint { public int X, Y; }
 
     delegate void WinEventProc(nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint thread, uint time);
 
@@ -104,4 +116,5 @@ sealed class OverlayWindow : Window
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
     [DllImport("user32.dll")] static extern nint SetWinEventHook(uint eventMin, uint eventMax, nint module, WinEventProc callback, uint processId, uint threadId, uint flags);
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(nint hook);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
 }

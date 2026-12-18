@@ -42,6 +42,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
         var m = LineRx().Match(line);
         if (!m.Success) return;
         var text = m.Groups[2].Value;
+        // An entity's tags come one per line: count once a minion's Tribes have all arrived.
+        if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
 
         if (m.Groups[1].Value == "Game")
         {
@@ -60,17 +62,21 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
         if (text == "CREATE_GAME")
         {
             // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero; handle it when reconnects show up in real logs.
-            entities.Clear(); playerNames.Clear();
+            entities.Clear(); playerNames.Clear(); tribesSeen.Clear();
             ourHero = 0; inGame = false; Game = null;
         }
         else if (TagRx().Match(text) is { Success: true } t)
+        {
             Get(current).Tags[t.Groups[1].Value] = t.Groups[2].Value;
+            SeeTribe(current, t.Groups[1].Value, t.Groups[2].Value);
+        }
         else if (TagChangeRx().Match(text) is { Success: true } tc)
         {
             var id = Resolve(tc.Groups[1].Value);
             // A Combat with an empty board has no attack: see the board as the opponent's hero leaves.
             if (InCombat() && tc.Groups[2].Value == "HERO_ENTITY" && Get(id) == Player(dummy: true)) SeeOpponentBoard();
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
+            SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)
@@ -95,6 +101,35 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null)
     }
 
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
+
+    readonly HashSet<(int Entity, string Tribe)> tribesSeen = [];
+    bool tribesChanged;
+
+    // A shop minion loses its BACON_SUBSET_ tag when bought, and may get it before IS_BACON_POOL_MINION: remember tags, count later.
+    void SeeTribe(int id, string tag, string value)
+    {
+        if (!inGame || value != "1") return;
+        tribesChanged |= tag == "IS_BACON_POOL_MINION"
+            || tag.StartsWith("BACON_SUBSET_") && Tribe(tag["BACON_SUBSET_".Length..]) is { } tribe && tribesSeen.Add((id, tribe));
+    }
+
+    // Lobby tribes from the log: the five Tribes most pool minions were tagged with. Only minions with one Tribe count:
+    // a dual-tribe minion is in the pool when either of its Tribes is, so its other one may be outside the lobby.
+    void CountLobbyTribes()
+    {
+        tribesChanged = false;
+        var top = tribesSeen.GroupBy(s => s.Entity)
+            .Where(minion => minion.Count() == 1 && Get(minion.Key).Int("IS_BACON_POOL_MINION") == 1)
+            .CountBy(minion => minion.Single().Tribe)
+            .OrderByDescending(c => c.Value).Take(5).Select(c => c.Key).Order().ToList();
+        if (top.Count == 5 && !(Game!.LobbyTribes ?? []).SequenceEqual(top)) Game.LobbyTribes = top;
+    }
+
+    // BACON_SUBSET_ tags name some Tribes differently from cards.json's races; ALL and TOTEM are not Tribes.
+    static string? Tribe(string subset) => subset switch
+    {
+        "MECH" => "MECHANICAL", "QUILLBOAR" => "QUILBOAR", "ELEMENTALS" => "ELEMENTAL", "ALL" or "TOTEM" => null, _ => subset,
+    };
 
     // Records the board of the opponent now fighting, once per Combat, before their first attack.
     // In Duos each member of the opposing team enters the Combat with a fresh board.
