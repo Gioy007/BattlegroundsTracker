@@ -1,5 +1,7 @@
 # How third-party trackers get live game data from the Hearthstone client (Battlegrounds focus, Windows, state as of Dec 2026)
 
+> Corrected by real logs (Dec 2026): Tier, triples and Placement change on the hero entity. Verified facts live in `docs/power-log.md`.
+
 Method note: almost everything below comes from reading source code on GitHub with the GitHub API, not from blog posts. Firestone's TypeScript, its C# Power.log converter, its UnitySpy-based memory reader, HearthSim's python-hslog and python-hearthstone, and HearthSim's public test logs are all still public. HDT and HSTracker are no longer public (see Q6). For HDT, the most recent public code I could find is an unofficial GitHub fork whose latest commit is labelled "1.60.7" (2026-11-18). It is cited as `beexped7valorant-cmd/Hearthstone-Deck-Tracker`. Treat it as a snapshot of HDT's code before the repo was emptied, not as an official source.
 
 ## Q1: Log files: where they are, what log.config must contain, how trackers turn logging on
@@ -124,7 +126,7 @@ Trackers keep a dictionary of entity ID to entity, each with a tag dictionary, a
 
 ### Takeaway
 Nearly all in-game BG state is in Power.log as entity tags:
-- tavern tier: `PLAYER_TECH_LEVEL` on the Player entity
+- tavern tier: `PLAYER_TECH_LEVEL`, which real logs change on the hero entity, not the Player entity (see `docs/power-log.md`)
 - leaderboard place: `PLAYER_LEADERBOARD_PLACE` on hero entities
 - next opponent: `NEXT_OPPONENT_PLAYER_ID`
 - triples: `PLAYER_TRIPLES`
