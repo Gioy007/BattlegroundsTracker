@@ -49,7 +49,15 @@ sealed class LastSeenBoardPanel : Border
         if (window is not { IsLoaded: true, Opacity: > 0 }) return;
         var cursor = System.Windows.Forms.Cursor.Position;
         var at = window.PointFromScreen(new Point(cursor.X, cursor.Y));
-        var index = LeaderboardLayout.PortraitAt(at.X, at.Y, window.ActualWidth, window.ActualHeight, mode);
+        Show(LeaderboardLayout.PortraitAt(at.X, at.Y, window.ActualWidth, window.ActualHeight, mode), window);
+    }
+
+    /// <summary>
+    /// Shows the Last-seen board of the leaderboard's portrait at an index, null for none, beside where the game draws that portrait
+    /// in <paramref name="client"/>, an element covering the game's client area.
+    /// </summary>
+    public void Show(int? index, FrameworkElement client)
+    {
         var hero = index < leaderboard.Count ? leaderboard[index.Value] : null;
         if (hero == shown) return;
         shown = hero;
@@ -62,8 +70,8 @@ sealed class LastSeenBoardPanel : Border
         Fill(hero);
 
         // Right of the portrait, in the coordinates of the overlay's content.
-        var (left, top, width, _) = LeaderboardLayout.Portrait(index!.Value, window.ActualWidth, window.ActualHeight, mode);
-        var position = window.TranslatePoint(new Point(left + width, top), (UIElement)Parent);
+        var (left, top, width, _) = LeaderboardLayout.Portrait(index!.Value, client.ActualWidth, client.ActualHeight, mode);
+        var position = client.TranslatePoint(new Point(left + width, top), (UIElement)Parent);
         Canvas.SetLeft(this, position.X);
         Canvas.SetTop(this, position.Y);
         Visibility = Visibility.Visible;
