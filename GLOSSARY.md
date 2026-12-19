@@ -25,7 +25,7 @@ An opponent's board as it stood at your most recent **Combat** against them.
 _Avoid_: Ghost board, opponent history
 
 **Combat odds**:
-Your chances to win, tie or lose a **Combat**, shown only once that combat has started.
+Your chances to win, tie or lose a **Combat**, and for each side to be knocked out of the **Game** by it, known only once that Combat has started.
 _Avoid_: Simulation, prediction, Bob's Buddy
 
 **Rating**:
