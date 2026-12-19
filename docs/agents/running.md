@@ -8,13 +8,20 @@ Once per clone, turn on the repo's pre-commit check (`scripts/check-repo.sh`): `
 
 - Overlay app: `dotnet run --project src/BgTracker.App`. It has no window of its own; quit from its tray icon (Exit).
 - Console, for developers: `dotnet run --project src/BgTracker -- <path to Power.log>` replays a saved log and prints what the tracker sees. Without a path it follows the live log. It never saves Games.
+- Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--board S]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
+  - It shows the state after line N, or at the end of the log by default.
+  - `--tier T` opens Tier T's list.
+  - `--board S` shows the Last-seen board of leaderboard portrait S, counted from 1 at the top.
+  - Between Games it shows the Session panel.
+  - It uses only cached card data, never reads memory and never saves Games.
+  - Write the PNG outside the repo, because it can show real names.
 
 ## The user's machine
 
 The tracker runs where the user plays Hearthstone, often while they are playing. Look at the overlay without touching their screen:
 
 - Leave the game's window, input and focus to the user, and leave Hearthstone for the user to start.
-- To see the UI, render it offscreen rather than opening windows.
+- To see the UI, use the offscreen render (above) rather than opening windows.
 - When only a live run can answer a question, run the app briefly. Stop that process by its id as soon as you are done.
 - Whatever needs the live game, hand it to the user as a manual checklist.
 
