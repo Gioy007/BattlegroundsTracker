@@ -1,0 +1,86 @@
+using System.IO;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace BgTracker;
+
+/// <summary>
+/// Renders the overlay's content to a PNG offscreen, to see it without a window over the game. It replays a saved Power.log
+/// with card data from the cache only, and never reads the game's memory or saves Games.
+/// </summary>
+static class Render
+{
+    const string Usage = """
+        Usage: BgTracker.App --render <Power.log> <out.png> [--line N] [--tier T] [--board S]
+          --line N   the state after the log's line N, 1 being the first; without it, the end of the log
+          --tier T   Tier T's list open, 1 to 7
+          --board S  the Last-seen board of the leaderboard's portrait S, 1 to 8 from the top
+        Between Games the Session panel shows, from the saved Games.
+        """;
+
+    public static int Run(string[] args)
+    {
+        var options = new Dictionary<string, int>();
+        var valid = args.Length >= 2 && args.Length % 2 == 0;
+        for (var i = 2; valid && i < args.Length; i += 2)
+            valid = args[i] is "--line" or "--tier" or "--board" && int.TryParse(args[i + 1], out var n) && n > 0 && options.TryAdd(args[i], n);
+        if (!valid || options.GetValueOrDefault("--tier") > 7 || options.GetValueOrDefault("--board") > 8)
+        {
+            Console.Error.WriteLine(Usage);
+            return 2;
+        }
+        // An unhandled exception would bring up Windows' crash dialog.
+        try
+        {
+            using var http = new HttpClient(new NoDownloads());
+            Cards LoadCards(int build) => Cards.Load(build, Cards.CacheDir, http);
+            // No games folder and no memory reader: nothing is saved and the game's memory is never read.
+            var tracker = new Tracker(LoadCards, launchStart: PowerLog.LaunchStart(args[0]));
+            var (lines, last) = (0, options.GetValueOrDefault("--line", int.MaxValue));
+            PowerLog.Replay(args[0], line => { if (++lines <= last) tracker.Feed(line); });
+            if (tracker.GameInProgress is null && (options.ContainsKey("--tier") || options.ContainsKey("--board")))
+            {
+                Console.Error.WriteLine("No Game in progress there: --tier and --board need one.");
+                return 1;
+            }
+
+            var overlay = new OverlayWindow(findGame: false);
+            Program.Wire(overlay, LoadCards, memory: null)(tracker);
+            // The panels take the tracker's state through the dispatcher: run what that queued.
+            overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            // The overlay's content, on the 1080p baseline it is laid out for, over a grey that stands in for the game.
+            var root = (Canvas)overlay.Content;
+            root.Background = Brushes.DimGray;
+            root.Measure(new Size(1920, 1080));
+            root.Arrange(new Rect(0, 0, 1920, 1080));
+            if (options.TryGetValue("--tier", out var tier)) overlay.TierBar.Open(tier);
+            if (options.TryGetValue("--board", out var portrait)) overlay.LastSeenBoards.Show(portrait - 1, root);
+            root.UpdateLayout();
+
+            var bitmap = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(root);
+            using var png = File.Create(args[1]);
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } }.Save(png);
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(e);
+            return 1;
+        }
+    }
+
+    // Every download fails, so Cards.Load takes the build's cached card data, else the newest cached build's.
+    sealed class NoDownloads : HttpMessageHandler
+    {
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Card data comes from the cache only.");
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Card data comes from the cache only.");
+    }
+}

@@ -26,7 +26,8 @@ sealed class OverlayWindow : Window
 
     public LastSeenBoardPanel LastSeenBoards { get; } = new();
 
-    public OverlayWindow()
+    /// <param name="findGame">False for an overlay that is only rendered offscreen: it never looks for the game window.</param>
+    public OverlayWindow(bool findGame = true)
     {
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -66,7 +67,7 @@ sealed class OverlayWindow : Window
                 if (wanted != style) SetWindowLong(hwnd, GwlExStyle, wanted);
             }, Dispatcher).Start();
         };
-        new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => FindGame(), Dispatcher).Start();
+        if (findGame) new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => FindGame(), Dispatcher).Start();
     }
 
     /// <summary>Shows a line of text in the top-left corner; an empty text hides it.</summary>

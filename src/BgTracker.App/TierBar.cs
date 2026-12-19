@@ -70,7 +70,8 @@ sealed class TierBar : StackPanel
         });
     }
 
-    void Open(int tier)
+    /// <summary>Opens a Tier's list, as clicking its button does; 0 closes it.</summary>
+    public void Open(int tier)
     {
         open = tier;
         for (var i = 0; i < buttons.Length; i++) buttons[i].BorderBrush = i + 1 == tier ? Gold : Brushes.Transparent;
