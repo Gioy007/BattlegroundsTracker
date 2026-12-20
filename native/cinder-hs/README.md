@@ -1,0 +1,28 @@
+# cinder-hs, vendored
+
+Three crates of [cinder-hs](https://github.com/megusto0/cinder-hs), copied at commit `2fe43faff09d561cf98e2cc6be227de3c3c13a4e` (ADR 0003):
+- `bg-sim-core`, the combat simulator;
+- `bg-card-db`, its card catalog, built from a HearthstoneJSON cards.json;
+- `bg-state-engine`, its Power.log reader, which `bg-sim-core` depends on.
+
+cinder-hs is licensed GPL-3.0-or-later; see [LICENSE](LICENSE). Each crate folder is upstream's as it was at that commit, byte for byte, apart from the changes below. `.gitattributes` keeps git from converting line endings, so a diff against upstream shows only those changes.
+
+The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). It keeps cinder's package settings and the dependencies the three crates use, without cinder's release profile, whose `panic = "abort"` would stop our bridge from turning panics into errors.
+
+## Our changes
+
+1. `bg-sim-core/Cargo.toml`: the unused `rand_core` and `rand_xoshiro` dependencies are removed. No source file of the three crates uses them.
+2. `../Cargo.toml`: `bincode` is declared without its default features, so its derive macros (`bincode_derive`, and `virtue` under it) are not built. cinder uses only `bincode::serde`. See the audit below.
+
+## Dependency audit
+
+The rule (ADR 0003): third-party code runs only after it has been read and found to do pure computation. Every update of these crates, and every new or changed crates.io dependency in `../Cargo.lock`, is read as a diff before it is built.
+
+**The three cinder crates**, at `2fe43fa`: pure computation, plus one thread-priority call on cinder's own thread pools.
+
+**crates.io dependencies read before the first build** (versions as in `../Cargo.lock`):
+- `unty` 0.0.4: no build script. One unsafe cast checked by type id: pure computation.
+- `bincode` 2.0.1: no build script. Its runtime code reads and writes only through the buffers and `std::io` readers and writers its caller passes in; cinder passes byte slices and vectors.
+- `bincode_derive` 2.0.1 and `virtue` 0.0.18: no build scripts, but **not pure computation**. Every expansion of `#[derive(bincode::Encode)]`, `Decode` or `BorrowDecode` calls virtue's `Generator::export_to_file`. That reads `CARGO_MANIFEST_DIR`, walks up its parent folders to any existing `target` folder, and writes the generated code to `target/generated/bincode/<Type>_<Trait>.rs`. No crate here uses those derives, but bincode builds them by default. With change 2 neither crate is in the build or in `../Cargo.lock`.
+
+**Accepted unread:** the build scripts of the widely used crates in the graph: serde, serde_core, serde_json, anyhow, proc-macro2, quote, rayon-core, crossbeam and zmij.
