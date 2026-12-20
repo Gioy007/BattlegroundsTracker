@@ -6,4 +6,16 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!--
+    The combat odds bridge over cinder-hs (native/, ADR 0003): every build runs cargo on it, in release,
+    and every project that references the core gets the library next to its output.
+  -->
+  <Target Name="BuildCombatOddsBridge" BeforeTargets="BeforeBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="cargo build --release --locked" WorkingDirectory="$(MSBuildThisFileDirectory)..\..\native" IgnoreStandardErrorWarningFormat="true" />
+  </Target>
+
+  <ItemGroup>
+    <None Include="..\..\native\target\release\combat_odds.dll" Link="combat_odds.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
 </Project>

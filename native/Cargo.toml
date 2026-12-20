@@ -1,0 +1,20 @@
+# The Rust part of the tracker: our combat odds bridge over cinder-hs's vendored crates (cinder-hs/README.md).
+[workspace]
+members = ["combat-odds", "cinder-hs/bg-card-db", "cinder-hs/bg-sim-core", "cinder-hs/bg-state-engine"]
+resolver = "3"
+
+# What the vendored crates inherit, as in cinder's own workspace at 2fe43fa.
+# cinder's release profile is left out: its panic = "abort" would stop the bridge from turning panics into errors.
+[workspace.package]
+edition = "2024"
+rust-version = "1.88"
+version = "0.1.0-beta.8"
+
+[workspace.dependencies]
+anyhow = "1"
+# Without bincode's derive macros, whose expansions write files (cinder-hs/README.md); cinder uses only bincode::serde.
+bincode = { version = "2", default-features = false, features = ["std", "serde"] }
+memchr = "2"
+rayon = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"

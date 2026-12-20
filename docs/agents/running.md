@@ -4,6 +4,8 @@
 
 Once per clone, turn on the repo's pre-commit check (`scripts/check-repo.sh`): `git config core.hooksPath .githooks`.
 
+Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC build tools. `dotnet build` runs `cargo build --release --locked` on `native/`, the combat odds bridge over the vendored cinder-hs crates, and copies `combat_odds.dll` next to the app, console and test outputs. Read `native/cinder-hs/README.md` before changing anything under `native/`.
+
 ## Commands
 
 - Overlay app: `dotnet run --project src/BgTracker.App`. It has no window of its own; quit from its tray icon (Exit).
