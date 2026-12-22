@@ -43,6 +43,12 @@ public sealed class Game(Mode mode)
     /// <summary>The latest Combat; null before the first one.</summary>
     public Combat? Combat { get; internal set; }
 
+    /// <summary>The Combat odds of the latest Combat; null until its first estimate. Replaced as a whole, so another thread can read them.</summary>
+    public CombatOdds? CombatOdds => estimated is (var combat, var odds) && combat == Combat ? odds : null;
+
+    // Kept with their Combat: an estimate that ends after the next Combat has started never shows as that one's.
+    internal Tuple<Combat, CombatOdds>? estimated;
+
     /// <summary>Where we finished, read when the Game completes; null until then.</summary>
     public int? Placement { get; internal set; }
 

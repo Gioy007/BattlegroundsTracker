@@ -1,16 +1,100 @@
 //! The tracker's bridge to cinder-hs's combat simulator, behind a C interface for the core's P/Invoke.
 //!
 //! Every entry point catches panics: a failure comes back as an error message, never as a crash.
-//! An entry point returns null on success, or an error message (UTF-8, NUL-terminated)
-//! that the caller frees with `combat_odds_error_free`.
+//! An entry point returns null on success, or an error message. Every string that comes out of here
+//! is UTF-8 and NUL-terminated, and the caller frees it with `combat_odds_string_free`.
+//!
+//! One thread may feed an engine while another estimates; freeing it must wait for both.
 
+use bg_card_db::Card;
+use bg_sim_core::{Settings, observed, relevance, run_in_live_pool};
+use bg_state_engine::{Combat, Tracker};
+use serde::Serialize;
 use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
-/// cinder's catalog of Battlegrounds cards, built in memory from a cards.json.
+/// cinder's catalog of Battlegrounds cards, built in memory from a cards.json, and its reader of one Power.log.
 pub struct Engine {
-    cards: Vec<bg_card_db::Card>,
+    cards: Vec<Card>,
+    log: Mutex<Log>,
+}
+
+// The core calls `combat_odds_feed` and `combat_odds_estimate` from two threads.
+const _: () = {
+    const fn shared_between_threads<T: Sync>() {}
+    shared_between_threads::<Engine>();
+};
+
+#[derive(Default)]
+struct Log {
+    tracker: Tracker,
+    /// Round and revision of the latest Combat's snapshot.
+    snapshot: Option<(u32, u32)>,
+}
+
+impl Engine {
+    /// # Safety
+    /// `engine` is null or comes from `combat_odds_engine_new` and is not freed while the reference lives.
+    unsafe fn from_ptr<'a>(engine: *const Engine) -> &'a Engine {
+        unsafe { engine.as_ref() }.expect("engine is null")
+    }
+
+    fn log(&self) -> Result<MutexGuard<'_, Log>, String> {
+        self.log
+            .lock()
+            .map_err(|_| "an earlier log line broke cinder's log reader".into())
+    }
+}
+
+/// The result of an estimate, as the core reads it from JSON. The counts are numbers of simulations.
+#[derive(Serialize, Default)]
+struct Estimate {
+    completed: u32,
+    wins: u32,
+    ties: u32,
+    losses: u32,
+    /// Wins that knock the opponent out.
+    lethal: u32,
+    /// Losses that knock us out.
+    death: u32,
+    /// The Combat drew no randomness, so its single simulation is certain.
+    exact: bool,
+    /// What cinder can't model in the Combat.
+    unsupported: Vec<BlamedCard>,
+    /// Minions whose card isn't in the catalog.
+    absent: Vec<BlamedCard>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BlamedCard {
+    card_id: Option<String>,
+    name: String,
+}
+
+impl BlamedCard {
+    /// cinder names a card its own table doesn't have by its ID. The name is then the catalog's;
+    /// and a card missing from the catalog may still have one in cinder's table.
+    fn new(card_id: Option<&str>, name: &str, cards: &[Card]) -> Self {
+        let known = card_id.filter(|&id| id == name).and_then(|id| {
+            find(cards, id)
+                .map(|card| card.name.as_str())
+                .or_else(|| relevance::lookup(id).map(|card| card.name))
+        });
+        Self {
+            card_id: card_id.map(str::to_owned),
+            name: known.unwrap_or(name).to_owned(),
+        }
+    }
+}
+
+/// The catalog is sorted by card ID.
+fn find<'a>(cards: &'a [Card], id: &str) -> Option<&'a Card> {
+    let index = cards.binary_search_by_key(&id, |card| card.id.as_str());
+    index.ok().map(|index| &cards[index])
 }
 
 /// Creates an engine from the bytes of a HearthstoneJSON cards.json and writes it to `engine`.
@@ -24,17 +108,13 @@ pub unsafe extern "C" fn combat_odds_engine_new(
     engine: *mut *mut Engine,
 ) -> *mut c_char {
     guard(|| {
-        assert!(!cards_json.is_null() || len == 0, "cards.json is null");
-        let bytes = if len == 0 {
-            &[]
-        } else {
-            unsafe { std::slice::from_raw_parts(cards_json, len) }
-        };
+        let bytes = unsafe { bytes(cards_json, len) };
         let cards =
             bg_card_db::import_with_text_slice(bytes).map_err(|error| format!("{error:#}"))?;
         let out = unsafe { engine.as_mut() }.expect("engine out pointer is null");
         *out = Box::into_raw(Box::new(Engine {
             cards: cards.into_iter().map(|(card, _text)| card).collect(),
+            log: Mutex::default(),
         }));
         Ok(())
     })
@@ -50,16 +130,105 @@ pub unsafe extern "C" fn combat_odds_card_count(
     count: *mut i32,
 ) -> *mut c_char {
     guard(|| {
-        let engine = unsafe { engine.as_ref() }.expect("engine is null");
+        let engine = unsafe { Engine::from_ptr(engine) };
         *unsafe { count.as_mut() }.expect("count out pointer is null") = engine.cards.len() as i32;
         Ok(())
+    })
+}
+
+/// Feeds one Power.log line, without its line ending. Writes to `new_snapshot` whether it brings a new Combat,
+/// at its first attack, or a better-known snapshot of the latest one.
+///
+/// # Safety
+/// `engine` is null or comes from `combat_odds_engine_new` and is not freed; `line` points to `len` readable bytes;
+/// `new_snapshot` points to writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn combat_odds_feed(
+    engine: *const Engine,
+    line: *const u8,
+    len: usize,
+    new_snapshot: *mut bool,
+) -> *mut c_char {
+    guard(|| {
+        let mut log = unsafe { Engine::from_ptr(engine) }.log()?;
+        log.tracker.ingest(unsafe { bytes(line, len) });
+        let latest = log.tracker.fights().last();
+        let snapshot = latest.map(|combat| (combat.round, combat.lookahead_revision));
+        *unsafe { new_snapshot.as_mut() }.expect("new_snapshot out pointer is null") =
+            snapshot.is_some() && snapshot != log.snapshot;
+        log.snapshot = snapshot;
+        Ok(())
+    })
+}
+
+/// Simulates the latest Combat from its first-attack snapshot, and writes the result to `estimate` as JSON.
+///
+/// # Safety
+/// `engine` is null or comes from `combat_odds_engine_new` and is not freed; `estimate` points to writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn combat_odds_estimate(
+    engine: *const Engine,
+    estimate: *mut *mut c_char,
+) -> *mut c_char {
+    guard(|| {
+        let engine = unsafe { Engine::from_ptr(engine) };
+        // Copied out, so that lines can be fed while the simulations run.
+        let combat = engine.log()?.tracker.fights().last().cloned();
+        let result = estimate_combat(&combat.ok_or("no Combat yet")?, &engine.cards)?;
+        let json = serde_json::to_string(&result).map_err(|error| error.to_string())?;
+        *unsafe { estimate.as_mut() }.expect("estimate out pointer is null") = c_string(&json);
+        Ok(())
+    })
+}
+
+fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> {
+    let absent: Vec<_> = combat
+        .friendly
+        .iter()
+        .chain(&combat.opposing)
+        .map(|minion| minion.card_id.as_deref())
+        .filter(|id| id.and_then(|id| find(cards, id)).is_none())
+        .map(|id| BlamedCard::new(id, id.unwrap_or("Unknown card"), cards))
+        .collect();
+    let settings = Settings {
+        iterations: 10_000,
+        seed: 1,
+        time_budget: Some(Duration::from_secs(3)),
+        precision: None,
+    };
+    let estimate = match run_in_live_pool(|| observed::estimate(combat, cards, settings)) {
+        Ok(estimate) => estimate,
+        // cinder refuses a minion whose Tier neither the log nor the catalog gives: its card is the one to blame.
+        Err(_) if !absent.is_empty() => {
+            return Ok(Estimate {
+                absent,
+                ..Estimate::default()
+            });
+        }
+        Err(error) => return Err(format!("{error:#}")),
+    };
+    let simulation = estimate.simulation;
+    Ok(Estimate {
+        completed: simulation.completed,
+        wins: simulation.wins,
+        ties: simulation.ties,
+        losses: simulation.losses,
+        lethal: simulation.lethal,
+        death: simulation.death,
+        exact: simulation.exact,
+        unsupported: estimate
+            .unsupported_effects
+            .iter()
+            .map(|effect| BlamedCard::new(effect.card_id.as_deref(), &effect.name, cards))
+            .collect(),
+        absent,
     })
 }
 
 /// Frees an engine; null is ignored.
 ///
 /// # Safety
-/// `engine` is null or comes from `combat_odds_engine_new` and is not freed yet.
+/// `engine` is null or comes from `combat_odds_engine_new`, is not freed yet and is not in use.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn combat_odds_engine_free(engine: *mut Engine) {
     // A panic while freeing can only leak the engine, so it is swallowed.
@@ -70,17 +239,35 @@ pub unsafe extern "C" fn combat_odds_engine_free(engine: *mut Engine) {
     }));
 }
 
-/// Frees an error message returned by an entry point; null is ignored.
+/// Frees a string returned by an entry point; null is ignored.
 ///
 /// # Safety
-/// `error` is null or comes from an entry point and is not freed yet.
+/// `string` is null or comes from an entry point and is not freed yet.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn combat_odds_error_free(error: *mut c_char) {
+pub unsafe extern "C" fn combat_odds_string_free(string: *mut c_char) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        if !error.is_null() {
-            drop(unsafe { CString::from_raw(error) });
+        if !string.is_null() {
+            drop(unsafe { CString::from_raw(string) });
         }
     }));
+}
+
+/// The caller's bytes; `data` may be null when there are none.
+///
+/// # Safety
+/// `data` points to `len` readable bytes that outlive the slice.
+unsafe fn bytes<'a>(data: *const u8, len: usize) -> &'a [u8] {
+    if len == 0 {
+        return &[];
+    }
+    assert!(!data.is_null(), "input is null");
+    unsafe { std::slice::from_raw_parts(data, len) }
+}
+
+fn c_string(text: &str) -> *mut c_char {
+    CString::new(text.replace('\0', " "))
+        .unwrap_or_default()
+        .into_raw()
 }
 
 /// Runs `body`, turning its error or panic into an error message for the caller; null means success.
@@ -96,7 +283,5 @@ fn guard(body: impl FnOnce() -> Result<(), String>) -> *mut c_char {
             format!("panic: {}", message.unwrap_or_default())
         }
     };
-    CString::new(error.replace('\0', " "))
-        .unwrap_or_default()
-        .into_raw()
+    c_string(&error)
 }

@@ -53,6 +53,10 @@ name = "combat-odds"
 version = "0.1.0"
 dependencies = [
  "bg-card-db",
+ "bg-sim-core",
+ "bg-state-engine",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

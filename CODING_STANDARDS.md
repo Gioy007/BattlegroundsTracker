@@ -18,7 +18,7 @@ These are the judgement calls a reviewer checks. Mechanical rules are enforced e
 
 - **Where behaviour lives:** in `BgTracker.Core`.
 - **How it is tested:** at the tracker's boundary. Log lines, card data, memory readings and the clock go in; `Game` and `History` state come out.
-  - Use `tests/BgTracker.Tests/TestHelpers.cs` (`Replay`, `CardsFixture`, `ScriptedMemory`).
+  - Use `tests/BgTracker.Tests/TestHelpers.cs` (`Replay`, `CardsFixture`, `ScriptedMemory`, `ScriptedOddsEngine`).
   - Fixtures are synthetic.
 - **Memory reading stays read-only (ADR 0002):** no writes, no injection, no hooks. A failed read leaves the value unknown, and everything else keeps working.
 

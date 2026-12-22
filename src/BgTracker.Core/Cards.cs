@@ -64,13 +64,16 @@ public sealed partial class Cards
         return cards;
     }
 
+    /// <summary>Where a build's cards.json is cached.</summary>
+    public static string CachePath(int build, string cacheDir) => Path.Combine(cacheDir, $"{build}.json");
+
     /// <summary>
     /// The card data of a game build: from the cache, else downloaded once and cached. Failing that, the newest cached build's,
     /// which stands in on patch day until HearthstoneJSON has the new build; None when there is none.
     /// </summary>
     public static Cards Load(int build, string cacheDir, HttpClient http)
     {
-        var path = Path.Combine(cacheDir, $"{build}.json");
+        var path = CachePath(build, cacheDir);
         try
         {
             if (File.Exists(path))

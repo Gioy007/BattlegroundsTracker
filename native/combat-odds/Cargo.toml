@@ -11,3 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 bg-card-db = { path = "../cinder-hs/bg-card-db" }
+bg-sim-core = { path = "../cinder-hs/bg-sim-core" }
+bg-state-engine = { path = "../cinder-hs/bg-state-engine" }
+serde.workspace = true
+serde_json.workspace = true

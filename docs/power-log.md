@@ -36,6 +36,8 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–18 
 - **Last-seen board:** the opponent's hero and board arrive together in one `TB_BaconShop_8P_PlayerE` TRIGGER block.
   - Start of Combat effects (Upper Hand, Runic Arcanist, Mantid Queen, Lock and Load, quest rewards) follow as their own blocks before the first ATTACK.
   - So the board is taken at the first block after the opponent's hero enters. In the real logs, 26 of 158 boards differed from a snapshot taken at the first ATTACK.
+- **Hidden cards:** GameState logs a whole Combat in about a second, so whatever the Combat reveals is known right after its first attack. In 22 of 52 real Solo Combats it improved the first-attack snapshot, up to four times, though it never changed the odds.
+- **Unnamed enchantments:** a minion can carry an enchantment that neither cards.json nor the log names, such as `BG37_230e`. cinder can't model it, so the odds of that Combat are unsupported and show its card ID.
 
 ## Lobby tribes
 

@@ -10,8 +10,9 @@ namespace BgTracker;
 /// <param name="memory">Reads your Rating and the Lobby tribes from the game's memory; without it the Rating is unknown
 /// and the Lobby tribes come from the log.</param>
 /// <param name="liveFrom">When the tracker started: lines logged from then on are live, the earlier ones are the log's past.</param>
+/// <param name="newOddsEngine">Creates the combat odds engine from the card data of a build, the one <see cref="Cards"/> has; without it there are no Combat odds.</param>
 public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime launchStart = default,
-    IMemoryReader? memory = null, DateTime liveFrom = default)
+    IMemoryReader? memory = null, DateTime liveFrom = default, Func<int, ICombatOddsEngine>? newOddsEngine = null)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
@@ -57,6 +58,12 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     public void Feed(string line)
     {
+        SeeLine(line);
+        FeedOddsEngine(line); // after the tracker has seen the line, so that the engine's snapshot belongs to the Game's latest Combat
+    }
+
+    void SeeLine(string line)
+    {
         var m = LineRx().Match(line);
         if (!m.Success) return;
         var text = m.Groups["text"].Value;
@@ -91,7 +98,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             {
                 build = b;
                 // Card data missing or of another build (patch day) is tried again at each Game until it is this build's.
-                if (b != Cards.Build) Cards = loadCards?.Invoke(b) ?? Cards.None;
+                if (b != Cards.Build) (Cards, oddsEngine) = (loadCards?.Invoke(b) ?? Cards.None, null);
+                CreateOddsEngine();
             }
             return;
         }
@@ -102,6 +110,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             entities.Clear(); playerNames.Clear(); tribesSeen.Clear();
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
+            gameHeader = newOddsEngine is null ? null : [];
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
