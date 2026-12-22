@@ -120,6 +120,19 @@ public class CombatOddsTests
         Assert.Equal(["Card A", "New Card", "Card B"], Assert.IsType<CombatOdds.Unsupported>(tracker.Game!.CombatOdds).Cards);
     }
 
+    [Fact]
+    public async Task AnUnsupportedHiddenSecretIsNamedOnlyAsASecret()
+    {
+        var tracker = TrackerWith(new ScriptedOddsEngine([Estimate with
+        {
+            Unsupported = [new("CARD_A", "Card A"), new("SECRET_A", "Secret A", HiddenSecret: true), new("SECRET_B", "Secret B", HiddenSecret: true)],
+        }]));
+
+        await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack());
+
+        Assert.Equal(["Card A", "a secret"], Assert.IsType<CombatOdds.Unsupported>(tracker.Game!.CombatOdds).Cards);
+    }
+
     // What an engine does when something in it breaks: at its creation, on a log line, or in an estimate.
     sealed class BrokenEngine(bool feedFails) : ICombatOddsEngine
     {

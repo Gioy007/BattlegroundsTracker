@@ -3277,12 +3277,8 @@ impl Tracker {
     }
 
     fn secret_state(&self, id: u32, entity: &Entity) -> EntityState {
-        let mut state = self.entity_state(id, entity);
-        if entity.hidden {
-            // A previously logged identity is not proof of the current secret.
-            state.card_id = None;
-        }
-        state
+        // BattlegroundsTracker: a hidden secret keeps its logged card ID.
+        self.entity_state(id, entity)
     }
 
     fn hand_state(&self, id: u32, entity: &Entity) -> EntityState {

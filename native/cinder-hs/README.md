@@ -13,6 +13,9 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
 
 1. `bg-sim-core/Cargo.toml`: the unused `rand_core` and `rand_xoshiro` dependencies are removed. No source file of the three crates uses them.
 2. `../Cargo.toml`: `bincode` is declared without its default features, so its derive macros (`bincode_derive`, and `virtue` under it) are not built. cinder uses only `bincode::serde`. See the audit below.
+3. `bg-state-engine/src/lib.rs`, `secret_state`: a hidden secret keeps the card ID the log gave it, so that it counts in the Combat odds before the game reveals it. Upstream blanks it until then.
+   - The tracker must never name such a secret on screen: the bridge flags it, and the core calls it "a secret".
+   - Two of cinder's own tests expect the blanking and fail with this change: `lookahead_backfills_revealed_hand_and_secret_while_keeping_unrevealed_hidden` and `preserves_uncontrolled_anomalies_and_unattached_active_enchantments`. They are left as upstream's; we don't run cinder's tests.
 
 ## Dependency audit
 

@@ -50,6 +50,21 @@ public class CinderEngineTests
         Assert.Equal(new CombatOdds.Odds(Win: 0, Tie: 49.47, Loss: 50.53, KnocksOut: 0, KnockedOut: 50.53, Simulations: 10_000), odds);
     }
 
+    // Our 4/4 against a 1/1.
+    static readonly string[] Boards = [Minion(21, ours: true, "BG27_000", attack: 4, health: 4), Minion(31, ours: false, "BG27_000", attack: 1, health: 1)];
+
+    [Fact]
+    public async Task AHiddenSecretOfTheOpponentChangesTheOdds()
+    {
+        // Our 4/4 attacks the 1/1, which dies: we win. With the secret Pack Tactics, the attack first summons a 3/3 copy of
+        // the 1/1, which then attacks our 4/3 and dies with it: a tie.
+        var without = await OddsOf(health: 30, CombatStart(turn: 1, Boards), FirstAttack());
+        var with = await OddsOf(health: 30, CombatStart(turn: 1, [.. Boards, HiddenSecret(41, "TB_Bacon_Secrets_15")]), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(without).Win);
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(with).Tie);
+    }
+
     [Theory]
     [InlineData("tag=TECH_LEVEL value=4")]
     [InlineData("tag=COST value=3")] // the log doesn't give its Tier either
@@ -81,6 +96,52 @@ public class CinderEngineTests
             """), FirstAttack(attacker: 83));
 
         Assert.Equal(["New Trinket"], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
+    }
+
+    // The card data of a patch that adds a secret and a quest, both newer than the engine.
+    static readonly string PatchDayCards = File.ReadAllText("cards.json").TrimEnd().TrimEnd(']') + """
+        ,{"dbfId":999002,"id":"BG99_Secret_001","name":"New Secret","set":"BATTLEGROUNDS","type":"SPELL"}
+        ,{"dbfId":999003,"id":"BG99_Quest_001","name":"New Quest","set":"BATTLEGROUNDS","type":"SPELL"}]
+        """;
+
+    // The secret (41) triggers. GameState logs it seconds before the client shows it.
+    const string SecretRevealed = """
+        D 22:18:46.4 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=31 EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 TriggerKeyword=0
+        D 22:18:46.4 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=41 CardID=BG99_Secret_001
+        D 22:18:46.4 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+        D 22:18:46.4 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+        D 22:18:46.4 GameState.DebugPrintPower() -         tag=SECRET value=1
+        D 22:18:46.4 GameState.DebugPrintPower() -     TAG_CHANGE Entity=41 tag=ZONE value=GRAVEYARD
+        D 22:18:46.4 GameState.DebugPrintPower() - BLOCK_END
+        """;
+
+    [Theory]
+    [InlineData("BG99_Secret_001")]
+    [InlineData("")] // the log doesn't tell which secret it is
+    public async Task AHiddenSecretTheEngineCantModelIsNeverNamed(string secret)
+    {
+        // The opponent also holds a quest, which the game shows.
+        string[] combat = [CombatStart(turn: 1, [.. Boards, HiddenSecret(41, secret), """
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=42 CardID=BG99_Quest_001
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=SECRET
+            """]), FirstAttack()];
+
+        var hidden = await OddsOf(PatchDayCards, health: 30, combat);
+        var revealed = await OddsOf(PatchDayCards, health: 30, [.. combat, SecretRevealed]);
+
+        Assert.Equal(["a secret", "New Quest"], Assert.IsType<CombatOdds.Unsupported>(hidden).Cards);
+        Assert.Equal(["a secret", "New Quest"], Assert.IsType<CombatOdds.Unsupported>(revealed).Cards);
+    }
+
+    [Fact]
+    public async Task ASecretTriggeredBeforeTheFirstAttackIsNotNamedEither()
+    {
+        var odds = await OddsOf(PatchDayCards, health: 30, CombatStart(turn: 1, [.. Boards, HiddenSecret(41, "BG99_Secret_001")]),
+            "D 22:18:46.3 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STEP value=MAIN_START", SecretRevealed, FirstAttack());
+
+        Assert.Equal(["a secret"], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
     }
 
     /// <summary>The Combat odds of the Combat on turn 1, from the real engine with the test card data.</summary>

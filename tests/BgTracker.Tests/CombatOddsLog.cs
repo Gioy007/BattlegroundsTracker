@@ -62,6 +62,22 @@ static class CombatOddsLog
         D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE_POSITION value={position}
         """;
 
+    /// <summary>
+    /// A secret of the opponent's entering the Combat on turn 1. As in the real logs, it is created with its card ID,
+    /// then hidden before it moves to the opponent's side.
+    /// </summary>
+    public static string HiddenSecret(int id, string card) => $"""
+        D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={id} CardID={card}
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=3
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=SETASIDE
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=SECRET value=1
+        D 22:18:46.2 GameState.DebugPrintPower() -     HIDE_ENTITY - Entity={id} tag=ZONE value=SETASIDE
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={id} tag=CONTROLLER value=11
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={id} tag=SECRET value=1
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={id} tag=ZONE value=SECRET
+        """;
+
     /// <summary>The first attack of a Combat, by minion 21 unless told otherwise.</summary>
     public static string FirstAttack(int turn = 1, int attacker = 21) => $"""
         D 22:{17 + turn}:46.5 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity={attacker} EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1

@@ -30,4 +30,5 @@ public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losse
     IReadOnlyList<BlamedCard> Unsupported, IReadOnlyList<BlamedCard> Absent);
 
 /// <summary>A card that keeps a Combat from being simulated right; CardId is null when the log doesn't tell it.</summary>
-public sealed record BlamedCard(string? CardId, string Name);
+/// <param name="HiddenSecret">A secret of the opponent's, which the game hides until it triggers: its name must never reach the screen.</param>
+public sealed record BlamedCard(string? CardId, string Name, bool HiddenSecret = false);

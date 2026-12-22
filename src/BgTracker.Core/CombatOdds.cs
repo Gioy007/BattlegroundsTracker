@@ -9,7 +9,7 @@ public abstract record CombatOdds
     public sealed record Odds(double Win, double Tie, double Loss, double KnocksOut, double KnockedOut, int Simulations) : CombatOdds;
 
     /// <summary>The engine can't model something in the Combat: any odds would be wrong.</summary>
-    /// <param name="Cards">Names of the cards to blame, each once.</param>
+    /// <param name="Cards">Names of the cards to blame, each once; a hidden secret is only "a secret".</param>
     public sealed record Unsupported(IReadOnlyList<string> Cards) : CombatOdds;
 
     /// <summary>Time ran out before enough simulations completed.</summary>
@@ -19,7 +19,7 @@ public abstract record CombatOdds
 
     internal static CombatOdds From(CombatEstimate estimate)
     {
-        if (estimate.Unsupported.Concat(estimate.Absent).Select(c => c.Name).Distinct().ToList() is { Count: > 0 } cards) return new Unsupported(cards);
+        if (estimate.Unsupported.Concat(estimate.Absent).Select(c => c.HiddenSecret ? "a secret" : c.Name).Distinct().ToList() is { Count: > 0 } cards) return new Unsupported(cards);
         if (!estimate.Exact && estimate.Completed < MinSimulations) return new TooFewSimulations(estimate.Completed);
         double Percent(int count) => 100.0 * count / estimate.Completed;
         return new Odds(Percent(estimate.Wins), Percent(estimate.Ties), Percent(estimate.Losses),

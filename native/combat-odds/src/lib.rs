@@ -7,8 +7,9 @@
 //! One thread may feed an engine while another estimates; freeing it must wait for both.
 
 use bg_card_db::Card;
-use bg_sim_core::{Settings, observed, relevance, run_in_live_pool};
-use bg_state_engine::{Combat, Tracker};
+use bg_sim_core::observed::{self, UnsupportedEffect};
+use bg_sim_core::{Settings, relevance, run_in_live_pool};
+use bg_state_engine::{Combat, CombatSide, Tracker};
 use serde::Serialize;
 use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -73,6 +74,8 @@ struct Estimate {
 struct BlamedCard {
     card_id: Option<String>,
     name: String,
+    /// The core must not show the name: see `is_hidden_secret`.
+    hidden_secret: bool,
 }
 
 impl BlamedCard {
@@ -87,8 +90,35 @@ impl BlamedCard {
         Self {
             card_id: card_id.map(str::to_owned),
             name: known.unwrap_or(name).to_owned(),
+            hidden_secret: false,
         }
     }
+}
+
+/// Whether the effect is a secret of the opponent's. One that triggered counts too: the log tells it before the client shows it.
+/// Other cards in the SECRET zone, such as quests and Deities, are in plain sight and don't have the SECRET tag.
+fn is_hidden_secret(effect: &UnsupportedEffect, combat: &Combat) -> bool {
+    let start = combat.start.as_ref();
+    let snapshots = [
+        combat.snapshot.as_ref(),
+        start.and_then(|start| start.snapshot.as_ref()),
+    ];
+    effect.side != Some(CombatSide::Friendly)
+        && snapshots
+            .into_iter()
+            .flatten()
+            .flat_map(|snapshot| {
+                snapshot
+                    .opposing
+                    .other
+                    .iter()
+                    .chain(&snapshot.unassigned_effects)
+            })
+            .any(|entity| {
+                entity.zone.as_deref() == Some("SECRET")
+                    && entity.card_id == effect.card_id
+                    && (entity.card_id.is_none() || entity.tag("SECRET") == Some("1"))
+            })
 }
 
 /// The catalog is sorted by card ID.
@@ -219,7 +249,10 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
         unsupported: estimate
             .unsupported_effects
             .iter()
-            .map(|effect| BlamedCard::new(effect.card_id.as_deref(), &effect.name, cards))
+            .map(|effect| BlamedCard {
+                hidden_secret: is_hidden_secret(effect, combat),
+                ..BlamedCard::new(effect.card_id.as_deref(), &effect.name, cards)
+            })
             .collect(),
         absent,
     })
