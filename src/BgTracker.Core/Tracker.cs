@@ -20,6 +20,15 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     /// <summary>The Game being played; null once it has its Placement, and outside Battlegrounds.</summary>
     public Game? GameInProgress => Game is { Placement: null } game ? game : null;
 
+    /// <summary>
+    /// The Game the client is showing: the one in progress, and once it has its Placement, until the client has shown its last Combat.
+    /// Null after that and outside Battlegrounds.
+    /// </summary>
+    // shortcut: closing Hearthstone during the last Combat leaves the Game here until the first game of the next launch, drop it when that launch
+    // starts if its Combat odds turn up in the menus.
+    public Game? GameOnScreen => Game == shownToItsEnd ? null : Game;
+    Game? shownToItsEnd;
+
     /// <summary>True from the start of any game, Battlegrounds or not, until it ends.</summary>
     public bool InAnyGame { get; private set; }
 
@@ -44,7 +53,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
 
     // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it:
-    // it is read only for when a Combat ends on screen.
+    // it is read only for when a Combat, or the Game, ends on screen.
     [GeneratedRegex(@"^D (?<time>[\d:.]+) (?<source>GameState\.DebugPrintPower|GameState\.DebugPrintGame|GameState\.SendOption|PowerTaskList\.DebugPrintPower)\(\) - \s*(?<text>.*?)\s*$")]
     private static partial Regex LineRx();
     [GeneratedRegex(@"^tag=(\S+) value=(\S*)$")] private static partial Regex TagRx();
@@ -74,6 +83,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         var source = m.Groups["source"].Value;
         if (source is "GameState.SendOption" or "PowerTaskList.DebugPrintPower")
         {
+            if (GameInProgress is null && text == "TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE") shownToItsEnd = Game;
             SeeRecruitLine(source, text);
             return;
         }

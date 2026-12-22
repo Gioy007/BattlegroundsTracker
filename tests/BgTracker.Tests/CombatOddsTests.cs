@@ -35,6 +35,20 @@ public class CombatOddsTests
         Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(tracker.Game.CombatOdds).Win);
     }
 
+    // GameState ends the Game within a second of its last Combat's first attack, while the client shows that Combat for up to a minute more.
+    [Fact]
+    public async Task TheLastCombatsOddsStayOnScreenUntilTheClientHasShownTheGamesEnd()
+    {
+        var tracker = TrackerWith(new ScriptedOddsEngine([Estimate]));
+
+        await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack(), "D 22:18:46.9 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");
+        Assert.Null(tracker.GameInProgress);
+        Assert.Equal(Odds, tracker.GameOnScreen?.CombatOdds);
+
+        tracker.Replay("D 22:19:40.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");
+        Assert.Null(tracker.GameOnScreen);
+    }
+
     [Fact]
     public async Task AnEstimateThatEndsAfterTheNextCombatStartedNeverShowsAsThatCombatsOdds()
     {

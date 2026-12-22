@@ -5,7 +5,7 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–18 
 ## Lines
 
 - State comes from `GameState.DebugPrintPower()` and `GameState.DebugPrintGame()` lines.
-- `PowerTaskList` lines repeat them, indented four more spaces, as the client plays them out. They are used only to know when the client is showing a Combat (see Combat).
+- `PowerTaskList` lines repeat them, indented four more spaces, as the client plays them out. They are used only to know when the client has shown a Combat or the end of the Game (see Combat and Game).
 - `GameState.SendOption()` lines are the user's Actions (see Actions).
 - Lines carry only the time of day. The date comes from the launch folder name, `Hearthstone_YYYY_MM_DD_HH_MM_SS`, and the time rolls over at midnight. GameState, SendOption and PowerTaskList times never go backwards within a log.
 - `BLOCK_START` and `BLOCK_END` don't balance, so block depth can't be counted.
@@ -26,6 +26,8 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–18 
 - **Mode:** `GameType=GT_BATTLEGROUNDS` or `GT_BATTLEGROUNDS_DUO`, on a DebugPrintGame line.
 - **Id:** `GAME_SEED` on GameEntity is unique per Game and is the record's id.
 - **End:** `STEP=FINAL_GAMEOVER`, then `STATE=COMPLETE` on GameEntity.
+  - GameState logs it as soon as the last Combat is computed: within 0.6 s of its first attack in all four real Solo Games.
+  - The client shows that Combat for another 33–81 s. PowerTaskList repeats `STATE=COMPLETE` when it is over, except in 2 of 15 Games, where the log stops before that.
 - **Reconnects:** none seen yet. Each seed had exactly one `CREATE_GAME`.
 
 ## Combat
