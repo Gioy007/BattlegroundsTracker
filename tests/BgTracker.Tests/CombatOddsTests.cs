@@ -125,8 +125,8 @@ public class CombatOddsTests
     {
         var tracker = TrackerWith(new ScriptedOddsEngine([Estimate with
         {
-            Unsupported = [new("CARD_A", "Card A"), new("CARD_A", "Card A"), new("CARD_NEW", "New Card")],
-            Absent = [new("CARD_NEW", "New Card"), new("CARD_B", "Card B")],
+            Unsupported = [new("Card A"), new("Card A"), new("New Card")],
+            Absent = [new("New Card"), new("Card B")],
         }]));
 
         await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack());
@@ -139,7 +139,7 @@ public class CombatOddsTests
     {
         var tracker = TrackerWith(new ScriptedOddsEngine([Estimate with
         {
-            Unsupported = [new("CARD_A", "Card A"), new("SECRET_A", "Secret A", HiddenSecret: true), new("SECRET_B", "Secret B", HiddenSecret: true)],
+            Unsupported = [new("Card A"), new("Secret A", HiddenSecret: true), new("Secret B", HiddenSecret: true)],
         }]));
 
         await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack());

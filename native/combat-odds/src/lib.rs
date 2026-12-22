@@ -72,27 +72,30 @@ struct Estimate {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BlamedCard {
-    card_id: Option<String>,
     name: String,
     /// The core must not show the name: see `is_hidden_secret`.
     hidden_secret: bool,
 }
 
-impl BlamedCard {
-    /// cinder names a card its own table doesn't have by its ID. The name is then the catalog's;
-    /// and a card missing from the catalog may still have one in cinder's table.
-    fn new(card_id: Option<&str>, name: &str, cards: &[Card]) -> Self {
-        let known = card_id.filter(|&id| id == name).and_then(|id| {
-            find(cards, id)
-                .map(|card| card.name.as_str())
-                .or_else(|| relevance::lookup(id).map(|card| card.name))
-        });
-        Self {
-            card_id: card_id.map(str::to_owned),
-            name: known.unwrap_or(name).to_owned(),
-            hidden_secret: false,
-        }
-    }
+/// A card's name: the catalog's, or for a card missing from it, the one in cinder's own table.
+fn card_name<'a>(id: &str, cards: &'a [Card]) -> Option<&'a str> {
+    find(cards, id)
+        .map(|card| card.name.as_str())
+        .or_else(|| relevance::lookup(id).map(|card| card.name))
+}
+
+/// The name to blame an effect by. cinder calls a card that its own table doesn't have by its ID, and an effect without
+/// a card ID by its entity. One that has no name anywhere is an enchantment players never see: the minion that carries it stands for it.
+fn blamed_name<'a>(effect: &'a UnsupportedEffect, cards: &'a [Card]) -> &'a str {
+    let own_name = match effect.card_id.as_deref() {
+        Some(id) if id == effect.name => card_name(id, cards),
+        Some(_) => Some(effect.name.as_str()),
+        None => None,
+    };
+    let carrier = effect.carrier.as_deref();
+    own_name
+        .or_else(|| carrier.map(|carrier| card_name(carrier, cards).unwrap_or(carrier)))
+        .unwrap_or(&effect.name)
 }
 
 /// Whether the effect is a secret of the opponent's. One that triggered counts too: the log tells it before the client shows it.
@@ -218,7 +221,12 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
         .chain(&combat.opposing)
         .map(|minion| minion.card_id.as_deref())
         .filter(|id| id.and_then(|id| find(cards, id)).is_none())
-        .map(|id| BlamedCard::new(id, id.unwrap_or("Unknown card"), cards))
+        .map(|id| BlamedCard {
+            name: id
+                .map_or("Unknown card", |id| card_name(id, cards).unwrap_or(id))
+                .to_owned(),
+            hidden_secret: false,
+        })
         .collect();
     let settings = Settings {
         iterations: 10_000,
@@ -250,8 +258,8 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
             .unsupported_effects
             .iter()
             .map(|effect| BlamedCard {
+                name: blamed_name(effect, cards).to_owned(),
                 hidden_secret: is_hidden_secret(effect, combat),
-                ..BlamedCard::new(effect.card_id.as_deref(), &effect.name, cards)
             })
             .collect(),
         absent,

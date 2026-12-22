@@ -29,6 +29,7 @@ public interface ICombatOddsEngine
 public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losses, int Lethal, int Death, bool Exact,
     IReadOnlyList<BlamedCard> Unsupported, IReadOnlyList<BlamedCard> Absent);
 
-/// <summary>A card that keeps a Combat from being simulated right; CardId is null when the log doesn't tell it.</summary>
+/// <summary>A card that keeps a Combat from being simulated right.</summary>
+/// <param name="Name">Its card ID when it has no name; an enchantment without one is named by the minion that carries it.</param>
 /// <param name="HiddenSecret">A secret of the opponent's, which the game hides until it triggers: its name must never reach the screen.</param>
-public sealed record BlamedCard(string? CardId, string Name, bool HiddenSecret = false);
+public sealed record BlamedCard(string Name, bool HiddenSecret = false);

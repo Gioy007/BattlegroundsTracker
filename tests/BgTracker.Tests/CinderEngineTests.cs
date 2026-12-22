@@ -85,8 +85,7 @@ public class CinderEngineTests
     public async Task ACardNewerThanTheEngineIsNamedFromTheCardData()
     {
         // A trinket of ours that cinder's own table of cards doesn't have yet, after a patch.
-        var cards = File.ReadAllText("cards.json").TrimEnd().TrimEnd(']')
-            + """,{"dbfId":999001,"id":"BG99_MagicItem_001","name":"New Trinket","set":"BATTLEGROUNDS","type":"BATTLEGROUND_TRINKET"}]""";
+        var cards = CardsWith("""{"dbfId":999001,"id":"BG99_MagicItem_001","name":"New Trinket","set":"BATTLEGROUNDS","type":"BATTLEGROUND_TRINKET"}""");
 
         var odds = await OddsOf(cards, health: 30, CombatStart(turn: 1, Minion(21, ours: true, "BG27_000", attack: 2, health: 2), """
             D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=41 CardID=BG99_MagicItem_001
@@ -98,11 +97,31 @@ public class CinderEngineTests
         Assert.Equal(["New Trinket"], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
     }
 
+    [Theory]
+    [InlineData("BG27_000", "Iron Groundskeeper")]
+    [InlineData("BG99_002", "New Minion")] // newer than the engine
+    public async Task AnUnnamedEnchantmentIsBlamedOnTheMinionThatCarriesIt(string minion, string name)
+    {
+        // The card data doesn't have the enchantment, so its card ID is all there is to call it by.
+        var cards = CardsWith("""{"attack":1,"cost":0,"dbfId":999004,"health":1,"id":"BG99_002","name":"New Minion","set":"BATTLEGROUNDS","techLevel":1,"type":"MINION"}""");
+
+        var odds = await OddsOf(cards, health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 4, health: 4), Minion(31, ours: false, minion, attack: 1, health: 1), """
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=41 CardID=BG99_001e
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATTACHED value=31
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            """), FirstAttack());
+
+        Assert.Equal([name], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
+    }
+
     // The card data of a patch that adds a secret and a quest, both newer than the engine.
-    static readonly string PatchDayCards = File.ReadAllText("cards.json").TrimEnd().TrimEnd(']') + """
-        ,{"dbfId":999002,"id":"BG99_Secret_001","name":"New Secret","set":"BATTLEGROUNDS","type":"SPELL"}
-        ,{"dbfId":999003,"id":"BG99_Quest_001","name":"New Quest","set":"BATTLEGROUNDS","type":"SPELL"}]
-        """;
+    static readonly string PatchDayCards = CardsWith("""
+        {"dbfId":999002,"id":"BG99_Secret_001","name":"New Secret","set":"BATTLEGROUNDS","type":"SPELL"},
+        {"dbfId":999003,"id":"BG99_Quest_001","name":"New Quest","set":"BATTLEGROUNDS","type":"SPELL"}
+        """);
 
     // The secret (41) triggers. GameState logs it seconds before the client shows it.
     const string SecretRevealed = """
@@ -143,6 +162,9 @@ public class CinderEngineTests
 
         Assert.Equal(["a secret"], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
     }
+
+    /// <summary>The test card data with more cards, given as JSON objects.</summary>
+    static string CardsWith(string cards) => $"{File.ReadAllText("cards.json").TrimEnd().TrimEnd(']')},{cards}]";
 
     /// <summary>The Combat odds of the Combat on turn 1, from the real engine with the test card data.</summary>
     static Task<CombatOdds?> OddsOf(int health, params string[] combat) => OddsOf(File.ReadAllText("cards.json"), health, combat);

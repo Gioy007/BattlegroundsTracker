@@ -35,13 +35,13 @@ public class OddsSummaryTests
     [Fact]
     public void CombatsWithoutOddsOrWithoutAResultAreCountedButNotScored()
     {
-        var unsupported = new CombatEstimate(1000, 1000, 0, 0, 0, 0, Exact: false, Unsupported: [new("CARD_A", "Card A"), new("CARD_B", "Card B")], Absent: []);
+        var unsupported = new CombatEstimate(1000, 1000, 0, 0, 0, 0, Exact: false, Unsupported: [new("Card A"), new("Card B")], Absent: []);
 
         var summary = OddsSummary.Of([
             .. Scored,
             Combat(100, 0, 0, damage: null),
             new(6, null, unsupported, new(6, -3, false)),
-            new(7, null, unsupported with { Unsupported = [], Absent = [new("CARD_B", "Card B")] }, new(7, -3, false)),
+            new(7, null, unsupported with { Unsupported = [], Absent = [new("Card B")] }, new(7, -3, false)),
             new(8, null, new(499, 499, 0, 0, 0, 0, Exact: false, [], []), new(8, -3, false)),
             new(9, null, Estimate: null, new(9, -3, false)),
         ]);
