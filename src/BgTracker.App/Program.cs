@@ -29,7 +29,8 @@ static class Program
         // shortcut: reads run on the log follower, so at a Game's end the Rating after holds it up to 15 s while the game receives it,
         // move that read off the follower if the overlay visibly lags after Games.
         var memory = new MemoryReader();
-        Tracker NewTracker(string logPath) => new(LoadCards, History.Dir, PowerLog.LaunchStart(logPath), memory, liveFrom: DateTime.Now);
+        Tracker NewTracker(string logPath) => new(LoadCards, History.Dir, PowerLog.LaunchStart(logPath), memory, liveFrom: DateTime.Now,
+            newOddsEngine: CinderEngine.FromCache);
 
         new Thread(() =>
         {
@@ -47,7 +48,7 @@ static class Program
 
     /// <summary>
     /// Shows the Session panel, and returns what brings the overlay up to date with the tracker after a line:
-    /// the Tier bar, the Last-seen boards, the status line, and the Session panel between Games.
+    /// the Tier bar, the Combat odds, the Last-seen boards, the status line, and the Session panel between Games.
     /// </summary>
     internal static Action<Tracker> Wire(OverlayWindow overlay, Func<int, Cards> loadCards, IMemoryReader? memory)
     {
@@ -69,6 +70,7 @@ static class Program
         {
             overlay.TierBar.Follow(tracker);
             overlay.LastSeenBoards.Follow(tracker);
+            overlay.CombatOdds.Follow(tracker);
             var game = tracker.GameInProgress;
             var now = (Mode: game?.Mode, Turn: game?.Turn, Apm: game?.Apm, tracker.InAnyGame);
             if (now == shown) return;

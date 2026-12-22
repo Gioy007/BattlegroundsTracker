@@ -15,6 +15,9 @@ public sealed class CinderEngine : ICombatOddsEngine, IDisposable
 
     public CinderEngine(byte[] cardsJson) => Check(Native.EngineNew(cardsJson, (nuint)cardsJson.Length, out engine));
 
+    /// <summary>An engine with a build's cached card data, the file <see cref="Cards.Load"/> reads.</summary>
+    public static CinderEngine FromCache(int build) => new(File.ReadAllBytes(Cards.CachePath(build, Cards.CacheDir)));
+
     /// <summary>How many Battlegrounds cards cinder's catalog holds.</summary>
     public int BattlegroundsCardCount
     {

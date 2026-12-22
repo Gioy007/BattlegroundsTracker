@@ -9,7 +9,6 @@ Cards LoadCards(int build)
         : cards.Build == build ? $"# Card data for build {build}" : $"# No card data for build {build} yet: using build {cards.Build}'s");
     return cards;
 }
-CinderEngine NewOddsEngine(int build) => new(File.ReadAllBytes(Cards.CachePath(build, Cards.CacheDir)));
 
 if (args is ["--check-odds", .. var logs])
 {
@@ -20,7 +19,7 @@ if (args is ["--check-odds", .. var logs])
 var replaying = args.Length > 0;
 Tracker NewTracker(string logPath) => new(LoadCards, launchStart: PowerLog.LaunchStart(logPath),
     liveFrom: replaying ? default : DateTime.Now, // a replayed log has no past: every Combat gets its odds
-    newOddsEngine: NewOddsEngine);
+    newOddsEngine: CinderEngine.FromCache);
 
 var tracker = new Tracker(); // replaced by the log's own tracker before its first line
 var report = new Report();
@@ -52,7 +51,7 @@ void CheckOdds(string[] logs)
     {
         Console.WriteLine($"# {log}");
         var cards = Cards.None;
-        var check = new OddsCheck(build => cards = LoadCards(build), NewOddsEngine);
+        var check = new OddsCheck(build => cards = LoadCards(build), CinderEngine.FromCache);
         PowerLog.Replay(log, check.Feed);
         foreach (var c in check.Combats)
             Console.WriteLine($"Turn {c.Turn}: Combat against {cards.Name(c.Opponent ?? "?")}: {(c.Odds is null ? "unknown" : Report.Describe(c.Odds))} -> {Describe(c.Result)}");
