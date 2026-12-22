@@ -19,13 +19,13 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
 
 ## Dependency audit
 
-The rule (ADR 0003): third-party code runs only after it has been read and found to do pure computation. Every update of these crates, and every new or changed crates.io dependency in `../Cargo.lock`, is read as a diff before it is built.
+The rule (ADR 0003): the vendored code runs only after it has been read and found to do pure computation, and every update of it is read as a diff before it is built. The same goes for the crates.io dependencies in `../Cargo.lock`, except the widely used libraries accepted below.
 
 **The three cinder crates**, at `2fe43fa`: pure computation, plus one thread-priority call on cinder's own thread pools.
 
-**crates.io dependencies read before the first build** (versions as in `../Cargo.lock`):
+**crates.io dependencies that are read** (versions as in `../Cargo.lock`):
 - `unty` 0.0.4: no build script. One unsafe cast checked by type id: pure computation.
 - `bincode` 2.0.1: no build script. Its runtime code reads and writes only through the buffers and `std::io` readers and writers its caller passes in; cinder passes byte slices and vectors.
 - `bincode_derive` 2.0.1 and `virtue` 0.0.18: no build scripts, but **not pure computation**. Every expansion of `#[derive(bincode::Encode)]`, `Decode` or `BorrowDecode` calls virtue's `Generator::export_to_file`. That reads `CARGO_MANIFEST_DIR`, walks up its parent folders to any existing `target` folder, and writes the generated code to `target/generated/bincode/<Type>_<Trait>.rs`. No crate here uses those derives, but bincode builds them by default. With change 2 neither crate is in the build or in `../Cargo.lock`.
 
-**Accepted unread:** the build scripts of the widely used crates in the graph: serde, serde_core, serde_json, anyhow, proc-macro2, quote, rayon-core, crossbeam and zmij.
+**crates.io dependencies accepted unread**, both their build scripts and their runtime code, because they are widely used libraries: anyhow, crossbeam-deque, crossbeam-epoch, crossbeam-utils, either, itoa, memchr, proc-macro2, quote, rayon, rayon-core, serde, serde_core, serde_derive, serde_json, syn, unicode-ident and zmij. A crate that is new to `../Cargo.lock` is read, or added here by the user's decision.
