@@ -10,6 +10,7 @@ Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC buil
 
 - Overlay app: `dotnet run --project src/BgTracker.App`. It has no window of its own; quit from its tray icon (Exit).
 - Console, for developers: `dotnet run --project src/BgTracker -- <path to Power.log>` replays a saved log and prints what the tracker sees, with the Combat odds of every Solo Combat or why there are none. Without a path it follows the live log. It never saves Games.
+- Odds check, for developers: `dotnet run --project src/BgTracker -- --check-odds <Power.log>...` replays saved logs and prints every Solo Combat's odds next to how it really ended. It ends with a summary over all the logs: how many Combats had odds, the cards to blame for the rest, and the Brier scores with calibration buckets. It never saves Games.
 - Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--board S]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
   - It shows the state after line N, or at the end of the log by default.
   - `--tier T` opens Tier T's list.

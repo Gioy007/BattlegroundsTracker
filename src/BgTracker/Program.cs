@@ -1,16 +1,26 @@
+using System.Globalization;
 using BgTracker;
 
 using var http = new HttpClient();
-var replaying = args.Length > 0;
-Tracker NewTracker(string logPath) => new(build =>
+Cards LoadCards(int build)
 {
     var cards = Cards.Load(build, Cards.CacheDir, http);
     Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs"
         : cards.Build == build ? $"# Card data for build {build}" : $"# No card data for build {build} yet: using build {cards.Build}'s");
     return cards;
-}, launchStart: PowerLog.LaunchStart(logPath),
+}
+CinderEngine NewOddsEngine(int build) => new(File.ReadAllBytes(Cards.CachePath(build, Cards.CacheDir)));
+
+if (args is ["--check-odds", .. var logs])
+{
+    CheckOdds(logs);
+    return;
+}
+
+var replaying = args.Length > 0;
+Tracker NewTracker(string logPath) => new(LoadCards, launchStart: PowerLog.LaunchStart(logPath),
     liveFrom: replaying ? default : DateTime.Now, // a replayed log has no past: every Combat gets its odds
-    newOddsEngine: build => new CinderEngine(File.ReadAllBytes(Cards.CachePath(build, Cards.CacheDir))));
+    newOddsEngine: NewOddsEngine);
 
 var tracker = new Tracker(); // replaced by the log's own tracker before its first line
 var report = new Report();
@@ -32,6 +42,51 @@ if (replaying)
 var logsDir = PowerLog.LogsDir();
 Console.WriteLine($"Watching {logsDir} (Ctrl+C to quit)");
 PowerLog.Follow(logsDir, path => { tracker = NewTracker(path); Console.WriteLine($"# {path}"); }, feed);
+
+// Replays saved Power.logs and compares the Combat odds of their Solo Combats with how these really ended. It never saves Games.
+void CheckOdds(string[] logs)
+{
+    CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+    var combats = new List<CheckedCombat>();
+    foreach (var log in logs)
+    {
+        Console.WriteLine($"# {log}");
+        var cards = Cards.None;
+        var check = new OddsCheck(build => cards = LoadCards(build), NewOddsEngine);
+        PowerLog.Replay(log, check.Feed);
+        foreach (var c in check.Combats)
+            Console.WriteLine($"Turn {c.Turn}: Combat against {cards.Name(c.Opponent ?? "?")}: {(c.Odds is null ? "unknown" : Report.Describe(c.Odds))} -> {Describe(c.Result)}");
+        combats.AddRange(check.Combats);
+    }
+
+    var summary = OddsSummary.Of(combats);
+    Console.WriteLine();
+    Console.WriteLine($"{summary.Combats} Solo Combats: {summary.WithOdds} with odds, {summary.Unsupported} unsupported, {summary.TooFewSimulations} with too few simulations, {summary.Unknown} unknown");
+    if (summary.Unsupported > 0)
+    {
+        Console.WriteLine($"Unsupported because of effects the engine can't model: {summary.UnmodelledEffects}, of cards missing from the card data: {summary.AbsentCards}");
+        Console.WriteLine("Cards to blame, by Combats:");
+        foreach (var (card, count) in summary.ToBlame) Console.WriteLine($"{count,5}  {card}");
+    }
+    PrintScore("Win", summary.Win);
+    PrintScore("Loss", summary.Loss);
+
+    static string Describe(CombatResult? result) => result switch
+    {
+        null => "unknown",
+        { Damage: 0 } => "tie",
+        { Damage: > 0 } => "win" + (result.KnockedOut ? ", opponent knocked out" : ""),
+        _ => "loss" + (result.KnockedOut ? ", you are knocked out" : ""),
+    };
+
+    static void PrintScore(string outcome, OddsScore score)
+    {
+        if (score.Combats == 0) return;
+        Console.WriteLine($"{outcome} odds: Brier score {score.Brier:0.000} over {score.Combats} Combats");
+        Console.WriteLine("     odds  Combats  mean odds  happened");
+        foreach (var b in score.Buckets) Console.WriteLine($"{$"{b.From}-{b.To}%",9}{b.Combats,9}{b.MeanOdds,10:0}%{b.Happened,9:0}%");
+    }
+}
 
 /// <summary>Prints, in English, what changed in the tracker's Game since the previous line.</summary>
 sealed class Report
@@ -81,7 +136,7 @@ sealed class Report
         if (now.Placement != placement) Console.WriteLine($"Game over: Placement {placement = now.Placement}" + (now.Apm is { } apm ? $", {apm} APM" : ""));
     }
 
-    static string Describe(CombatOdds odds) => odds switch
+    public static string Describe(CombatOdds odds) => odds switch
     {
         CombatOdds.Odds o => $"win {o.Win:0}%, tie {o.Tie:0}%, loss {o.Loss:0}%, knocks out {o.KnocksOut:0}%, knocked out {o.KnockedOut:0}%",
         CombatOdds.Unsupported u => $"unsupported ({string.Join(", ", u.Cards)})",

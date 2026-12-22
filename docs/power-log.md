@@ -36,6 +36,9 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–18 
 - **Last-seen board:** the opponent's hero and board arrive together in one `TB_BaconShop_8P_PlayerE` TRIGGER block.
   - Start of Combat effects (Upper Hand, Runic Arcanist, Mantid Queen, Lock and Load, quest rewards) follow as their own blocks before the first ATTACK.
   - So the board is taken at the first block after the opponent's hero enters. In the real logs, 26 of 158 boards differed from a snapshot taken at the first ATTACK.
+- **Result:** the hero left with minions strikes the other in the Combat's last ATTACK block. The block says `Target=0`; `PROPOSED_DEFENDER` inside it names the hero struck. Without a hero strike the Combat is a tie.
+  - The damage also goes to the opponent's own hero, the one on the leaderboard. In all 52 real Solo Combats it agreed with the strike, except against a ghost.
+  - A ghost is the board of a player already out: its hero is Kel'Thuzad (`BACON_IS_KEL_THUZAD=1`) with no Health left, and striking it leaves the leaderboard hero as it was.
 - **Hidden cards:** GameState logs a whole Combat in about a second, so whatever the Combat reveals is known right after its first attack. In 22 of 52 real Solo Combats it improved the first-attack snapshot, up to four times, though it never changed the odds.
 - **Secrets:** an opponent's secret is created with its card ID, then hidden with `HIDE_ENTITY` and moved to `ZONE=SECRET` with `SECRET=1`. It gets a `SHOW_ENTITY` only when it triggers.
   - The real logs up to 22 Dec 2026 hold three, in two Combats of one Duos Game. Each reveal gave the card ID logged at the start.
