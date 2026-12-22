@@ -34,6 +34,16 @@ public sealed class CinderEngine : ICombatOddsEngine, IDisposable
         return JsonSerializer.Deserialize<CombatEstimate>(TakeString(json), JsonSerializerOptions.Web)!;
     }
 
+    /// <summary>
+    /// How the latest Combat really ended; null while it isn't over, or when the log doesn't tell. The log tells it before the client
+    /// shows it, so it is only for <see cref="OddsCheck"/>: it is not in <see cref="ICombatOddsEngine"/>, to keep it from the Game and the overlay.
+    /// </summary>
+    public CombatResult? ObservedResult()
+    {
+        Check(Native.ObservedResult(engine, out var json));
+        return JsonSerializer.Deserialize<CombatResult>(TakeString(json), JsonSerializerOptions.Web);
+    }
+
     // The tracker drops an engine while an estimate may still be using it, so the garbage collector frees it: see Check.
     ~CinderEngine() => Native.EngineFree(engine);
 
@@ -74,6 +84,9 @@ public sealed class CinderEngine : ICombatOddsEngine, IDisposable
 
         [DllImport(Library, EntryPoint = "combat_odds_estimate")]
         public static extern IntPtr Estimate(IntPtr engine, out IntPtr json);
+
+        [DllImport(Library, EntryPoint = "combat_odds_observed_result")]
+        public static extern IntPtr ObservedResult(IntPtr engine, out IntPtr json);
 
         [DllImport(Library, EntryPoint = "combat_odds_engine_free")]
         public static extern void EngineFree(IntPtr engine);

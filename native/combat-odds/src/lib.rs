@@ -258,6 +258,53 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
     })
 }
 
+/// How the latest Combat really ended, as the log tells. For the console's odds check only: the client shows it later.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ObservedResult {
+    turn: u32,
+    /// Damage to the opponent's hero; negative when ours took it, 0 for a tie.
+    damage: i16,
+    /// The damage knocked the hero that took it out of the Game.
+    knocked_out: bool,
+}
+
+/// Writes how the latest Combat really ended to `result` as JSON: null while it isn't over, or when the log doesn't tell.
+///
+/// # Safety
+/// `engine` is null or comes from `combat_odds_engine_new` and is not freed; `result` points to writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn combat_odds_observed_result(
+    engine: *const Engine,
+    result: *mut *mut c_char,
+) -> *mut c_char {
+    guard(|| {
+        let log = unsafe { Engine::from_ptr(engine) }.log()?;
+        let observed = log.tracker.fights().last().and_then(observed_result);
+        let json = serde_json::to_string(&observed).map_err(|error| error.to_string())?;
+        *unsafe { result.as_mut() }.expect("result out pointer is null") = c_string(&json);
+        Ok(())
+    })
+}
+
+fn observed_result(combat: &Combat) -> Option<ObservedResult> {
+    let damage = combat.observed_damage.filter(|_| combat.combat_resolved)?;
+    let loser = if damage < 0 {
+        combat.setup.friendly
+    } else {
+        combat.setup.opposing
+    };
+    Some(ObservedResult {
+        turn: combat.round,
+        damage,
+        // The ghost of a player already out has no health left, and can't be knocked out again.
+        knocked_out: damage != 0
+            && loser
+                .effective_health
+                .is_some_and(|health| damage.unsigned_abs() >= health),
+    })
+}
+
 /// Frees an engine; null is ignored.
 ///
 /// # Safety

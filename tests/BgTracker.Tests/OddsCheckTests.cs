@@ -1,0 +1,71 @@
+using BgTracker;
+using static CombatOddsLog;
+
+public class OddsCheckTests
+{
+    static readonly string OurMinion = Minion(21, ours: true, "BG27_000", attack: 2, health: 2);
+
+    [Fact]
+    public void ACombatGetsItsOddsNextToHowItReallyEnded()
+    {
+        // Our 2/2 meets an empty board, so our hero strikes at once.
+        var combat = Assert.Single(Check(Lobby(), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5), RecruitTurn(2)));
+
+        Assert.Equal(1, combat.Turn);
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(combat.Odds).Win);
+        Assert.Equal(new CombatResult(Turn: 1, Damage: 5, KnockedOut: false), combat.Result);
+    }
+
+    [Fact]
+    public void EachCombatGetsItsOwnResult()
+    {
+        // We win on turn 1. On turn 2 our minion attacks and no hero strikes after it: a tie. The log ends before the Combat on turn 3 does.
+        var combats = Check(Lobby(),
+            CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5), RecruitTurn(2),
+            CombatStart(turn: 2), FirstAttack(turn: 2), RecruitTurn(3),
+            CombatStart(turn: 3), FirstAttack(turn: 3));
+
+        Assert.Equal([new(1, 5, false), new(2, 0, false), null], combats.Select(c => c.Result));
+        Assert.Equal([1, 2, 3], combats.Select(c => c.Turn));
+        Assert.All(combats, c => Assert.IsType<CombatOdds.Odds>(c.Odds));
+    }
+
+    [Theory]
+    [InlineData(true, 29, false)]
+    [InlineData(true, 30, true)]
+    [InlineData(false, 11, false)]
+    [InlineData(false, 12, true)] // the rest of our Health
+    public void DamageThatTakesAllTheHealthLeftKnocksTheHeroOut(bool weWin, int damage, bool knockedOut)
+    {
+        var minion = Minion(21, weWin, "BG27_000", attack: 2, health: 2);
+
+        var combat = Assert.Single(Check(Lobby(health: 12), CombatStart(turn: 1, minion), HeroStrike(turn: 1, ours: weWin, damage)));
+
+        Assert.Equal(new CombatResult(1, weWin ? damage : -damage, knockedOut), combat.Result);
+    }
+
+    [Fact]
+    public void TheGhostOfAKnockedOutPlayerIsNotKnockedOutAgain()
+    {
+        // As in the real logs, a ghost is Kel'Thuzad with the damage that knocked the player out.
+        var ghost = CombatStart(turn: 1, OurMinion).Replace("TB_BaconShop_HERO_PH", "TB_BaconShop_HERO_KelThuzad")
+            + "\nD 22:18:46.3 GameState.DebugPrintPower() - TAG_CHANGE Entity=113 tag=DAMAGE value=30";
+
+        var combat = Assert.Single(Check(Lobby(), ghost, HeroStrike(turn: 1, ours: true, damageTag: 73)));
+
+        Assert.Equal(new CombatResult(1, 43, false), combat.Result);
+        Assert.Equal(0, Assert.IsType<CombatOdds.Odds>(combat.Odds).KnocksOut);
+    }
+
+    [Fact]
+    public void DuosCombatsAreLeftOut() =>
+        Assert.Empty(Check(Lobby("GT_BATTLEGROUNDS_DUO"), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5)));
+
+    /// <summary>The Combats of a log, checked with the real engine and the test card data.</summary>
+    static IReadOnlyList<CheckedCombat> Check(params string[] excerpts)
+    {
+        var check = new OddsCheck(_ => TestHelpers.CardsFixture(), _ => new CinderEngine(File.ReadAllBytes("cards.json")));
+        foreach (var line in string.Join('\n', excerpts).Split('\n')) check.Feed(line.TrimEnd('\r'));
+        return check.Combats;
+    }
+}

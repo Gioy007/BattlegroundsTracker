@@ -84,6 +84,18 @@ static class CombatOddsLog
         D 22:{17 + turn}:46.5 GameState.DebugPrintPower() - BLOCK_END
         """;
 
+    /// <summary>The hero left with minions strikes the other at the end of a Combat: ours (83) or the opponent's. As in the real logs, the block doesn't tell its target. The DAMAGE tag counts all the damage so far.</summary>
+    public static string HeroStrike(int turn, bool ours, int damageTag)
+    {
+        var (attacker, defender) = ours ? ("83", $"{turn}13") : ($"{turn}13", "83");
+        return $"""
+            D 22:{17 + turn}:46.6 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity={attacker} EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1
+            D 22:{17 + turn}:46.6 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=PROPOSED_DEFENDER value={defender}
+            D 22:{17 + turn}:46.6 GameState.DebugPrintPower() -     TAG_CHANGE Entity={defender} tag=DAMAGE value={damageTag}
+            D 22:{17 + turn}:46.6 GameState.DebugPrintPower() - BLOCK_END
+            """;
+    }
+
     /// <summary>The end of a Combat and the start of the recruit turn after it.</summary>
     public static string RecruitTurn(int turn) => $"""
         D 22:{16 + turn}:47.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
