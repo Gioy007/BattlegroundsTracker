@@ -8,11 +8,15 @@ public sealed partial class Tracker
     TimeSpan recruitTime; // of the recruit turns already over
 
     // Every Action (buy, sell, play, refresh, freeze, tier up, hero power, reposition, Activate power, Duos pass) is one option we send.
-    // GameState gets a whole Combat from the server at once; the next recruit turn starts when the client has shown it.
-    void SeeRecruitLine(string source, string text)
+    void CountAction()
     {
-        if (source == "GameState.SendOption") { if (recruitStart != null) actions++; }
-        else if (inGame && text == "TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0") recruitStart = now;
+        if (recruitStart != null) actions++;
+    }
+
+    // The first recruit turn starts with the Game's first turn, each later one when the client has shown the Combat before it.
+    void StartRecruit()
+    {
+        if (inGame) recruitStart = now;
     }
 
     // APM changes only as a recruit turn ends, so it doesn't jump around on the first Actions of a turn.

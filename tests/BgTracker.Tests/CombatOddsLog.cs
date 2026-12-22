@@ -96,9 +96,11 @@ static class CombatOddsLog
             """;
     }
 
-    /// <summary>The end of a Combat and the start of the recruit turn after it.</summary>
+    /// <summary>The end of a Combat and the start of the recruit turn after it, which the client shows seconds later.</summary>
     public static string RecruitTurn(int turn) => $"""
         D 22:{16 + turn}:47.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
         D 22:{16 + turn}:47.1 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value={2 * turn - 1}
+        D 22:{16 + turn}:59.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value={2 * turn - 1}
+        D 22:{16 + turn}:59.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
         """;
 }

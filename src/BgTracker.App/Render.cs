@@ -43,9 +43,9 @@ static class Render
             var (lines, last) = (0, options.GetValueOrDefault("--line", int.MaxValue));
             PowerLog.Replay(args[0], line => { if (++lines <= last) tracker.Feed(line); });
             tracker.CombatOddsEstimate.Wait();
-            if (tracker.GameInProgress is null && (options.ContainsKey("--tier") || options.ContainsKey("--board")))
+            if (tracker.GameOnScreen is null && (options.ContainsKey("--tier") || options.ContainsKey("--board")))
             {
-                Console.Error.WriteLine("No Game in progress there: --tier and --board need one.");
+                Console.Error.WriteLine("No Game on screen there: --tier and --board need one.");
                 return 1;
             }
 

@@ -42,7 +42,7 @@ public class CombatOddsTests
         var tracker = TrackerWith(new ScriptedOddsEngine([Estimate]));
 
         await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack(), "D 22:18:46.9 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");
-        Assert.Null(tracker.GameInProgress);
+        Assert.NotNull(tracker.Game!.Placement);
         Assert.Equal(Odds, tracker.GameOnScreen?.CombatOdds);
 
         tracker.Replay("D 22:19:40.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");

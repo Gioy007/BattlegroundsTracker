@@ -28,10 +28,10 @@ sealed class LastSeenBoardPanel : Border
         new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) => Update(), Dispatcher).Start();
     }
 
-    /// <summary>Called on the log follower's thread after each line: takes the leaderboard of the Game in progress when it changes.</summary>
+    /// <summary>Called on the log follower's thread after each line: takes the leaderboard of the Game on screen when it changes.</summary>
     public void Follow(Tracker tracker)
     {
-        var game = tracker.GameInProgress;
+        var game = tracker.GameOnScreen;
         if (game?.Leaderboard == followed) return;
         followed = game?.Leaderboard;
         var (mode, leaderboard, cards) = (game?.Mode ?? Mode.Solo, followed ?? [], tracker.Cards);

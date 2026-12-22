@@ -27,7 +27,7 @@ public sealed class Game(Mode mode)
     /// <summary>Card ID of the picked hero; null until the pick.</summary>
     public string? Hero { get; internal set; }
 
-    /// <summary>The Battlegrounds turn: a recruit turn and the Combat after it; 0 before the first.</summary>
+    /// <summary>The Battlegrounds turn the client is showing: a recruit turn and the Combat after it; 0 before the first.</summary>
     public int Turn { get; internal set; }
 
     public int Tier { get; internal set; }
@@ -61,7 +61,7 @@ public sealed class Game(Mode mode)
     public IReadOnlyDictionary<int, LastSeenBoard> LastSeenBoards => lastSeenBoards;
 
     /// <summary>
-    /// The heroes on the in-game leaderboard, top to bottom; in Duos teammates sit next to each other.
+    /// The heroes on the in-game leaderboard, top to bottom, as the client is showing it; in Duos teammates sit next to each other.
     /// Replaced as a whole on every change, so another thread can read it.
     /// </summary>
     public IReadOnlyList<LeaderboardHero> Leaderboard { get; internal set; } = [];

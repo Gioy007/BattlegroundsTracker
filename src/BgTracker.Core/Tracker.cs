@@ -17,19 +17,15 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
 
-    /// <summary>The Game being played; null once it has its Placement, and outside Battlegrounds.</summary>
-    public Game? GameInProgress => Game is { Placement: null } game ? game : null;
-
     /// <summary>
-    /// The Game the client is showing: the one in progress, and once it has its Placement, until the client has shown its last Combat.
-    /// Null after that and outside Battlegrounds.
+    /// The Game the client is showing: it has its Placement as soon as its last Combat is computed, and stays here until the client has shown
+    /// that Combat. Null after that and outside Battlegrounds.
     /// </summary>
-    // shortcut: closing Hearthstone during the last Combat leaves the Game here until the first game of the next launch, drop it when that launch
-    // starts if its Combat odds turn up in the menus.
-    public Game? GameOnScreen => Game == shownToItsEnd ? null : Game;
-    Game? shownToItsEnd;
+    public Game? GameOnScreen => InAnyGame ? Game : null;
 
-    /// <summary>True from the start of any game, Battlegrounds or not, until it ends.</summary>
+    /// <summary>True from the start of any game, Battlegrounds or not, until the client has shown its end.</summary>
+    // shortcut: leaving a Game's last Combat for the menus without its end being shown would keep it on until the next game, follow the
+    // scene changes in LoadingScreen.log when the Tier bar turns up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
     public bool InAnyGame { get; private set; }
 
     /// <summary>Card data of the game build in the log.</summary>
@@ -40,6 +36,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     {
         public string CardId = "";
         public readonly Dictionary<string, string> Tags = [];
+        public int PlaceOnScreen; // a hero's place on the leaderboard as the client shows it; 0 for none
         public string Tag(string tag) => Tags.GetValueOrDefault(tag, "");
         public int Int(string tag) => int.TryParse(Tags.GetValueOrDefault(tag), out var v) ? v : 0;
     }
@@ -52,8 +49,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
 
-    // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it:
-    // it is read only for when a Combat, or the Game, ends on screen.
+    // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it: see SeeClientLine.
     [GeneratedRegex(@"^D (?<time>[\d:.]+) (?<source>GameState\.DebugPrintPower|GameState\.DebugPrintGame|GameState\.SendOption|PowerTaskList\.DebugPrintPower)\(\) - \s*(?<text>.*?)\s*$")]
     private static partial Regex LineRx();
     [GeneratedRegex(@"^tag=(\S+) value=(\S*)$")] private static partial Regex TagRx();
@@ -81,12 +77,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             now = (time < now.TimeOfDay ? now.Date.AddDays(1) : now.Date) + time;
 
         var source = m.Groups["source"].Value;
-        if (source is "GameState.SendOption" or "PowerTaskList.DebugPrintPower")
-        {
-            if (GameInProgress is null && text == "TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE") shownToItsEnd = Game;
-            SeeRecruitLine(source, text);
-            return;
-        }
+        if (source == "GameState.SendOption") { CountAction(); return; }
+        if (source == "PowerTaskList.DebugPrintPower") { SeeClientLine(text); return; }
 
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
@@ -128,6 +120,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         else if (TagRx().Match(text) is { Success: true } t)
         {
             Get(currentEntity).Tags[t.Groups[1].Value] = t.Groups[2].Value;
+            // The place a hero is created with, before the first Combat, tells nothing: only its changes wait for the client.
+            if (t.Groups[1].Value == "PLAYER_LEADERBOARD_PLACE") Get(currentEntity).PlaceOnScreen = int.Parse(t.Groups[2].Value);
             SeeTribe(currentEntity, t.Groups[1].Value, t.Groups[2].Value);
         }
         else if (TagChangeRx().Match(text) is { Success: true } tc)
@@ -139,7 +133,6 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
             boardPending |= heroChange;
             SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
-            if (id == gameEntity && tc.Groups[2].Value == "STATE" && tc.Groups[3].Value == "COMPLETE") InAnyGame = false;
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)
@@ -166,6 +159,26 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             SeeOpponentBoard();
         }
     }
+
+    // GameState gets a whole Combat from the server at once, and the client then takes up to a minute to show it. What the overlay shows
+    // of the Game waits for the client, so that it never tells how a Combat ends before the client does.
+    void SeeClientLine(string text)
+    {
+        if (TagChangeRx().Match(text) is not { Success: true } change) return;
+        switch (change.Groups[1].Value, change.Groups[2].Value, change.Groups[3].Value)
+        {
+            case ("GameEntity", "STATE", "COMPLETE"): InAnyGame = false; break;
+            case ("GameEntity", "TURN", var turn): Game?.Turn = BattlegroundsTurn(int.Parse(turn)); break;
+            case ("GameEntity", "BACON_IN_COMBAT_PHASE", "0"): StartRecruit(); break;
+            case (var hero, "PLAYER_LEADERBOARD_PLACE", var place) when Game is not null:
+                Get(Resolve(hero)).PlaceOnScreen = int.Parse(place);
+                UpdateLeaderboard();
+                break;
+        }
+    }
+
+    // The game's TURN counts recruit and combat phases separately.
+    static int BattlegroundsTurn(int turn) => (turn + 1) / 2;
 
     // Memory shows only the present, so it is read for live lines only, not for the log's past.
     T? ReadMemory<T>(Func<IMemoryReader, T> read) => now < liveFrom ? default : IMemoryReader.TryRead(memory, read);
@@ -196,30 +209,25 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         var us = Player(dummy: false);
         int[] ourTeam = [us?.Int("PLAYER_ID") ?? 0, us?.Int("BACON_DUO_TEAMMATE_PLAYER_ID") ?? 0];
         Game!.Leaderboard = [.. entities.Values
-            .Where(e => e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") != 0 && e.Int("PLAYER_LEADERBOARD_PLACE") != 0)
+            .Where(e => e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") != 0 && e.PlaceOnScreen != 0)
             .DistinctBy(e => e.Int("PLAYER_ID"))
-            .OrderBy(e => e.Int("PLAYER_LEADERBOARD_PLACE"))
+            .OrderBy(e => e.PlaceOnScreen)
             .Select(e => new LeaderboardHero(e.CardId, !ourTeam.Contains(e.Int("PLAYER_ID")), Game.LastSeenBoards.GetValueOrDefault(e.Int("PLAYER_ID"))))];
     }
 
     void OnTagChange(int id, string tag, string value)
     {
-        if (tag is "PLAYER_LEADERBOARD_PLACE" or "PLAYER_ID") UpdateLeaderboard();
+        if (tag == "PLAYER_ID") UpdateLeaderboard();
         if (id == gameEntity)
         {
-            // In Battlegrounds the game TURN counts recruit and combat phases separately.
-            if (tag == "TURN")
-            {
-                Game!.Turn = (int.Parse(value) + 1) / 2;
-                if (value == "1") recruitStart = now;
-            }
+            if (tag == "TURN" && value == "1") StartRecruit();
             else if (tag == "BACON_IN_COMBAT_PHASE" && value == "1")
             {
                 EndRecruit();
                 var opponentId = Player(dummy: false)?.Int("NEXT_OPPONENT_PLAYER_ID");
                 var opponent = entities.Values.FirstOrDefault(e =>
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
-                Game!.Combat = new(Game.Turn, opponent?.CardId);
+                Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {

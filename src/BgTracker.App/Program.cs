@@ -71,7 +71,7 @@ static class Program
             overlay.TierBar.Follow(tracker);
             overlay.LastSeenBoards.Follow(tracker);
             overlay.CombatOdds.Follow(tracker);
-            var game = tracker.GameInProgress;
+            var game = tracker.GameOnScreen;
             var now = (Mode: game?.Mode, Turn: game?.Turn, Apm: game?.Apm, tracker.InAnyGame);
             if (now == shown) return;
             shown = now;

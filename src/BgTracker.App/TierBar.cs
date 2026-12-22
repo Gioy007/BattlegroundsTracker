@@ -6,7 +6,7 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// The Tier bar at the top of the overlay, shown during a Game: clicking a button from 1 to 7 opens the list of cards
+/// The Tier bar at the top of the overlay, shown while a Game is on screen: clicking a button from 1 to 7 opens the list of cards
 /// that Tier's shop can offer, clicking it again closes it. Keeping the cursor on a minion shows its Golden version.
 /// </summary>
 sealed class TierBar : StackPanel
@@ -53,10 +53,10 @@ sealed class TierBar : StackPanel
         };
     }
 
-    /// <summary>Called on the log follower's thread after each line: shows the bar during a Game and updates its lists when they change.</summary>
+    /// <summary>Called on the log follower's thread after each line: shows the bar while a Game is on screen and updates its lists when they change.</summary>
     public void Follow(Tracker tracker)
     {
-        var game = tracker.GameInProgress;
+        var game = tracker.GameOnScreen;
         var now = (game, game?.LobbyTribes, tracker.Cards);
         if (now == shown) return;
         shown = now;

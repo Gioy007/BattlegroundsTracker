@@ -92,7 +92,7 @@ public class TrackerTests
     }
 
     [Fact]
-    public void AGameOfAnyTypeIsOnFromItsStartToItsEnd()
+    public void AGameOfAnyTypeIsOnFromItsStartUntilTheClientHasShownItsEnd()
     {
         var tracker = new Tracker();
         Assert.False(tracker.InAnyGame);
@@ -104,7 +104,11 @@ public class TrackerTests
             """);
         Assert.True(tracker.InAnyGame);
 
+        // GameState knows the end as soon as the last Combat is computed, long before the client has shown it.
         tracker.Replay("D 22:30:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");
+        Assert.True(tracker.InAnyGame);
+
+        tracker.Replay("D 22:30:40.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE");
         Assert.False(tracker.InAnyGame);
     }
 
@@ -412,16 +416,19 @@ public class TrackerTests
     }
 
     [Fact]
-    public void TurnMovesOnWhenTheNextRecruitTurnStarts()
+    public void TurnMovesOnWhenTheClientHasShownTheCombat()
     {
-        var game = Replay(DuosLobby, HeroPick, CombatOnTurn1, """
-            D 22:18:46.9 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value=3
-            """)!;
+        var tracker = new Tracker().Replay(DuosLobby, HeroPick, "D 22:18:46.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value=2", CombatOnTurn1);
 
-        Assert.Equal(2, game.Turn);
+        // GameState moves on as soon as the Combat is computed: showing it now would tell that we survived.
+        tracker.Replay("D 22:18:46.9 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value=3");
+        Assert.Equal(1, tracker.Game!.Turn);
+
+        tracker.Replay("D 22:19:20.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=TURN value=3");
+        Assert.Equal(2, tracker.Game.Turn);
     }
 
-    // A Solo lobby: we are PlayerID 5 and pick HERO_B; three opponents, all created at place 1, then sorted.
+    // A Solo lobby: we are PlayerID 5 and pick HERO_B; three opponents, all created at place 1, then sorted, which the client shows seconds later.
     const string SoloLeaderboard = """
         D 16:48:04.0 GameState.DebugPrintPower() - CREATE_GAME
         D 16:48:04.0 GameState.DebugPrintPower() -     GameEntity EntityID=7
@@ -444,6 +451,7 @@ public class TrackerTests
         D 16:48:04.0 GameState.DebugPrintPower() -     tag=CARDTYPE value=HERO
         D 16:48:04.0 GameState.DebugPrintPower() -     tag=ZONE value=HAND
         D 16:48:10.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero B id=83 zone=HAND zonePos=2 cardId=HERO_B player=5] tag=PLAYER_LEADERBOARD_PLACE value=1
+        D 16:48:10.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero B id=83 zone=HAND zonePos=2 cardId=HERO_B player=5] tag=PLAYER_LEADERBOARD_PLACE value=1
         D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=81 tag=ZONE value=GRAVEYARD
         D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=83 tag=ZONE value=PLAY
         D 16:48:15.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=Me#1234 tag=HERO_ENTITY value=83
@@ -469,6 +477,9 @@ public class TrackerTests
         D 16:48:21.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=13] tag=PLAYER_LEADERBOARD_PLACE value=2
         D 16:48:21.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=5] tag=PLAYER_LEADERBOARD_PLACE value=3
         D 16:48:21.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=13] tag=PLAYER_LEADERBOARD_PLACE value=4
+        D 16:48:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=13] tag=PLAYER_LEADERBOARD_PLACE value=2
+        D 16:48:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=5] tag=PLAYER_LEADERBOARD_PLACE value=3
+        D 16:48:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=13] tag=PLAYER_LEADERBOARD_PLACE value=4
         """;
 
     [Fact]
@@ -517,6 +528,25 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheLeaderboardIsSortedAgainWhenTheClientHasShownTheCombat()
+    {
+        // GameState has the places after the Combat as soon as it is computed: the client moves the portraits when it has shown it.
+        var tracker = new Tracker().Replay(SoloLeaderboard, """
+            D 16:49:00.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=2
+            D 16:49:00.1 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1
+            D 16:49:00.8 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=13] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 16:49:00.8 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=13] tag=PLAYER_LEADERBOARD_PLACE value=4
+            """);
+        Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], tracker.Game!.Leaderboard.Select(h => h.Hero));
+
+        tracker.Replay("""
+            D 16:49:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=13] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 16:49:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=13] tag=PLAYER_LEADERBOARD_PLACE value=4
+            """);
+        Assert.Equal(["HERO_E", "HERO_D", "HERO_B", "HERO_C"], tracker.Game.Leaderboard.Select(h => h.Hero));
+    }
+
+    [Fact]
     public void AHeroCopiedWhenItDiesKeepsItsSingleLeaderboardPortrait()
     {
         var game = Replay(SoloLeaderboard, """
@@ -527,6 +557,7 @@ public class TrackerTests
             D 16:57:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=12912 tag=PLAYER_LEADERBOARD_PLACE value=3
             D 16:57:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=12912 tag=PLAYER_ID value=5
             D 16:57:10.0 GameState.DebugPrintPower() -     TAG_CHANGE Entity=12912 tag=COPIED_FROM_ENTITY_ID value=83
+            D 16:57:10.0 PowerTaskList.DebugPrintPower() -         TAG_CHANGE Entity=12912 tag=PLAYER_LEADERBOARD_PLACE value=3
             """)!;
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], game.Leaderboard.Select(h => h.Hero));
@@ -555,6 +586,12 @@ public class TrackerTests
             D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero F id=114 zone=SETASIDE zonePos=0 cardId=HERO_F player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
             D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero T id=126 zone=SETASIDE zonePos=0 cardId=HERO_T player=11] tag=PLAYER_LEADERBOARD_PLACE value=2
             D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero B id=83 zone=PLAY zonePos=0 cardId=HERO_B player=3] tag=PLAYER_LEADERBOARD_PLACE value=2
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero F id=114 zone=SETASIDE zonePos=0 cardId=HERO_F player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero T id=126 zone=SETASIDE zonePos=0 cardId=HERO_T player=11] tag=PLAYER_LEADERBOARD_PLACE value=2
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
             """, TeammateInCombatFirst, CombatAgainstTeamOnTurn3)!;
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_T", "HERO_E", "HERO_F"], game.Leaderboard.Select(h => h.Hero));
