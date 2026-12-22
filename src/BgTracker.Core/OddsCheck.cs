@@ -44,8 +44,15 @@ public sealed class OddsCheck
         }
         var current = combats[^1];
         // Until this Combat's first attack, the engine's latest one is the Combat before.
-        var result = current.Result ?? (engine?.ObservedResult() is { } observed && observed.Turn == latest.Turn ? observed : null);
+        var result = current.Result ?? (ObservedResult() is { } observed && observed.Turn == latest.Turn ? observed : null);
         combats[^1] = current with { Estimate = engine?.Latest, Result = result };
+    }
+
+    // An engine that a line broke fails every call: it is dropped, and the Combats are unknown until the next Game brings a new one.
+    CombatResult? ObservedResult()
+    {
+        try { return engine?.ObservedResult(); }
+        catch (InvalidOperationException) { engine = null; return null; }
     }
 
     // Keeps the latest estimate, which tells why the Combat odds are unsupported, and gives the real results, which the tracker must not have.

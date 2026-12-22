@@ -5,9 +5,12 @@ static class TestHelpers
     /// <summary>Feeds log excerpts to the tracker line by line, as the log follower does.</summary>
     public static Tracker Replay(this Tracker tracker, params string[] excerpts)
     {
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) tracker.Feed(line.TrimEnd('\r'));
+        foreach (var line in Lines(excerpts)) tracker.Feed(line);
         return tracker;
     }
+
+    /// <summary>The lines of log excerpts, without their line endings.</summary>
+    public static IEnumerable<string> Lines(params string[] excerpts) => excerpts.SelectMany(e => e.Split('\n')).Select(line => line.TrimEnd('\r'));
 
     /// <summary>Feeds log excerpts, then waits for the Combat odds they bring.</summary>
     public static async Task ReplayWithOdds(this Tracker tracker, params string[] excerpts) => await tracker.Replay(excerpts).CombatOddsEstimate;

@@ -61,11 +61,29 @@ public class OddsCheckTests
     public void DuosCombatsAreLeftOut() =>
         Assert.Empty(Check(Lobby("GT_BATTLEGROUNDS_DUO"), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5)));
 
+    [Fact]
+    public void ALineThatBreaksTheEngineLeavesTheRestOfTheGameUnknownAndTheRunGoesOn()
+    {
+        CinderEngine? engine = null;
+        var check = new OddsCheck(_ => TestHelpers.CardsFixture(), _ => engine = new CinderEngine(File.ReadAllBytes("cards.json")));
+        void Feed(params string[] excerpts) { foreach (var line in TestHelpers.Lines(excerpts)) check.Feed(line); }
+        Feed(Lobby(), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5), RecruitTurn(2), CombatStart(turn: 2), FirstAttack(turn: 2));
+
+        // No line is known to break cinder, so the test frees the engine: like a broken one, it then fails every call.
+        engine!.Dispose();
+        Feed(RecruitTurn(3), CombatStart(turn: 3), FirstAttack(turn: 3), RecruitTurn(4));
+        // The next Game gets a new engine.
+        Feed(Lobby(), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5));
+
+        Assert.Equal([5, null, null, 5], check.Combats.Select(c => c.Result?.Damage));
+        Assert.Equal([true, false, false, true], check.Combats.Select(c => c.Odds is not null));
+    }
+
     /// <summary>The Combats of a log, checked with the real engine and the test card data.</summary>
     static IReadOnlyList<CheckedCombat> Check(params string[] excerpts)
     {
         var check = new OddsCheck(_ => TestHelpers.CardsFixture(), _ => new CinderEngine(File.ReadAllBytes("cards.json")));
-        foreach (var line in string.Join('\n', excerpts).Split('\n')) check.Feed(line.TrimEnd('\r'));
+        foreach (var line in TestHelpers.Lines(excerpts)) check.Feed(line);
         return check.Combats;
     }
 }
