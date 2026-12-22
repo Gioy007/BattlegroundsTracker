@@ -13,7 +13,7 @@ public class OddsCheckTests
 
         Assert.Equal(1, combat.Turn);
         Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(combat.Odds).Win);
-        Assert.Equal(new CombatResult(Turn: 1, Damage: 5, KnockedOut: false), combat.Result);
+        Assert.Equal(new CombatResult(Turn: 1, Damage: 5, LoserKnockedOut: false), combat.Result);
     }
 
     [Fact]
@@ -45,13 +45,13 @@ public class OddsCheckTests
     }
 
     [Fact]
-    public void TheGhostOfAKnockedOutPlayerIsNotKnockedOutAgain()
+    public void APlayerAlreadyOutOfTheGameIsNotKnockedOutAgain()
     {
-        // As in the real logs, a ghost is Kel'Thuzad with the damage that knocked the player out.
-        var ghost = CombatStart(turn: 1, OurMinion).Replace("TB_BaconShop_HERO_PH", "TB_BaconShop_HERO_KelThuzad")
+        // As in the real logs, their hero is Kel'Thuzad with the damage that knocked the player out.
+        var combatStart = CombatStart(turn: 1, OurMinion).Replace("TB_BaconShop_HERO_PH", "TB_BaconShop_HERO_KelThuzad")
             + "\nD 22:18:46.3 GameState.DebugPrintPower() - TAG_CHANGE Entity=113 tag=DAMAGE value=30";
 
-        var combat = Assert.Single(Check(Lobby(), ghost, HeroStrike(turn: 1, ours: true, damageTag: 73)));
+        var combat = Assert.Single(Check(Lobby(), combatStart, HeroStrike(turn: 1, ours: true, damageTag: 73)));
 
         Assert.Equal(new CombatResult(1, 43, false), combat.Result);
         Assert.Equal(0, Assert.IsType<CombatOdds.Odds>(combat.Odds).KnocksOut);

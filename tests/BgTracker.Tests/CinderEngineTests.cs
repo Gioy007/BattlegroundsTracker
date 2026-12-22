@@ -1,21 +1,9 @@
 using System.Text;
-using System.Text.Json;
 using BgTracker;
 using static CombatOddsLog;
 
 public class CinderEngineTests
 {
-    [Fact]
-    public void CindersCatalogHoldsTheBattlegroundsCardsOfTheCardData()
-    {
-        var json = File.ReadAllBytes("cards.json");
-        var fixtureCards = JsonDocument.Parse(json).RootElement.GetArrayLength(); // every card in the fixture is a Battlegrounds card
-
-        using var engine = new CinderEngine(json);
-
-        Assert.Equal(fixtureCards, engine.BattlegroundsCardCount);
-    }
-
     [Fact]
     public void APanicInTheBridgeReachesCSharpAsAnError()
     {
@@ -23,7 +11,7 @@ public class CinderEngineTests
         engine.Dispose();
 
         // The bridge panics on the freed engine's null handle and must turn that into an error, not a crash.
-        var error = Assert.Throws<InvalidOperationException>(() => engine.BattlegroundsCardCount);
+        var error = Assert.Throws<InvalidOperationException>(() => engine.Feed("a line"));
         Assert.Contains("panic: engine is null", error.Message);
     }
 
@@ -37,7 +25,7 @@ public class CinderEngineTests
     }
 
     [Fact]
-    public async Task AKnownFightGivesItsExactOdds()
+    public async Task AKnownCombatGivesItsExactOdds()
     {
         // Our 4/4 attacks first. If it hits the 4/1, both die and the 1/1 wins the Combat: 5 damage (their Tier 2 + its Tier 3)
         // knocks us out at 5 Health. If it hits the 1/1, that dies, then the 4/1 attacks and both die: a tie.

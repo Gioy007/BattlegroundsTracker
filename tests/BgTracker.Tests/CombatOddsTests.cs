@@ -4,7 +4,7 @@ using static CombatOddsLog;
 public class CombatOddsTests
 {
     // 10,000 simulations: 60% wins, 10% ties and 30% losses; a quarter of the wins and half of the losses knock someone out.
-    static readonly CombatEstimate Estimate = new(Completed: 10_000, Wins: 6_000, Ties: 1_000, Losses: 3_000, Lethal: 1_500, Death: 1_500, Exact: false, [], []);
+    static readonly CombatEstimate Estimate = new(Completed: 10_000, Wins: 6_000, Ties: 1_000, Losses: 3_000, KnocksOut: 1_500, KnockedOut: 1_500, Exact: false, [], []);
     static readonly CombatOdds Odds = new CombatOdds.Odds(Win: 60, Tie: 10, Loss: 30, KnocksOut: 15, KnockedOut: 15, Simulations: 10_000);
 
     [Fact]

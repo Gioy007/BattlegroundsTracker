@@ -52,15 +52,16 @@ impl Engine {
 
 /// The result of an estimate, as the core reads it from JSON. The counts are numbers of simulations.
 #[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
 struct Estimate {
     completed: u32,
     wins: u32,
     ties: u32,
     losses: u32,
     /// Wins that knock the opponent out.
-    lethal: u32,
+    knocks_out: u32,
     /// Losses that knock us out.
-    death: u32,
+    knocked_out: u32,
     /// The Combat drew no randomness, so its single simulation is certain.
     exact: bool,
     /// What cinder can't model in the Combat.
@@ -153,22 +154,6 @@ pub unsafe extern "C" fn combat_odds_engine_new(
     })
 }
 
-/// Writes how many Battlegrounds cards the engine's catalog holds to `count`.
-///
-/// # Safety
-/// `engine` is null or comes from `combat_odds_engine_new` and is not freed; `count` points to writable memory.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn combat_odds_card_count(
-    engine: *const Engine,
-    count: *mut i32,
-) -> *mut c_char {
-    guard(|| {
-        let engine = unsafe { Engine::from_ptr(engine) };
-        *unsafe { count.as_mut() }.expect("count out pointer is null") = engine.cards.len() as i32;
-        Ok(())
-    })
-}
-
 /// Feeds one Power.log line, without its line ending. Writes to `new_snapshot` whether it brings a new Combat,
 /// at its first attack, or a better-known snapshot of the latest one.
 ///
@@ -251,8 +236,8 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
         wins: simulation.wins,
         ties: simulation.ties,
         losses: simulation.losses,
-        lethal: simulation.lethal,
-        death: simulation.death,
+        knocks_out: simulation.lethal,
+        knocked_out: simulation.death,
         exact: simulation.exact,
         unsupported: estimate
             .unsupported_effects
@@ -274,7 +259,7 @@ struct ObservedResult {
     /// Damage to the opponent's hero; negative when ours took it, 0 for a tie.
     damage: i16,
     /// The damage knocked the hero that took it out of the Game.
-    knocked_out: bool,
+    loser_knocked_out: bool,
 }
 
 /// Writes how the latest Combat really ended to `result` as JSON: null while it isn't over, or when the log doesn't tell.
@@ -305,8 +290,8 @@ fn observed_result(combat: &Combat) -> Option<ObservedResult> {
     Some(ObservedResult {
         turn: combat.round,
         damage,
-        // The ghost of a player already out has no health left, and can't be knocked out again.
-        knocked_out: damage != 0
+        // A player already out of the Game has no health left, and can't be knocked out again.
+        loser_knocked_out: damage != 0
             && loser
                 .effective_health
                 .is_some_and(|health| damage.unsigned_abs() >= health),

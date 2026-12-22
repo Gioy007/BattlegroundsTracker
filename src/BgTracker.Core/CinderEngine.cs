@@ -18,12 +18,6 @@ public sealed class CinderEngine : ICombatOddsEngine, IDisposable
     /// <summary>An engine with a build's cached card data, the file <see cref="Cards.Load"/> reads.</summary>
     public static CinderEngine FromCache(int build) => new(File.ReadAllBytes(Cards.CachePath(build, Cards.CacheDir)));
 
-    /// <summary>How many Battlegrounds cards cinder's catalog holds.</summary>
-    public int BattlegroundsCardCount
-    {
-        get { Check(Native.CardCount(engine, out var count)); return count; }
-    }
-
     public bool Feed(string line)
     {
         var bytes = Encoding.UTF8.GetBytes(line);
@@ -78,9 +72,6 @@ public sealed class CinderEngine : ICombatOddsEngine, IDisposable
 
         [DllImport(Library, EntryPoint = "combat_odds_engine_new")]
         public static extern IntPtr EngineNew(byte[] cardsJson, nuint length, out IntPtr engine);
-
-        [DllImport(Library, EntryPoint = "combat_odds_card_count")]
-        public static extern IntPtr CardCount(IntPtr engine, out int count);
 
         [DllImport(Library, EntryPoint = "combat_odds_feed")]
         public static extern IntPtr Feed(IntPtr engine, byte[] line, nuint length, [MarshalAs(UnmanagedType.U1)] out bool newSnapshot);

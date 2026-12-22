@@ -2,8 +2,8 @@ namespace BgTracker;
 
 /// <summary>How a Combat really ended.</summary>
 /// <param name="Damage">What the opponent's hero took; negative when ours did, 0 for a tie.</param>
-/// <param name="KnockedOut">The damage knocked the hero that took it out of the Game.</param>
-public sealed record CombatResult(int Turn, int Damage, bool KnockedOut);
+/// <param name="LoserKnockedOut">The damage knocked the hero that took it out of the Game.</param>
+public sealed record CombatResult(int Turn, int Damage, bool LoserKnockedOut);
 
 /// <summary>A Solo Combat of a saved Power.log: what its simulations gave next to how it really ended. Each is null when unknown.</summary>
 /// <param name="Opponent">Card ID of the opponent's hero.</param>

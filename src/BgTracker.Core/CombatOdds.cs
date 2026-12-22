@@ -23,7 +23,7 @@ public abstract record CombatOdds
         if (!estimate.Exact && estimate.Completed < MinSimulations) return new TooFewSimulations(estimate.Completed);
         double Percent(int count) => 100.0 * count / estimate.Completed;
         return new Odds(Percent(estimate.Wins), Percent(estimate.Ties), Percent(estimate.Losses),
-            Percent(estimate.Lethal), Percent(estimate.Death), estimate.Completed);
+            Percent(estimate.KnocksOut), Percent(estimate.KnockedOut), estimate.Completed);
     }
 }
 

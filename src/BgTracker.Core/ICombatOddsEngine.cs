@@ -21,12 +21,12 @@ public interface ICombatOddsEngine
 
 /// <summary>What the simulations of a Combat gave.</summary>
 /// <param name="Completed">Simulations that ended in a win, a tie or a loss.</param>
-/// <param name="Lethal">Wins that knock the opponent out.</param>
-/// <param name="Death">Losses that knock you out.</param>
+/// <param name="KnocksOut">Wins that knock the opponent out of the Game.</param>
+/// <param name="KnockedOut">Losses that knock you out.</param>
 /// <param name="Exact">The Combat involves no randomness: its single simulation is certain.</param>
 /// <param name="Unsupported">What the engine can't model in the Combat.</param>
 /// <param name="Absent">Cards the engine's card data doesn't have.</param>
-public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losses, int Lethal, int Death, bool Exact,
+public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losses, int KnocksOut, int KnockedOut, bool Exact,
     IReadOnlyList<BlamedCard> Unsupported, IReadOnlyList<BlamedCard> Absent);
 
 /// <summary>A card that keeps a Combat from being simulated right.</summary>
