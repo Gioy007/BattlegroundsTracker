@@ -60,7 +60,7 @@ public sealed partial class Tracker
         try { if (!engine.Feed(line)) return; }
         catch (Exception) { oddsEngine = null; return; } // it missed a line: its boards can't be trusted any more
 
-        if (Game is not { Mode: Mode.Solo, Combat: { } combat } game) return;
+        if (Game is not { HasCombatOdds: true, Combat: { } combat } game) return;
         if (now < liveFrom) pastCombat = combat;
         if (ReferenceEquals(combat, pastCombat)) return;
         var snapshot = ++snapshots;

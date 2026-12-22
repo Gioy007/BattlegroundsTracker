@@ -118,7 +118,7 @@ sealed class Report
         if (now.Tier != tier) Console.WriteLine($"Tier {tier = now.Tier}");
         if (now.Triples != triples) Console.WriteLine($"Triples: {triples = now.Triples}");
         if (now.LobbyTribes != lobbyTribes) Console.WriteLine($"Lobby tribes: {string.Join(", ", lobbyTribes = now.LobbyTribes!)}");
-        if (combat != null && odds == null && now.Mode == Mode.Solo && (now.Combat != combat || now.Placement != placement))
+        if (combat != null && odds == null && now.HasCombatOdds && (now.Combat != combat || now.Placement != placement))
             Console.WriteLine($"  Combat odds of turn {combat.Turn}: unknown");
         if (now.Combat != combat)
         {
@@ -135,11 +135,6 @@ sealed class Report
         if (now.Placement != placement) Console.WriteLine($"Game over: Placement {placement = now.Placement}" + (now.Apm is { } apm ? $", {apm} APM" : ""));
     }
 
-    public static string Describe(CombatOdds odds) => odds switch
-    {
-        CombatOdds.Odds o => $"win {o.Win:0}%, tie {o.Tie:0}%, loss {o.Loss:0}%, knocks out {o.KnocksOut:0}%, knocked out {o.KnockedOut:0}%",
-        CombatOdds.Unsupported u => $"unsupported ({string.Join(", ", u.Cards)})",
-        CombatOdds.TooFewSimulations t => $"too few simulations ({t.Completed})",
-        _ => throw new ArgumentOutOfRangeException(nameof(odds)),
-    };
+    /// <summary>What the overlay says about the odds, on one line.</summary>
+    public static string Describe(CombatOdds odds) => CombatOddsText.Of(odds).Replace("\n", "   ");
 }

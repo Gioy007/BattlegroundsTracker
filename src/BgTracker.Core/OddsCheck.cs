@@ -35,7 +35,7 @@ public sealed class OddsCheck
     {
         tracker.Feed(line);
         tracker.CombatOddsEstimate.Wait();
-        if (tracker.Game is not { Mode: Mode.Solo, Combat: { } latest }) return;
+        if (tracker.Game is not { HasCombatOdds: true, Combat: { } latest }) return;
         if (!ReferenceEquals(latest, combat))
         {
             combat = latest;
