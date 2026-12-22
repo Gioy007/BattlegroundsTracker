@@ -105,6 +105,30 @@ public class CinderEngineTests
         Assert.Equal([name], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
     }
 
+    [Theory]
+    [InlineData(true, "Mantid Queen")]
+    [InlineData(false, "BG99_001e")] // what made it could be a hidden secret
+    public async Task AnUnnamedEnchantmentOfOursThatNoMinionCarriesIsBlamedOnTheCardThatMadeIt(bool ours, string name)
+    {
+        // As in the real logs: it sits on a Tavern spell that was played before the Combat.
+        var controller = ours ? 3 : 11;
+
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1, [.. Boards, $"""
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=40 CardID=BG28_168
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value={controller}
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=BATTLEGROUND_SPELL
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=GRAVEYARD
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=41 CardID=BG99_001e
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value={controller}
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATTACHED value=40
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CREATOR_DBID value=86783
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            """]), FirstAttack());
+
+        Assert.Equal([name], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
+    }
+
     // The card data of a patch that adds a secret and a quest, both newer than the engine.
     static readonly string PatchDayCards = CardsWith("""
         {"dbfId":999002,"id":"BG99_Secret_001","name":"New Secret","set":"BATTLEGROUNDS","type":"SPELL"},

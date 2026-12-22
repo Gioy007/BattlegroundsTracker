@@ -86,8 +86,9 @@ fn card_name<'a>(id: &str, cards: &'a [Card]) -> Option<&'a str> {
 }
 
 /// The name to blame an effect by. cinder calls a card that its own table doesn't have by its ID, and an effect without
-/// a card ID by its entity. One that has no name anywhere is an enchantment players never see: the minion that carries it stands for it.
-fn blamed_name<'a>(effect: &'a UnsupportedEffect, cards: &'a [Card]) -> &'a str {
+/// a card ID by its entity. One that has no name anywhere is an enchantment players never see: the minion that carries it,
+/// or else the card that made it, stands for it.
+fn blamed_name<'a>(effect: &'a UnsupportedEffect, combat: &Combat, cards: &'a [Card]) -> &'a str {
     let own_name = match effect.card_id.as_deref() {
         Some(id) if id == effect.name => card_name(id, cards),
         Some(_) => Some(effect.name.as_str()),
@@ -96,7 +97,29 @@ fn blamed_name<'a>(effect: &'a UnsupportedEffect, cards: &'a [Card]) -> &'a str 
     let carrier = effect.carrier.as_deref();
     own_name
         .or_else(|| carrier.map(|carrier| card_name(carrier, cards).unwrap_or(carrier)))
+        .or_else(|| creator_name(effect, combat, cards))
         .unwrap_or(&effect.name)
+}
+
+/// The card that made an effect of ours that no minion carries. Not for the opponent's: a hidden secret could have made it.
+fn creator_name<'a>(
+    effect: &UnsupportedEffect,
+    combat: &Combat,
+    cards: &'a [Card],
+) -> Option<&'a str> {
+    if effect.side != Some(CombatSide::Friendly) {
+        return None;
+    }
+    let ours = &combat.snapshot.as_ref()?.friendly;
+    let worn = ours.player.iter().chain(&ours.hero);
+    let mut effects = worn.flat_map(|e| &e.enchantments).chain(&ours.other);
+    let creator = effects
+        .find(|entity| entity.card_id == effect.card_id)?
+        .tag_i64("CREATOR_DBID")?;
+    cards
+        .iter()
+        .find(|card| i64::from(card.dbf_id) == creator)
+        .map(|card| card.name.as_str())
 }
 
 /// Whether the effect is a secret of the opponent's. One that triggered counts too: the log tells it before the client shows it.
@@ -243,7 +266,7 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
             .unsupported_effects
             .iter()
             .map(|effect| BlamedCard {
-                name: blamed_name(effect, cards).to_owned(),
+                name: blamed_name(effect, combat, cards).to_owned(),
                 hidden_secret: is_hidden_secret(effect, combat),
             })
             .collect(),

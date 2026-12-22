@@ -30,6 +30,6 @@ public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losse
     IReadOnlyList<BlamedCard> Unsupported, IReadOnlyList<BlamedCard> Absent);
 
 /// <summary>A card that keeps a Combat from being simulated right.</summary>
-/// <param name="Name">Its card ID when it has no name; an enchantment without one is named by the minion that carries it.</param>
+/// <param name="Name">Its card ID when it has no name; an enchantment without one goes by the minion that carries it or the card that made it.</param>
 /// <param name="HiddenSecret">A secret of the opponent's, which the game hides until it triggers: its name must never reach the screen.</param>
 public sealed record BlamedCard(string Name, bool HiddenSecret = false);

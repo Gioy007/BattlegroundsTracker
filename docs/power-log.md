@@ -48,7 +48,9 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 
 - **Secrets:** an opponent's secret is created with its card ID, then hidden with `HIDE_ENTITY` and moved to `ZONE=SECRET` with `SECRET=1`. It gets a `SHOW_ENTITY` only when it triggers.
   - The real logs up to 22 Dec 2026 hold three, in two Combats of one Duos Game. Each reveal gave the card ID logged at the start.
   - Deities (`BG_OldGod`), quests and some Tavern spells also sit in `ZONE=SECRET`, with `SECRET=0`. They are shown again right after the `HIDE_ENTITY`, so they are never hidden from the tracker. `BACON_EVOLUTION_CARD_ID` tells which Deity it is.
-- **Unnamed enchantments:** a minion can carry an enchantment that cards.json doesn't have, such as `BG37_230e` ("Ruthless Pursuer ench" in the log). cinder can't model it, so the odds of that Combat are unsupported. Players never see the enchantment, so the odds name the minion that carries it.
+- **Unnamed enchantments:** a card can carry an invisible enchantment that cards.json doesn't have, and cinder can't model it, so the odds of that Combat are unsupported.
+  - Players never see it, so the odds name the minion that carries it, or else the card that made it, from its `CREATOR_DBID`.
+  - In both real cases it was `BG37_230e`, made by Ruthless Pursuer. It sat on a Tavern spell played in the recruit turn, and left `ZONE=PLAY` only after the Combat's first attack.
 
 ## Lobby tribes
 
