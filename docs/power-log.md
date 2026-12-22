@@ -1,11 +1,11 @@
 # Power.log and memory: verified facts
 
-These are facts the real logs proved, from build 258741, Solo and Duos, 13–18 Dec 2026, mostly where they differ from what research or intuition suggests. The code says what the tracker parses; this file says why. Add to it whenever a real log teaches you something.
+These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 Dec 2026, mostly where they differ from what research or intuition suggests. The code says what the tracker parses; this file says why. Add to it whenever a real log teaches you something.
 
 ## Lines
 
 - State comes from `GameState.DebugPrintPower()` and `GameState.DebugPrintGame()` lines.
-- `PowerTaskList` lines repeat them, indented four more spaces, as the client plays them out. They are used only to know when the client has shown a Combat or the end of the Game (see Combat and Game).
+- `PowerTaskList` lines repeat them, indented four more spaces, as the client plays them out. What the overlay shows of a Game waits for them, because GameState tells how a Combat ends long before the client does (see Combat and Game).
 - `GameState.SendOption()` lines are the user's Actions (see Actions).
 - Lines carry only the time of day. The date comes from the launch folder name, `Hearthstone_YYYY_MM_DD_HH_MM_SS`, and the time rolls over at midnight. GameState, SendOption and PowerTaskList times never go backwards within a log.
 - `BLOCK_START` and `BLOCK_END` don't balance, so block depth can't be counted.
@@ -27,14 +27,17 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–18 
 - **Id:** `GAME_SEED` on GameEntity is unique per Game and is the record's id.
 - **End:** `STEP=FINAL_GAMEOVER`, then `STATE=COMPLETE` on GameEntity.
   - GameState logs it as soon as the last Combat is computed: within 0.6 s of its first attack in all four real Solo Games.
-  - The client shows that Combat for another 33–81 s. PowerTaskList repeats `STATE=COMPLETE` when it is over, except in 2 of 15 Games, where the log stops before that.
+  - The client shows that Combat for another 33–81 s. PowerTaskList repeats `STATE=COMPLETE` when it is over, before the client leaves the Game.
+  - 3 of 18 Games have no client `COMPLETE`: Hearthstone was closed during the last Combat, and the log stops there. No log shows a player leaving the last Combat for the menus.
+- **Launches:** the game makes a launch's folder as it starts, but its Power.log only at its first game. In the menus of a new launch, the newest log is still the one before. So a newer folder is the sign that the client has left the last Game of a log.
 - **Reconnects:** none seen yet. Each seed had exactly one `CREATE_GAME`.
 
 ## Combat
 
 - **Phase:** `BACON_IN_COMBAT_PHASE` goes to 1, then back to 0, on GameEntity. `BG_BATTLE_STARTING` never appears.
-  - GameState sets it back to 0 about a second into the Combat, while the client keeps showing the Combat for another 10–20 s.
+  - GameState mostly sets it back to 0 about a second into the Combat, while the client keeps showing the Combat.
   - PowerTaskList's 0 marks when the shop is back on screen.
+- **What gives the result away:** within about 2 s of the Combat's start, GameState also moves `TURN` and the heroes' `PLAYER_LEADERBOARD_PLACE` on. PowerTaskList repeats both when the client has shown the Combat, 8–66 s later in 90 real Combats.
 - **Last-seen board:** the opponent's hero and board arrive together in one `TB_BaconShop_8P_PlayerE` TRIGGER block.
   - Start of Combat effects (Upper Hand, Runic Arcanist, Mantid Queen, Lock and Load, quest rewards) follow as their own blocks before the first ATTACK.
   - So the board is taken at the first block after the opponent's hero enters. In the real logs, 26 of 158 boards differed from a snapshot taken at the first ATTACK.

@@ -33,27 +33,41 @@ public static class PowerLog
     }
 
     /// <summary>
+    /// Whether the game launch that wrote a log is over: a newer one has its folder. The game makes that folder as it starts,
+    /// but the Power.log in it only at its first game.
+    /// </summary>
+    public static bool LaunchIsOver(string logPath)
+    {
+        var launch = Path.GetDirectoryName(Path.GetFullPath(logPath))!;
+        return Launches(Path.GetDirectoryName(launch)!).FirstOrDefault() is { } newest && !newest.Equals(launch, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The launch folders, newest first.
+    static IEnumerable<string> Launches(string logsDir) =>
+        (Directory.Exists(logsDir) ? Directory.GetDirectories(logsDir, "Hearthstone_*") : []).OrderByDescending(Directory.GetCreationTimeUtc);
+
+    /// <summary>
     /// Follows the Power.log of the newest game launch as the game writes it, and never returns.
     /// Calls <paramref name="restart"/> with the log's path whenever it starts reading one from the beginning,
     /// so the caller can drop what it built from the previous one.
+    /// Calls <paramref name="launchOver"/> once it has read a log whose launch is over: whatever game it was in, the client has left it.
     /// </summary>
-    public static void Follow(string logsDir, Action<string> restart, Action<string> feed)
+    public static void Follow(string logsDir, Action<string> restart, Action<string> feed, Action? launchOver = null)
     {
         string? path = null;
         StreamReader? reader = null;
         var pending = new StringBuilder();
         var nextScan = DateTime.MinValue;
+        bool over = false, reading = false; // reading: from a log's restart until its launch is over
         while (true)
         {
             if (DateTime.UtcNow >= nextScan)
             {
-                nextScan = DateTime.UtcNow.AddSeconds(5);
-                // Every game launch creates a new launch folder: follow the newest one that has a Power.log.
-                var newest = (Directory.Exists(logsDir) ? Directory.GetDirectories(logsDir) : [])
-                    .OrderByDescending(Directory.GetCreationTimeUtc)
-                    .Select(dir => Path.Combine(dir, "Power.log"))
-                    .FirstOrDefault(File.Exists);
+                nextScan = DateTime.UtcNow.AddSeconds(1);
+                var newest = Launches(logsDir).Select(dir => Path.Combine(dir, "Power.log")).FirstOrDefault(File.Exists);
                 if (newest != path) { path = newest; reader?.Dispose(); reader = null; }
+                // Without a log, Hearthstone Deck Tracker has renamed it, which it does when Hearthstone closes.
+                over = path == null || LaunchIsOver(path);
             }
             if (path != null && (reader == null || reader.BaseStream.Length < reader.BaseStream.Position))
             {
@@ -61,9 +75,11 @@ public static class PowerLog
                 reader?.Dispose();
                 reader = Open(path);
                 pending.Clear();
+                reading = true;
                 restart(path);
             }
             if (reader != null) Pump(reader, pending, feed);
+            if (over && reading) { reading = false; launchOver?.Invoke(); }
             Thread.Sleep(100);
         }
     }

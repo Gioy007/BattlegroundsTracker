@@ -36,18 +36,20 @@ static class Program
         {
             var tracker = new Tracker(); // replaced by the log's own tracker before its first line
             var show = Wire(overlay, LoadCards, memory);
-            PowerLog.Follow(logsDir, path => tracker = NewTracker(path), line =>
+            // Shown at once: the next line may be a long way off, and what the overlay has up belongs to a launch that is over.
+            void Replace(Tracker next) => show(tracker = next);
+            PowerLog.Follow(logsDir, path => Replace(NewTracker(path)), line =>
             {
                 tracker.Feed(line);
                 show(tracker);
-            });
+            }, launchOver: () => Replace(new()));
         }) { IsBackground = true, Name = "Power.log follower" }.Start();
 
         app.Run(overlay);
     }
 
     /// <summary>
-    /// Shows the Session panel, and returns what brings the overlay up to date with the tracker after a line:
+    /// Shows the Session panel, and returns what brings the overlay up to date with the tracker, after a line or when it is replaced:
     /// the Tier bar, the Combat odds, the Last-seen boards, the status line, and the Session panel between Games.
     /// </summary>
     internal static Action<Tracker> Wire(OverlayWindow overlay, Func<int, Cards> loadCards, IMemoryReader? memory)

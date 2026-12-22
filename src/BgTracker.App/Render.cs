@@ -16,7 +16,8 @@ static class Render
 {
     const string Usage = """
         Usage: BgTracker.App --render <Power.log> <out.png> [--line N] [--tier T] [--board S]
-          --line N   the state after the log's line N, 1 being the first; without it, the end of the log
+          --line N   the state after the log's line N, 1 being the first; without it, the end of the log,
+                     which is between Games if Hearthstone has been started again since
           --tier T   Tier T's list open, 1 to 7
           --board S  the Last-seen board of the leaderboard's portrait S, 1 to 8 from the top
         Between Games the Session panel shows, from the saved Games.
@@ -43,6 +44,7 @@ static class Render
             var (lines, last) = (0, options.GetValueOrDefault("--line", int.MaxValue));
             PowerLog.Replay(args[0], line => { if (++lines <= last) tracker.Feed(line); });
             tracker.CombatOddsEstimate.Wait();
+            if (last == int.MaxValue && PowerLog.LaunchIsOver(args[0])) tracker = new();
             if (tracker.GameOnScreen is null && (options.ContainsKey("--tier") || options.ContainsKey("--board")))
             {
                 Console.Error.WriteLine("No Game on screen there: --tier and --board need one.");
