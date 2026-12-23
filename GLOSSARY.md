@@ -29,7 +29,7 @@ The other teammate's board in a Duos **Combat**. It takes over when the **Front 
 _Avoid_: Second board, backup, partner's board
 
 **Last-seen board**:
-An opponent's board as it stood at your most recent **Combat** against them. In Duos, only a board that entered the Combat counts.
+An opponent's board as it stood at your most recent **Combat** against them, with the size of their **Deity**. In Duos, only a board that entered the Combat counts.
 _Avoid_: Ghost board, opponent history
 
 **Final board**:

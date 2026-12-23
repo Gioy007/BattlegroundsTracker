@@ -82,6 +82,10 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - `BACON_OLD_GOD_ATTACK` and `…HEALTH` are the size of your Deity, 1/1 at the start of a lobby that has one.
   - `BACON_PLAYER_EXTRA_GOLD_NEXT_TURN` is the extra Gold of your next turn.
   - `BACON_FREE_REFRESH_COUNT` is on the Refresh button, `TB_BaconShop_8p_Reroll_Button`.
+  - `MAXRESOURCES` is always 99 in the six saved logs: it is not the Gold limit.
+- **Counter enchantments:** the other running values are enchantments `ATTACHED` to your Player, with the numbers in `TAG_SCRIPT_DATA_NUM_1` and `_2`. `Counters.cs` lists them. A card has at most one of them in `ZONE=PLAY` at a time (six logs), and the client sets a new one's numbers in the lines after `FULL_ENTITY` or `SHOW_ENTITY`.
+  - `BG35_150pe` holds the Fodder of your next three Refreshes, the next one first.
+- **Opponent's Deity:** an opponent's size is set on the dummy player right after their `HERO_ENTITY`, before the first attack, and goes back to 0 when they leave.
 - **Duos:** during a Combat the client gives your Player the teammate's values, 0 for those they don't have, and puts yours back at its end.
 
 ## Lobby tribes

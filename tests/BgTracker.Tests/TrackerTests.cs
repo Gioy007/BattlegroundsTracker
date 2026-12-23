@@ -377,6 +377,24 @@ public class TrackerTests
         Assert.Equal([new Minion("MINION_W", 2, 5, Golden: false)], game.LastSeenBoards[6].Minions);
     }
 
+    [Theory]
+    [InlineData(8, 5, "8/5")]
+    [InlineData(1, 1, null)] // still at its starting size
+    public void ALastSeenBoardComesWithTheOpponentsDeity(int attack, int health, string? deity)
+    {
+        // As in the real logs, the size comes right after the hero, and is taken back when they leave.
+        const string Enters = "    TAG_CHANGE Entity=The Innkeeper tag=HERO_ENTITY value=199", Leaves = "TAG_CHANGE Entity=The Innkeeper tag=HERO_ENTITY value=50";
+        const string Line = "D 22:17:30.0 GameState.DebugPrintPower() - ";
+        static string Size(int attack, int health) => $"""
+
+            {Line}TAG_CHANGE Entity=The Innkeeper tag=BACON_OLD_GOD_ATTACK value={attack}
+            {Line}TAG_CHANGE Entity=The Innkeeper tag=BACON_OLD_GOD_HEALTH value={health}
+            """;
+        var game = Replay(SoloGame.Replace(Enters, Enters + Size(attack, health)).Replace(Leaves, Leaves + Size(0, 0)))!;
+
+        Assert.Equal(deity, game.LastSeenBoards[5].Deity);
+    }
+
     [Fact]
     public void AnOpponentMetInCombatWithAnEmptyBoardHasAnEmptyLastSeenBoard()
     {

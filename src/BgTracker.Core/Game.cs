@@ -7,8 +7,8 @@ public sealed record Combat(int Turn, string? Opponent);
 
 public sealed record Minion(string CardId, int Attack, int Health, bool Golden);
 
-/// <summary>An opponent's minions, in board order, as the Combat on Turn began.</summary>
-public sealed record LastSeenBoard(string Hero, int Turn, IReadOnlyList<Minion> Minions);
+/// <summary>An opponent's minions, in board order, and their Deity unless it is still 1/1, as the Combat on Turn began.</summary>
+public sealed record LastSeenBoard(string Hero, int Turn, IReadOnlyList<Minion> Minions, string? Deity);
 
 /// <summary>
 /// A hero on the in-game leaderboard. IsOpponent is false for us and our Duos teammate;

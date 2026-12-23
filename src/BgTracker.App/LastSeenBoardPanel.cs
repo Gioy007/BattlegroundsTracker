@@ -67,7 +67,7 @@ sealed class LastSeenBoardPanel : Border
             Visibility = Visibility.Collapsed;
             return;
         }
-        Child = BoardView.Of(cards.Name(hero.Hero), hero.Board is { } board ? $"seen on turn {board.Turn}" : "", hero.Board?.Minions, "No board seen yet", cards);
+        Child = BoardView.Of(cards.Name(hero.Hero), hero.Board is { } board ? $"seen on turn {board.Turn}{(board.Deity is { } deity ? $", Deity {deity}" : "")}" : "", hero.Board?.Minions, "No board seen yet", cards);
 
         // Right of the portrait, in the coordinates of the overlay's content.
         var (left, top, width, _) = LeaderboardLayout.Portrait(index!.Value, client.ActualWidth, client.ActualHeight, mode);
