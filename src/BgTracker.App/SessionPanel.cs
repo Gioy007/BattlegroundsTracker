@@ -108,7 +108,7 @@ sealed class SessionPanel : StackPanel
 
     void ShowFinalBoard(GameRecord game, UIElement row)
     {
-        finalBoard.Child = BoardView.Of("Final board", $"{cards.Name(game.Hero)}, {Ordinal.Of(game.Placement)}", game.Board, "Not kept for this Game", cards);
+        finalBoard.Child = BoardView.Of("Final board", $"{cards.Name(game.Hero)}, {Ordinal.Of(game.Placement)}", game.FinalBoard, "Not kept for this Game", cards);
         finalBoard.Margin = new Thickness(12, Math.Max(0, row.TranslatePoint(new Point(0, 0), this).Y), 0, 0);
         finalBoard.Visibility = Visibility.Visible;
     }

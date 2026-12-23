@@ -10,7 +10,7 @@ namespace BgTracker;
 /// in more columns towards the board when one is not enough. Resting on a card shows it whole with its Golden version; clicking it pins it,
 /// and clicking a Tribe's name pins the Tribe. It shows in a Game and between Games, never in Hearthstone's other modes.
 /// </summary>
-sealed class TierBar : StackPanel
+sealed class TierListPanel : StackPanel
 {
     const double ColumnWidth = 208, RowHeight = 24, Top = 12, Bottom = 12;
 
@@ -33,7 +33,7 @@ sealed class TierBar : StackPanel
 
     public event Action? PinsChanged;
 
-    public TierBar()
+    public TierListPanel()
     {
         (Orientation, HorizontalAlignment, VerticalAlignment, Margin) = (Orientation.Horizontal, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, Top, 8, 0));
         Visibility = Visibility.Collapsed;
@@ -50,7 +50,7 @@ sealed class TierBar : StackPanel
     };
 
     /// <summary>Called on the log follower's thread after each line: takes the Game on screen, its Lobby tribes and the card data when they change.</summary>
-    /// <param name="cards">The card data to list: the log's, or between Games a saved Game's.</param>
+    /// <param name="cards">The card data to list: the log's, or before its first Game the latest.</param>
     public void Follow(Tracker tracker, Cards cards)
     {
         var game = tracker.GameOnScreen;
@@ -116,7 +116,7 @@ sealed class TierBar : StackPanel
 
         var filters = new WrapPanel { Margin = new Thickness(0, 0, -4, 0) };
         foreach (var name in cards.TierListGroups(game))
-            filters.Children.Add(Chip(name == "Tavern spells" ? "Spells" : name, group == name, () => group = group == name ? null : name));
+            filters.Children.Add(Chip(name == Cards.TavernSpells ? "Spells" : name, group == name, () => group = group == name ? null : name));
         filters.Children.Add(Chip(keyword ?? "Any keyword", keyword is not null, () => (keyword, pickingKeyword) = (null, keyword is null && !pickingKeyword)));
         buttons.Children.Add(filters);
         if (!pickingKeyword) return;
@@ -148,7 +148,7 @@ sealed class TierBar : StackPanel
             var name = Look.Text(group.Name, 13, pinned.Contains(group.Name) ? Look.Gold : Look.Muted, FontWeights.SemiBold);
             (name.Margin, name.VerticalAlignment) = (new Thickness(8, 0, 0, 2), VerticalAlignment.Bottom);
             var heading = new Border { Height = RowHeight, Background = Brushes.Transparent, Child = name };
-            if (cards.TierListGroups(game).Contains(group.Name)) heading.MouseLeftButtonDown += (_, _) => Pin(group.Name);
+            if (group.IsTribe) heading.MouseLeftButtonDown += (_, _) => Pin(group.Name);
             column.Children.Add(heading);
             foreach (var card in group.Cards) column.Children.Add(Row(card));
         }

@@ -7,6 +7,7 @@ namespace BgTracker;
 sealed class TurnPanel : Border
 {
     const int Placements = 7; // what one line holds
+    (Mode?, int?, int?) shown; // what Follow last sent, on the follower's thread
 
     public TurnPanel()
     {
@@ -16,10 +17,23 @@ sealed class TurnPanel : Border
         IsHitTestVisible = false;
     }
 
-    /// <summary>Shows the Game on screen with the Session as it was when the Game began.</summary>
-    public void Show(Mode mode, int turn, int? apm, SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings)
+    /// <summary>Called on the log follower's thread after each line: takes the Game on screen when what it shows of it changes.</summary>
+    /// <param name="games">The saved Games as they were when the Game began, and <paramref name="ratings"/> your Rating per Mode then.</param>
+    public void Follow(Tracker tracker, SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings)
     {
-        Visibility = Visibility.Visible;
+        var game = tracker.GameOnScreen;
+        var now = (game?.Mode, game?.Turn, game?.Apm);
+        if (now == shown) return;
+        shown = now;
+        Dispatcher.InvokeAsync(() =>
+        {
+            Visibility = now.Mode is null ? Visibility.Collapsed : Visibility.Visible;
+            if (now is ({ } mode, { } turn, var apm)) Fill(mode, turn, apm, games, ratings);
+        });
+    }
+
+    void Fill(Mode mode, int turn, int? apm, SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings)
+    {
         var rows = new StackPanel { Children = { Look.Ends(Look.Text(turn == 0 ? mode.ToString() : $"Turn {turn}", 22, weight: FontWeights.Bold), Bottom(Look.Text(apm is null ? "" : $"{apm} APM", 14, Look.Muted))) } };
         if (ratings.GetValueOrDefault(mode) is { Now: { } now } rating)
             rows.Children.Add(Look.Ends(Look.Text($"Rating {now}"), Look.Change(now == rating.Start ? null : now - rating.Start, 14)));

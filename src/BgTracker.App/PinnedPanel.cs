@@ -9,16 +9,16 @@ sealed class PinnedPanel : Border
     readonly TextBlock text = new() { FontSize = 17, FontWeight = FontWeights.Bold, Foreground = Look.OnBright, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
     IReadOnlyList<string>? shown; // what Follow last sent, on the follower's thread
     (Game? Game, Cards Cards) followed = (null, Cards.None);
-    readonly TierBar tierBar;
+    readonly TierListPanel tierList;
 
-    public PinnedPanel(TierBar tierBar)
+    public PinnedPanel(TierListPanel tierList)
     {
-        this.tierBar = tierBar;
+        this.tierList = tierList;
         (Child, Background, CornerRadius, Padding, MaxWidth) = (text, Look.Gold, new CornerRadius(6), new Thickness(14, 6, 14, 7), 480);
         HorizontalAlignment = HorizontalAlignment.Center;
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
-        tierBar.PinsChanged += Update;
+        tierList.PinsChanged += Update;
     }
 
     /// <summary>Called on the log follower's thread after each line: takes the shop of the Game on screen when it changes.</summary>
@@ -33,7 +33,7 @@ sealed class PinnedPanel : Border
 
     void Update()
     {
-        var offered = ShopPins.Offered(followed.Game, followed.Cards, tierBar.Pinned);
+        var offered = ShopPins.Offered(followed.Game, followed.Cards, tierList.Pinned);
         text.Text = $"In the shop: {offered}";
         Visibility = offered == "" ? Visibility.Collapsed : Visibility.Visible;
     }

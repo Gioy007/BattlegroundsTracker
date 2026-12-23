@@ -62,12 +62,12 @@ static class Program
     }
 
     /// <summary>
-    /// Shows the Session panel and the Tier list, and returns what brings the overlay up to date with the tracker, after a line or when it is replaced.
+    /// Shows the Session panel, and returns what brings the overlay up to date with the tracker, after a line or when it is replaced.
     /// </summary>
     internal static Action<Tracker> Wire(OverlayWindow overlay, Func<Cards> loadCards, IMemoryReader? memory)
     {
         // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
-        // or, before the log's first Game, from the newest saved Game's build.
+        // or, before the log's first Game, from the latest.
         // shortcut: a Game that leaves the 12 hours while the panel is up stays in the Session until the panel shows again,
         // refresh it on a timer if the panel gets left up for hours between Games.
         SavedGames games = new([], []);
@@ -83,27 +83,20 @@ static class Program
             overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(shownGames, shownRatings, shownCards));
         }
 
-        (Mode? Mode, int? Turn, int? Apm, bool InAnyGame) shown = default;
+        var inAnyGame = false;
         ShowSessionPanel(Cards.None);
         return tracker =>
         {
-            overlay.TierBar.Follow(tracker, tracker.Cards != Cards.None ? tracker.Cards : cards);
+            overlay.TierList.Follow(tracker, tracker.Cards != Cards.None ? tracker.Cards : cards);
             overlay.LastSeenBoards.Follow(tracker);
             overlay.CombatOdds.Follow(tracker);
             overlay.Pinned.Follow(tracker);
             overlay.Counters.Follow(tracker);
-            var game = tracker.GameOnScreen;
-            var now = (Mode: game?.Mode, Turn: game?.Turn, Apm: game?.Apm, tracker.InAnyGame);
-            if (now == shown) return;
-            shown = now;
-            var (shownGames, shownRatings) = (games, ratings);
-            overlay.Dispatcher.InvokeAsync(() =>
-            {
-                if (now is { Mode: { } mode, Turn: { } turn }) overlay.Turn.Show(mode, turn, now.Apm, shownGames, shownRatings);
-                else overlay.Turn.Visibility = Visibility.Collapsed;
-            });
+            overlay.Turn.Follow(tracker, games, ratings);
+            if (tracker.InAnyGame == inAnyGame) return;
+            inAnyGame = tracker.InAnyGame;
             // Out of the way during any game, Battlegrounds or not, where it would take clicks meant for the game.
-            if (!now.InAnyGame) ShowSessionPanel(tracker.Cards);
+            if (!tracker.InAnyGame) ShowSessionPanel(tracker.Cards);
             else overlay.Dispatcher.InvokeAsync(() => overlay.Session.Visibility = Visibility.Collapsed);
         };
     }

@@ -22,13 +22,13 @@ sealed class OverlayWindow : Window
 
     public TurnPanel Turn { get; } = new();
     public CountersPanel Counters { get; } = new();
-    public TierBar TierBar { get; } = new();
+    public TierListPanel TierList { get; } = new();
     public CombatOddsPanel CombatOdds { get; } = new();
     public PinnedPanel Pinned { get; }
     public LastSeenBoardPanel LastSeenBoards { get; } = new();
     public SessionPanel Session { get; } = new();
 
-    /// <summary>The panels by the names you hide them by, in the order they are drawn.</summary>
+    /// <summary>The panels by the names you hide them by.</summary>
     public IReadOnlyList<(string Name, FrameworkElement Panel)> Panels { get; }
 
     /// <param name="findGame">False for an overlay that is only rendered offscreen: it never looks for the game window.</param>
@@ -43,9 +43,9 @@ sealed class OverlayWindow : Window
         Opacity = 0;
 
         FontFamily = Look.Font;
-        Pinned = new(TierBar);
+        Pinned = new(TierList);
         Panels = [("Turn, APM and Rating", Turn), ("Counters", Counters), ("Combat odds", CombatOdds), ("Pinned cards", Pinned),
-            ("Tier list", TierBar), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
+            ("Tier list", TierList), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
         root.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
         foreach (var (name, _) in Panels) Show(name, true);
         Content = root;
@@ -66,7 +66,7 @@ sealed class OverlayWindow : Window
             SetWindowLong(hwnd, GwlExStyle, GetWindowLong(hwnd, GwlExStyle) | WsExTransparent | WsExToolWindow | WsExNoActivate);
             // Foreground changes, to any window, and minimize/restore: the game can rise above the overlay when it takes focus.
             SetWinEventHook(EventSystemForeground, EventSystemMinimizeEnd, 0, onWinEvent, 0, 0, WinEventOutOfContext);
-            // Clicks go through to the game except over the overlay's own controls: whatever on the canvas is hit-testable.
+            // Clicks go through to the game except over the overlay's own controls: whatever in the root is hit-testable.
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
             {
                 var cursor = System.Windows.Forms.Cursor.Position;

@@ -37,7 +37,7 @@ sealed class CombatOddsPanel : Border
 
     void Update()
     {
-        // The odds of Duos Combats stay in the console until they are as good as Solo's (ADR 0004).
+        // The odds of Duos Combats stay in the console until they prove as good as Solo's.
         var odds = game is { Mode: Mode.Solo } ? game.CombatOdds : null;
         Child = odds switch
         {

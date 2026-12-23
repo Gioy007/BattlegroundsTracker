@@ -1,11 +1,16 @@
 namespace BgTracker;
 
 /// <summary>Cards of one Tier list group: those of a Tribe, the neutral minions or the Tavern spells, or those of a Tier.</summary>
-public sealed record TierGroup(string Name, IReadOnlyList<Card> Cards);
+public sealed record TierGroup(string Name, IReadOnlyList<Card> Cards)
+{
+    /// <summary>Whether it is a Tribe's, which can be pinned.</summary>
+    public bool IsTribe => Cards.Any(c => c.Tribes.Any(t => Tribes.DisplayName(t) == Name));
+}
 
 public sealed partial class Cards
 {
-    const string TavernSpells = "Tavern spells";
+    /// <summary>The Tier list's group of Tavern spells.</summary>
+    public const string TavernSpells = "Tavern spells";
 
     /// <summary>
     /// What the shop can offer in a Game, with the picked filters; null for any. A Tier alone is grouped by Tribe, a dual-tribe minion under each,

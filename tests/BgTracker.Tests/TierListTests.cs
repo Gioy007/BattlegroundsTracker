@@ -99,6 +99,15 @@ public class TierListTests
     }
 
     [Fact]
+    public void OnlyATribesGroupCanBePinned()
+    {
+        var cards = CardsFixture();
+
+        Assert.Equal(["Neutral", "Tavern spells"], Enumerable.Range(1, 7).SelectMany(t => cards.TierList(null, t)).Where(g => !g.IsTribe).Select(g => g.Name).Distinct().Order());
+        Assert.DoesNotContain(cards.TierList(null, group: "Beast"), g => g.IsTribe); // named by Tier
+    }
+
+    [Fact]
     public void InDuosATiersListAlsoHoldsDuosOnlyCards()
     {
         var list = Replay(Lobby("GT_BATTLEGROUNDS_DUO"), FirstShop, LaterShops).TierList(3);

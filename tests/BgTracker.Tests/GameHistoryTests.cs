@@ -43,7 +43,7 @@ public class GameHistoryTests : IDisposable
         var file = Assert.Single(Directory.GetFiles(gamesDir));
         Assert.Equal("397376243.json", Path.GetFileName(file));
         Assert.Equal(
-            """{"id":"397376243","mode":"Solo","start":"2026-12-13T21:40:17.1","end":"2026-12-13T22:02:53.3","build":258741,"hero":"HERO_B","placement":3,"tier":5,"triples":2,"apm":null,"ratingBefore":null,"ratingAfter":null,"board":[]}""",
+            """{"id":"397376243","mode":"Solo","start":"2026-12-13T21:40:17.1","end":"2026-12-13T22:02:53.3","build":258741,"hero":"HERO_B","placement":3,"tier":5,"triples":2,"apm":null,"ratingBefore":null,"ratingAfter":null,"finalBoard":[]}""",
             File.ReadAllText(file));
     }
 

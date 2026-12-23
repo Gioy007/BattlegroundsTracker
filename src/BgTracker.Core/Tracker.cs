@@ -25,7 +25,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
 
     /// <summary>True from the start of any game, Battlegrounds or not, until the client has shown its end.</summary>
     // shortcut: leaving a Game's last Combat for the menus without its end being shown would keep it on until the next game, follow the
-    // scene changes in LoadingScreen.log when the Tier bar turns up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
+    // scene changes in LoadingScreen.log when the turn panel stays up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
     public bool InAnyGame { get; private set; }
 
     /// <summary>The card data.</summary>

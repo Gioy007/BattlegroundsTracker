@@ -62,9 +62,9 @@ static class Render
             root.Background = Brushes.DimGray;
             root.Measure(new Size(1920, 1080));
             root.Arrange(new Rect(0, 0, 1920, 1080));
-            if (options.TryGetValue("--tier", out var tier)) overlay.TierBar.Open(tier);
+            if (options.TryGetValue("--tier", out var tier)) overlay.TierList.Open(tier);
             root.UpdateLayout();
-            if (options.TryGetValue("--card", out var card)) overlay.TierBar.Preview(card - 1);
+            if (options.TryGetValue("--card", out var card)) overlay.TierList.Preview(card - 1);
             if (options.TryGetValue("--board", out var portrait)) overlay.LastSeenBoards.Show(portrait - 1, root);
             if (options.TryGetValue("--game", out var saved)) overlay.Session.ShowFinalBoard(saved - 1);
             Art.Wait();

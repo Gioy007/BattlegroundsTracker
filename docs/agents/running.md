@@ -35,4 +35,4 @@ The tracker runs where the user plays Hearthstone, often while they are playing.
 - **Logs:** `<install>\Logs\Hearthstone_<launch date>\Power.log`, one folder per game launch. When Hearthstone closes, Hearthstone Deck Tracker, if it runs, renames it `Power_old.log`. `PowerLog.LogsDir()` finds the install folder in the registry.
   - The logs hold real BattleTags. Commit only synthetic excerpts with placeholders such as `Me#1234`. `scripts/check-repo.sh` rejects anything that looks like a real one.
 - **`%LOCALAPPDATA%\BattlegroundsTracker\games\`:** the user's saved Games (ADR 0001). Only the app writes there; tests use a temporary folder.
-- **`%LOCALAPPDATA%\BattlegroundsTracker\cards\`:** the cached `cards.json`, as `latest.json`. Safe to read.
+- **`%LOCALAPPDATA%\BattlegroundsTracker\cards\`:** the cached `cards.json`, as `latest.json`. Safe to read. `art\` next to it holds the card pictures, and `settings.json` the panels the user hid: leave that one alone.

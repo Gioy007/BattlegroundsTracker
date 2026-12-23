@@ -52,6 +52,17 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 
   - Players never see it, so the odds name the minion that carries it, or else the card that made it, from its `CREATOR_DBID`.
   - In both real cases it was `BG37_230e`, made by Ruthless Pursuer. It sat on a Tavern spell played in the recruit turn, and left `ZONE=PLAY` only after the Combat's first attack.
 
+## Shop, board and Counters
+
+- **Shop:** its minions and Tavern spells are in `ZONE=PLAY` under Bob's dummy player, with `ZONE_POSITION` counting from the left. In Combat the same dummy player holds the opponent's board, so only recruit turns count.
+- **Counter tags:** the game keeps your running values on your Player entity.
+  - `BACON_BLOODGEMBUFFATKVALUE` and `…HEALTHVALUE` are what your Blood Gems give on top of 1/1.
+  - `TAVERN_SPELL_ATTACK_INCREASE` and `…HEALTH_INCREASE` are the bonus of your Tavern spells.
+  - `BACON_OLD_GOD_ATTACK` and `…HEALTH` are the size of your Deity, 1/1 at the start of a lobby that has one.
+  - `BACON_PLAYER_EXTRA_GOLD_NEXT_TURN` is the extra Gold of your next turn.
+  - `BACON_FREE_REFRESH_COUNT` is on the Refresh button, `TB_BaconShop_8p_Reroll_Button`.
+- **Duos:** during a Combat the client gives your Player the teammate's values, 0 for those they don't have, and puts yours back at its end.
+
 ## Lobby tribes
 
 - **Tags:** pool minions carry `IS_BACON_POOL_MINION=1` and `BACON_SUBSET_<TRIBE>` tags.
