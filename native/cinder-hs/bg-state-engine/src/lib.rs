@@ -1,6 +1,7 @@
 mod actions;
 pub mod counters;
 pub mod decisions;
+pub mod duos;
 pub mod log;
 pub mod replay;
 
@@ -3310,7 +3311,8 @@ impl Tracker {
 
     fn hand_state(&self, id: u32, entity: &Entity) -> EntityState {
         let mut state = self.entity_state(id, entity);
-        if entity.hidden {
+        // BattlegroundsTracker: in Duos a hidden hand card keeps its logged card ID.
+        if entity.hidden && !self.mode.contains("DUO") {
             // A previously logged identity is not proof of a currently hidden hand card.
             state.card_id = None;
         }
@@ -3501,7 +3503,15 @@ impl Tracker {
     ) {
         for &id in ids {
             let entity = &self.entities[&id];
-            if entity.seat == Some(seat)
+            // BattlegroundsTracker: in Duos an enchantment on another player's card is still ours to control. It goes
+            // with its card, and a card that stands aside is on no side.
+            let holder = entity
+                .attached
+                .and_then(|owner| self.entities.get(&owner))
+                .filter(|_| self.mode.contains("DUO"))
+                .unwrap_or(entity);
+            if holder.seat == Some(seat)
+                && holder.zone.as_deref() != Some("SETASIDE")
                 && Self::entity_card_type(entity) == Some("ENCHANTMENT")
                 && Self::entity_is_live(entity, &["PLAY"])
                 && entity.attached.is_none_or(|owner| {
@@ -3593,8 +3603,8 @@ impl Tracker {
     }
 
     fn observe_hero_strike(&mut self, source: Option<u32>, target: Option<u32>) {
-        if self.mode.contains("DUO")
-            || self.hero_strike.is_some()
+        // BattlegroundsTracker: Duos too, see duos.rs.
+        if self.hero_strike.is_some()
             || self
                 .fights
                 .last()
@@ -3853,8 +3863,7 @@ impl Tracker {
         self.finalize_pending_combat_reveal();
         let _ = self.backfill_combat_for_round(round);
         if let Some(fight) = self.fights.last_mut().filter(|fight| fight.round == round) {
-            if !self.mode.contains("DUO")
-                && !self.combat_hero_attacked
+            if !self.combat_hero_attacked
                 && self.combat_heroes.is_some()
                 && fight.observed_damage.is_none()
             {
@@ -4102,7 +4111,7 @@ fn immediate_trigger_kind(
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Entity {
     pub(crate) timeout: Option<u16>,
     pub(crate) card: Option<String>,

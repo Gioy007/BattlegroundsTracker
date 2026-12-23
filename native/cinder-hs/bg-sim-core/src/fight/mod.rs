@@ -12,11 +12,13 @@ use super::{
 use anyhow::{Result, ensure};
 use std::num::NonZeroUsize;
 
+mod duos;
 mod pools;
 mod state;
 #[cfg(test)]
 mod tests;
 
+pub(super) use duos::DuosFight;
 use pools::{
     build_deathrattle_pool, build_shop_pool, build_undead_creation_pool, build_undead_pool,
 };
@@ -5823,15 +5825,26 @@ impl Combat {
         scenario: &Scenario,
         start_mode: StartMode,
     ) -> Result<Self> {
+        let tables = (
+            Vec::new(),
+            UnitTemplate::default_table(),
+            default_granted_drs(),
+            Vec::new(),
+        );
+        Self::from_scenario_with_tables(scenario, start_mode, tables)
+    }
+
+    /// BattlegroundsTracker: the boards add their cards to `tables`, which may hold those of other boards (duos.rs).
+    fn from_scenario_with_tables(
+        scenario: &Scenario,
+        start_mode: StartMode,
+        (mut spawns, mut templates, granted_drs, mut golden_units): duos::Tables,
+    ) -> Result<Self> {
         validate(
             scenario.friendly.hero_health,
             scenario.opponent.hero_health,
             scenario.damage_cap,
         )?;
-        let mut spawns = Vec::new();
-        let mut templates = UnitTemplate::default_table();
-        let granted_drs = default_granted_drs();
-        let mut golden_units = Vec::new();
         let mut combat = Self {
             boards: [
                 Board::from_warband_with_golden(

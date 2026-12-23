@@ -1,6 +1,9 @@
+mod duos;
 mod effects;
 #[cfg(test)]
 mod tests;
+
+pub use duos::{DuosEstimate, estimate_duos_boards};
 
 #[cfg(test)]
 use effects::classify_entity;

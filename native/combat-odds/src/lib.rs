@@ -8,10 +8,12 @@
 
 use bg_card_db::Card;
 use bg_sim_core::observed::{self, UnsupportedEffect};
-use bg_sim_core::{Settings, relevance, run_in_live_pool};
-use bg_state_engine::{Combat, CombatSide, Tracker};
+use bg_sim_core::{Settings, Simulation, relevance, run_in_live_pool};
+use bg_state_engine::duos::LogReader;
+use bg_state_engine::{Combat, CombatSide};
 use serde::Serialize;
 use std::ffi::{CString, c_char};
+use std::fmt::Display;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr::null_mut;
 use std::sync::{Mutex, MutexGuard};
@@ -31,7 +33,7 @@ const _: () = {
 
 #[derive(Default)]
 struct Log {
-    tracker: Tracker,
+    reader: LogReader,
     /// Round and revision of the latest Combat's snapshot.
     snapshot: Option<(u32, u32)>,
 }
@@ -192,8 +194,8 @@ pub unsafe extern "C" fn combat_odds_feed(
 ) -> *mut c_char {
     guard(|| {
         let mut log = unsafe { Engine::from_ptr(engine) }.log()?;
-        log.tracker.ingest(unsafe { bytes(line, len) });
-        let latest = log.tracker.fights().last();
+        log.reader.ingest(unsafe { bytes(line, len) });
+        let latest = log.reader.tracker.fights().last();
         let snapshot = latest.map(|combat| (combat.round, combat.lookahead_revision));
         *unsafe { new_snapshot.as_mut() }.expect("new_snapshot out pointer is null") =
             snapshot.is_some() && snapshot != log.snapshot;
@@ -203,6 +205,7 @@ pub unsafe extern "C" fn combat_odds_feed(
 }
 
 /// Simulates the latest Combat from its first-attack snapshot, and writes the result to `estimate` as JSON.
+/// In Duos the Reserve boards are taken as the log has told them so far; it is an error when a board is missing.
 ///
 /// # Safety
 /// `engine` is null or comes from `combat_odds_engine_new` and is not freed; `estimate` points to writable memory.
@@ -213,20 +216,42 @@ pub unsafe extern "C" fn combat_odds_estimate(
 ) -> *mut c_char {
     guard(|| {
         let engine = unsafe { Engine::from_ptr(engine) };
-        // Copied out, so that lines can be fed while the simulations run.
-        let combat = engine.log()?.tracker.fights().last().cloned();
-        let result = estimate_combat(&combat.ok_or("no Combat yet")?, &engine.cards)?;
+        let cards = &engine.cards;
+        // The boards are copied out, so that lines can be fed while the simulations run.
+        let log = engine.log()?;
+        let result = if log.reader.is_duos() {
+            let boards = log.reader.duos_boards();
+            drop(log);
+            let boards = boards.ok_or("the log doesn't give the Combat's four boards")?;
+            let [ours, theirs] = &boards.reserves;
+            estimate_combat(&[&boards.fronts, ours, theirs], cards, |settings| {
+                observed::estimate_duos_boards(&boards, cards, settings)
+                    .map(|estimate| (estimate.simulation, estimate.unsupported_effects.into()))
+            })?
+        } else {
+            let combat = log.reader.tracker.fights().last().cloned();
+            drop(log);
+            let combat = combat.ok_or("no Combat yet")?;
+            estimate_combat(&[&combat], cards, |settings| {
+                observed::estimate(&combat, cards, settings)
+                    .map(|estimate| (estimate.simulation, vec![estimate.unsupported_effects]))
+            })?
+        };
         let json = serde_json::to_string(&result).map_err(|error| error.to_string())?;
         *unsafe { estimate.as_mut() }.expect("estimate out pointer is null") = c_string(&json);
         Ok(())
     })
 }
 
-fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> {
-    let absent: Vec<_> = combat
-        .friendly
+/// `simulate` gives what cinder can't model in each of `combats`, which together hold all the Combat's boards.
+fn estimate_combat<E: Display + Send>(
+    combats: &[&Combat],
+    cards: &[Card],
+    simulate: impl FnOnce(Settings) -> Result<(Simulation, Vec<Vec<UnsupportedEffect>>), E> + Send,
+) -> Result<Estimate, String> {
+    let absent: Vec<_> = combats
         .iter()
-        .chain(&combat.opposing)
+        .flat_map(|combat| combat.friendly.iter().chain(&combat.opposing))
         .map(|minion| minion.card_id.as_deref())
         .filter(|id| id.and_then(|id| find(cards, id)).is_none())
         .map(|id| BlamedCard {
@@ -242,8 +267,8 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
         time_budget: Some(Duration::from_secs(3)),
         precision: None,
     };
-    let estimate = match run_in_live_pool(|| observed::estimate(combat, cards, settings)) {
-        Ok(estimate) => estimate,
+    let (simulation, unsupported) = match run_in_live_pool(|| simulate(settings)) {
+        Ok(result) => result,
         // cinder refuses a minion whose Tier neither the log nor the catalog gives: its card is the one to blame.
         Err(_) if !absent.is_empty() => {
             return Ok(Estimate {
@@ -253,7 +278,6 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
         }
         Err(error) => return Err(format!("{error:#}")),
     };
-    let simulation = estimate.simulation;
     Ok(Estimate {
         completed: simulation.completed,
         wins: simulation.wins,
@@ -262,10 +286,11 @@ fn estimate_combat(combat: &Combat, cards: &[Card]) -> Result<Estimate, String> 
         knocks_out: simulation.lethal,
         knocked_out: simulation.death,
         exact: simulation.exact,
-        unsupported: estimate
-            .unsupported_effects
+        unsupported: combats
             .iter()
-            .map(|effect| BlamedCard {
+            .zip(&unsupported)
+            .flat_map(|(combat, effects)| effects.iter().map(move |effect| (combat, effect)))
+            .map(|(combat, effect)| BlamedCard {
                 name: blamed_name(effect, combat, cards).to_owned(),
                 hidden_secret: is_hidden_secret(effect, combat),
             })
@@ -296,7 +321,7 @@ pub unsafe extern "C" fn combat_odds_observed_result(
 ) -> *mut c_char {
     guard(|| {
         let log = unsafe { Engine::from_ptr(engine) }.log()?;
-        let observed = log.tracker.fights().last().and_then(observed_result);
+        let observed = log.reader.tracker.fights().last().and_then(observed_result);
         let json = serde_json::to_string(&observed).map_err(|error| error.to_string())?;
         *unsafe { result.as_mut() }.expect("result out pointer is null") = c_string(&json);
         Ok(())

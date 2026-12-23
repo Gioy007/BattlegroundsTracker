@@ -16,6 +16,12 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
 3. `bg-state-engine/src/lib.rs`, `secret_state`: a hidden secret keeps the card ID the log gave it, so that it counts in the Combat odds before the game reveals it. Upstream blanks it until then.
    - The tracker must never name such a secret on screen: the bridge flags it, and the core calls it "a secret".
    - Two of cinder's own tests expect the blanking and fail with this change: `lookahead_backfills_revealed_hand_and_secret_while_keeping_unrevealed_hidden` and `preserves_uncontrolled_anomalies_and_unattached_active_enchantments`. They are left as upstream's; we don't run cinder's tests.
+4. Duos Combats are simulated from all four boards, each with everything that a Solo board has (ADR 0004). cinder has its own Duos functions, which read and simulate less of the Reserve boards; they stay as they are, unused. How the log lays out a Duos Combat is in [`docs/power-log.md`](../../docs/power-log.md).
+   - Files of our own: `bg-state-engine/src/duos.rs` reads the four boards, `bg-sim-core/src/observed/duos.rs` prepares them, and `bg-sim-core/src/fight/duos.rs` fights them.
+   - `bg-state-engine/src/lib.rs`: `mod duos`, and `Entity` can be cloned. In Duos, `hand_state` keeps the card ID that the log gave a hidden hand card, so that it counts in the Combat odds; `append_unattached_side_enchantments` gives an enchantment to the player who holds its card, because the log leaves those of the copied cards ours to control; `observe_hero_strike` and `finish_combat` no longer leave Duos out, so that the odds check has the real results.
+   - `bg-sim-core/src/fight/mod.rs`: `mod duos`, and `Combat::from_scenario_with_mode` is split so that a second Combat can be built on the tables of a first one (`from_scenario_with_tables`). `bg-sim-core/src/observed/mod.rs`: `mod duos`.
+   - As with secrets, the tracker must never name a hidden hand card on screen.
+   - One of cinder's own tests expects no real result in Duos and fails with this change: `duos_captures_teammate_snapshot_and_multi_wave_combats`.
 
 ## Dependency audit
 
