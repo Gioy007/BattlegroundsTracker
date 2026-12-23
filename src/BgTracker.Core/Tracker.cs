@@ -37,7 +37,8 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         public string CardId = "";
         public readonly Dictionary<string, string> Tags = [];
         public int PlaceOnScreen; // a hero's place on the leaderboard as the client shows it; 0 for none
-        public (int First, int Second) NumbersOnScreen; // what a Counter's enchantment holds, as the client shows it
+        public string ZoneOnScreen = ""; // its zone as the client shows it; empty until it does
+        public (int First, int Second) NumbersOnScreen; // the numbers a Counter's card holds, as the client shows them
         public string Tag(string tag) => Tags.GetValueOrDefault(tag, "");
         public int Int(string tag) => int.TryParse(Tags.GetValueOrDefault(tag), out var v) ? v : 0;
     }
@@ -175,7 +176,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         // An entity's first tags come one per line, after the line that shows it.
         if (FullEntityRx().Match(text) is { Success: true } shown) clientEntity = shown.Groups[1].Success ? int.Parse(shown.Groups[1].Value) : Resolve(shown.Groups[2].Value);
         else if (ShowEntityRx().Match(text) is { Success: true } revealed) clientEntity = Resolve(revealed.Groups[1].Value);
-        else if (TagRx().Match(text) is { Success: true } first) SeeCounterEnchantment(clientEntity, first.Groups[1].Value, first.Groups[2].Value);
+        else if (TagRx().Match(text) is { Success: true } first) SeeCounterCard(clientEntity, first.Groups[1].Value, first.Groups[2].Value);
         if (TagChangeRx().Match(text) is not { Success: true } change) return;
         switch (change.Groups[1].Value, change.Groups[2].Value, change.Groups[3].Value)
         {
@@ -192,7 +193,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 break;
             case (_, "HERO_ENTITY", var hero) when boardsToShow.Remove(int.Parse(hero), out var seen): ShowOpponentBoard(seen.PlayerId, seen.Board); break;
             case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
-            case (var entity, "TAG_SCRIPT_DATA_NUM_1" or "TAG_SCRIPT_DATA_NUM_2", var value): SeeCounterEnchantment(Resolve(entity), change.Groups[2].Value, value); break;
+            case (var entity, var tag, var value): SeeCounterCard(Resolve(entity), tag, value); break;
         }
     }
 

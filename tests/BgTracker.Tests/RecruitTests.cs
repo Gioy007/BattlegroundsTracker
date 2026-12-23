@@ -120,24 +120,27 @@ public class RecruitTests
             tracker.Game.Counters);
     }
 
-    // The game creates an enchantment on a player, and the client shows it a moment later.
-    static string Enchantment(int id, string card, int player, int first, int second = 0) => $"""
+    // The game creates an enchantment on an entity, and the client shows it a moment later.
+    static string Enchantment(int id, string card, int attached, int first, int second = 0) => $"""
         D 22:18:00.0 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={id} CardID={card}
         D 22:18:00.0 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
-        D 22:18:00.0 GameState.DebugPrintPower() -         tag=ATTACHED value={player}
+        D 22:18:00.0 GameState.DebugPrintPower() -         tag=ATTACHED value={attached}
         D 22:18:00.0 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
         D 22:18:00.0 PowerTaskList.DebugPrintPower() -     FULL_ENTITY - Updating {Shown(id, card)} CardID={card}
         D 22:18:00.0 PowerTaskList.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_1 value={first}
         D 22:18:00.0 PowerTaskList.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_2 value={second}
+        {Zone(id, "PLAY")}
         """;
+
+    static string Zone(int id, string zone) => $"D 22:18:00.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity={id} tag=ZONE value={zone}";
 
     static string Shown(int id, string card) => $"[entityName=Some Player Enchant [DNT] id={id} zone=PLAY zonePos=0 cardId={card} player=3]";
 
     [Fact]
     public void AnEnchantmentOnYouIsACounterToo()
     {
-        var tracker = Replay(FirstTurn(), Enchantment(70, "BG_ShopBuff", player: 8, 2, 1), Enchantment(71, "BG25_011pe", player: 8, 6),
-            Enchantment(72, "BG_TTN_401pe", player: 8, 0), Enchantment(73, "BG25_011pe", player: 9, 50), """
+        var tracker = Replay(FirstTurn(), Enchantment(70, "BG_ShopBuff", attached: 8, 2, 1), Enchantment(71, "BG25_011pe", attached: 8, 6),
+            Enchantment(72, "BG_TTN_401pe", attached: 8, 0), Enchantment(73, "BG25_011pe", attached: 9, 50), """
             D 22:18:00.0 PowerTaskList.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=90 zone=HAND zonePos=1 cardId= player=3] CardID=BG37_180
             D 22:18:00.0 PowerTaskList.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_1 value=40
             """);
@@ -148,13 +151,40 @@ public class RecruitTests
     }
 
     [Fact]
-    public void InADuosCombatTheTeammatesEnchantmentsNeverShowAsYours()
+    public void TheGoldOfNextTurnCountsWhatYourBoardGivesAndTheOverconfidencesYouCouldWin()
     {
-        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), Enchantment(70, "BG25_011pe", player: 8, 6), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1),
-            Enchantment(80, "BG25_011pe", player: 8, 50));
+        // An Accord-o-Tron on the board and one in the shop, and one magnetized to our minion.
+        var tracker = Replay(FirstTurn(), Card(91, "BG26_147_G", player: 3, position: 2), Card(104, "BG26_147", player: 11, position: 4),
+            Zone(90, "PLAY"), Zone(91, "PLAY"), Zone(104, "PLAY"), Enchantment(92, "BG26_147e", attached: 90, 1));
+        Assert.Equal([new("Gold next turn", "+3")], tracker.Game!.Counters);
+
+        tracker.Replay(Client("Me#1234", "BACON_PLAYER_EXTRA_GOLD_NEXT_TURN", 1), Enchantment(93, "BG28_884e", attached: 8, 0), Enchantment(94, "BG28_884e", attached: 8, 0));
+        Assert.Equal([new("Gold next turn", "+4 to +10")], tracker.Game.Counters);
+
+        tracker.Replay(Zone(90, "GRAVEYARD"));
+        Assert.Equal([new("Gold next turn", "+3 to +9")], tracker.Game.Counters);
+    }
+
+    [Fact]
+    public void ACounterStaysUntilTheClientShowsThatItsEnchantmentIsGone()
+    {
+        // GameState goes through the whole Combat, which takes the enchantment away and puts back a copy, before the client has even started it.
+        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), Enchantment(70, "BG25_011pe", attached: 8, 6),
+            "D 22:18:30.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=70 tag=ZONE value=REMOVEDFROMGAME", Zone(101, "SETASIDE"));
         Assert.Equal([new("Undead", "+6/+0")], tracker.Game!.Counters);
 
-        tracker.Replay("D 22:18:40.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=80 tag=ZONE value=REMOVEDFROMGAME", Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        tracker.Replay(Zone(70, "REMOVEDFROMGAME"));
+        Assert.Empty(tracker.Game.Counters);
+    }
+
+    [Fact]
+    public void InADuosCombatTheTeammatesEnchantmentsNeverShowAsYours()
+    {
+        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), Enchantment(70, "BG25_011pe", attached: 8, 6), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1),
+            Enchantment(80, "BG25_011pe", attached: 8, 50));
+        Assert.Equal([new("Undead", "+6/+0")], tracker.Game!.Counters);
+
+        tracker.Replay(Zone(80, "REMOVEDFROMGAME"), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
         Assert.Equal([new("Undead", "+6/+0")], tracker.Game.Counters);
     }
 

@@ -85,6 +85,9 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - `MAXRESOURCES` is always 99 in the six saved logs: it is not the Gold limit.
 - **Counter enchantments:** the other running values are enchantments `ATTACHED` to your Player, with the numbers in `TAG_SCRIPT_DATA_NUM_1` and `_2`. `Counters.cs` lists them. A card has at most one of them in `ZONE=PLAY` at a time (six logs), and the client sets a new one's numbers in the lines after `FULL_ENTITY` or `SHOW_ENTITY`.
   - `BG35_150pe` holds the Fodder of your next three Refreshes, the next one first.
+  - In Duos the game takes them away for a Combat and puts back copies. GameState does it before the client starts the Combat, so their zone comes from PowerTaskList.
+- **Gold next turn:** the turn opens with `TEMP_RESOURCES` equal to `BACON_PLAYER_EXTRA_GOLD_NEXT_TURN`, plus what your Accord-o-Trons give, plus 3 for each Overconfidence after a win and 1 after a tie (all 19 turns with any of them in six logs).
+  - A magnetized Accord-o-Tron is the enchantment `BG26_147e` on its host, its Gold in `TAG_SCRIPT_DATA_NUM_1`. Overconfidence is `BG28_884e` on your Player.
 - **Opponent's Deity:** an opponent's size is set on the dummy player right after their `HERO_ENTITY`, before the first attack, and goes back to 0 when they leave.
 - **Duos:** during a Combat the client gives your Player the teammate's values, 0 for those they don't have, and puts yours back at its end.
 
