@@ -38,6 +38,26 @@ public class CinderEngineTests
         Assert.Equal(new CombatOdds.Odds(Win: 0, Tie: 49.47, Loss: 50.53, KnocksOut: 0, KnockedOut: 50.53, Simulations: 10_000), odds);
     }
 
+    [Fact]
+    public async Task AMinionThatAttacksAtOnceOpensTheCombat()
+    {
+        // The opponent's Lock and Load fires the 1/1 at our 4/4 and it dies, then the 4/1 trades with our 4/3: a tie.
+        // If the 4/1 attacked first, as the leftmost of the larger board does, the 1/1 would survive and win.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 4, health: 4),
+            Minion(31, ours: false, "BG27_000", attack: 4, health: 1, position: 1),
+            Minion(32, ours: false, "BG27_000", attack: 1, health: 1, position: 2), """
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=41 CardID=BG22_HERO_000p_Alt
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO_POWER
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_1 value=1
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=41 EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET
+            """), FirstAttack(attacker: 32), "D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_END");
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
     // Our 4/4 against a 1/1.
     static readonly string[] Boards = [Minion(21, ours: true, "BG27_000", attack: 4, health: 4), Minion(31, ours: false, "BG27_000", attack: 1, health: 1)];
 

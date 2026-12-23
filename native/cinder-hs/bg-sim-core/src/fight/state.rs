@@ -1202,6 +1202,7 @@ pub(crate) struct Board {
     pub(super) tier: u8,
     pub(super) side_index: u8,
     pub(super) start_mode_is_snapshot: bool,
+    pub(super) immediate_attacker: Option<u8>,
     pub(super) hand_len: u8,
     pub(super) side_pool_len: u8,
     pub(super) saved_len: u8,

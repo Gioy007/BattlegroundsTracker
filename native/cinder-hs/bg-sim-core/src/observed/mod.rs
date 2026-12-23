@@ -1569,6 +1569,19 @@ fn build_snapshot_scenario_impl(
             CombatSide::Opposing => 1,
         })
     };
+    // The snapshot stands before that attack, so it is still to come. Wingmen's are simulated from the opening board.
+    if combat.setup.first_attacker_is_immediate
+        && combat.setup.first_attack_wingmen_source.is_none()
+        && let Some(side) = combat.setup.first_attacker
+    {
+        let (warband, logged) = match side {
+            CombatSide::Friendly => (&mut scenario.friendly, &combat.friendly),
+            CombatSide::Opposing => (&mut scenario.opponent, &combat.opposing),
+        };
+        let attacker = combat.setup.first_attacker_position;
+        let index = logged.iter().position(|minion| Some(minion.position) == attacker);
+        warband.immediate_attacker = index.map(|index| index as u8);
+    }
     let mut unsupported_effects = unsupported_effects(combat, &coverage_warnings);
     let opening_only = opening_only_effects(combat, cards, &unsupported_effects);
     for (side, warband, slot) in [

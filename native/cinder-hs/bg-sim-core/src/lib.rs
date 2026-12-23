@@ -2403,6 +2403,9 @@ pub struct Warband {
     pub saved_units: Vec<Minion>,
     #[serde(default)]
     pub space_queue: Vec<SpaceSummon>,
+    /// BattlegroundsTracker: index of the minion whose immediate attack opens a first-attack snapshot.
+    #[serde(default)]
+    pub immediate_attacker: Option<u8>,
     #[serde(default)]
     pub deity: Option<Deity>,
     #[serde(default)]

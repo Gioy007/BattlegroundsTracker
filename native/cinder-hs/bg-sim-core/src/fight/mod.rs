@@ -5942,6 +5942,13 @@ impl Combat {
             for &item in &warband.space_queue {
                 board.push_space_summon(item);
             }
+            ensure!(
+                warband
+                    .immediate_attacker
+                    .is_none_or(|index| usize::from(index) < warband.minions.len()),
+                "Invalid immediate attacker"
+            );
+            board.immediate_attacker = warband.immediate_attacker;
             for minion in &warband.teammate_minions {
                 let mut unit = Unit::from_minion_compiled(
                     minion,
@@ -8721,6 +8728,9 @@ fn fight_impl<const TRACE: bool>(
     }
     for index in [side, side ^ 1] {
         if boards[index].start_mode_is_snapshot {
+            if let Some(attacker) = boards[index].immediate_attacker.take() {
+                boards[index].slots[usize::from(attacker)].queue_attacks(1, &mut reactions.issued);
+            }
             select_fragrant_phylactery_carrier(&mut boards[index], pools, random);
             space_summoned |=
                 boards[index].summon_space_effects(pools, random, &mut reactions.issued);

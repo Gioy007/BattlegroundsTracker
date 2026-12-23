@@ -22,6 +22,7 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
    - `bg-sim-core/src/fight/mod.rs`: `mod duos`, and `Combat::from_scenario_with_mode` is split so that a second Combat can be built on the tables of a first one (`from_scenario_with_tables`). `bg-sim-core/src/observed/mod.rs`: `mod duos`.
    - As with secrets, the tracker must never name a hidden hand card on screen.
    - One of cinder's own tests expects no real result in Duos and fails with this change: `duos_captures_teammate_snapshot_and_multi_wave_combats`.
+5. An attack made at once can open the Combat, such as that of the minion Lock and Load fires. The snapshot stands before it, and upstream leaves it out. `Warband::immediate_attacker` (`bg-sim-core/src/lib.rs`), set in `observed/mod.rs`, now makes it the first attack of the simulation (`fight/mod.rs` and `fight/state.rs`), in both Modes. Wingmen is left to upstream, which simulates it from the opening board.
 
 ## Dependency audit
 
