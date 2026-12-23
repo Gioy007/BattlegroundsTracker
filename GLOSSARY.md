@@ -17,15 +17,23 @@ Where you finished a **Game**: 1 to 8 in Solo, 1 to 4 (per team) in Duos.
 _Avoid_: Position, rank, posizione
 
 **Combat**:
-The fight between your board and one opponent's board at the end of each recruit turn.
+The fight between your board and one opponent's board at the end of each recruit turn. In Duos it is one fight between two teams, each with a **Front board** and a **Reserve board**.
 _Avoid_: Battle, fight, round
 
+**Front board**:
+The board a team starts a Duos **Combat** with. It can be either teammate's.
+_Avoid_: First board, lead board
+
+**Reserve board**:
+The other teammate's board in a Duos **Combat**. It takes over when the **Front board** falls, or else only adds its damage at the end.
+_Avoid_: Second board, backup, partner's board
+
 **Last-seen board**:
-An opponent's board as it stood at your most recent **Combat** against them.
+An opponent's board as it stood at your most recent **Combat** against them. In Duos, only a board that entered the Combat counts.
 _Avoid_: Ghost board, opponent history
 
 **Combat odds**:
-Your chances to win, tie or lose a **Combat**, and for each side to be knocked out of the **Game** by it, known only once that Combat has started.
+Your chances to win, tie or lose a **Combat**, and for each side to be knocked out of the **Game** by it, known only once that Combat has started. In Duos the sides are the two teams, so the odds are your team's.
 _Avoid_: Simulation, prediction, Bob's Buddy
 
 **Rating**:
