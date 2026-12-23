@@ -50,6 +50,35 @@ impl ObservedMinion<'_> {
                 *health = h;
             }
         }
+        if matches!(id, "BG37_014" | "BG37_014_G")
+            && let Some(crate::FriendlyDeathrattle::BuffElementalsByPlayed {
+                base_attack,
+                base_health,
+                per_elemental_attack,
+                per_elemental_health,
+            }) = self
+                .stats
+                .deathrattle
+                .as_mut()
+                .and_then(|dr| dr.friendly_effect.as_mut())
+        {
+            if let Some(a) = self
+                .script_num_1
+                .and_then(|v| u16::try_from(v).ok())
+                .filter(|&v| v > 0)
+            {
+                *base_attack = a;
+                *per_elemental_attack = 0;
+            }
+            if let Some(h) = self
+                .script_num_2
+                .and_then(|v| u16::try_from(v).ok())
+                .filter(|&v| v > 0)
+            {
+                *base_health = h;
+                *per_elemental_health = 0;
+            }
+        }
         if matches!(id, "BG37_Giant_894" | "BG37_Giant_894_G")
             && let Some(crate::FriendlyDeathrattle::BuffEachTribe { attack, health }) = self
                 .stats
@@ -71,6 +100,12 @@ impl ObservedMinion<'_> {
             {
                 *health = h;
             }
+        }
+        if matches!(id, "BG37_400" | "BG37_400_G")
+            && let Some(mission) = &mut self.stats.combat_mission
+            && let Some(rem) = self.script_num_1.and_then(|v| u16::try_from(v).ok())
+        {
+            mission.remaining = rem;
         }
         if crate::has_season_15_combat_rule(id) {
             let has_dr = self.stats.deathrattle.is_some();

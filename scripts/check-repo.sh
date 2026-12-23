@@ -4,10 +4,10 @@ fail=0
 
 # Real logs carry BattleTags and the repo is public: fixtures and docs use placeholders such as Me#1234.
 # A name#digits token counts unless it is a placeholder or a GitHub reference (after a slash or before a closing bracket).
-# cinder's own tests use four placeholders of their own, let through only in the vendored code.
+# cinder's own tests use five placeholders of their own, let through only in the vendored code.
 tags=$(git grep --cached -I -n -o -E '(^|[^/A-Za-z0-9])[A-Za-z][A-Za-z0-9]{2,11}#[0-9]{4,6}([^]0-9]|$)' -- . ':!src/UnitySpy' \
   | grep -v -E ':[^A-Za-z0-9]?(Me|BattleTag)#1234[^0-9]?$' \
-  | grep -v -E '^native/cinder-hs/[^:]*:[0-9]+:[^A-Za-z0-9]?(Hero[#]1234|Local[#]1111|Opp[#]2222|Bartender[#]0001)[^0-9]?$')
+  | grep -v -E '^native/cinder-hs/[^:]*:[0-9]+:[^A-Za-z0-9]?(Hero[#]1234|Local[#]1111|Local[#]1234|Opp[#]2222|Bartender[#]0001)[^0-9]?$')
 if [ -n "$tags" ]; then
   echo "Possible real BattleTags (replace them with a placeholder such as Me#1234):"; echo "$tags"; fail=1
 fi

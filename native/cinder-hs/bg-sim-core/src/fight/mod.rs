@@ -736,6 +736,13 @@ impl Board {
         self.trigger_hand_add_listeners(templates);
     }
 
+    fn trigger_lockbox_gain(&mut self, templates: &[UnitTemplate]) {
+        if !self.bbit(bbits::HAS_LOCKBOX) {
+            self.set_bbit(bbits::HAS_LOCKBOX, true);
+            self.trigger_non_minion_hand_add(templates);
+        }
+    }
+
     fn buff_random_hand(
         &mut self,
         attack: i32,
@@ -1213,7 +1220,7 @@ impl Board {
             base_h.saturating_add(i32::try_from(step_h.saturating_mul(prior)).unwrap_or(i32::MAX));
         let mut unit = Unit {
             attack: atk,
-            reborn_attack: atk,
+            reborn_attack: base_a,
             health: hp,
             tier_and_dr_len: 2,
             tribes: Tribe::Mech.bit(),
@@ -1696,6 +1703,13 @@ impl Board {
         }
         let inserted = self.insert_raw(position, unit, templates)?;
         let summoned_serial = self.slots[inserted].serial;
+        if self.slots[inserted].tpl(templates).start_of_combat_rule
+            == Some(StartOfCombatRule::PrototypeBuilder)
+        {
+            self.push_space_summon(SpaceSummon::PrototypeAutomaton {
+                builder_serial: summoned_serial,
+            });
+        }
         let summoned_tier = self.slots[inserted].tier();
         let summoned_is_whelp = self.slots[inserted].tpl(templates).is_whelp;
         if summoned_is_whelp && (self.active_hooks & hooks::SUMMON) != 0 {
@@ -1839,6 +1853,18 @@ impl Board {
                 {
                     self.notify_bonus_keyword_gained(templates, None, 0);
                 }
+            }
+        }
+        if self.len() == MAX_BOARD_SIZE && (self.active_hooks & hooks::COMBAT_MISSION) != 0 {
+            let len = self.len();
+            for idx in 0..len {
+                self.advance_mission(
+                    idx,
+                    crate::CombatMissionEvent::WarbandFilled,
+                    1,
+                    pools,
+                    false,
+                );
             }
         }
         Some(inserted)
@@ -2257,7 +2283,7 @@ impl Board {
                 let unit = Unit {
                     attack,
                     health,
-                    reborn_attack: attack,
+                    reborn_attack: 3,
                     tier_and_dr_len: 2,
                     tribes: Tribe::Mech.bit(),
                     template: TPL_AUTOMATON,
@@ -2266,15 +2292,15 @@ impl Board {
                 Some(self.insert(self.len(), unit, pools).is_some())
             }
             SpaceSummon::PrototypeAutomaton { builder_serial } => {
-                let Some(builder) = self.slots[..self.len()]
+                let Some(builder_pos) = self.slots[..self.len()]
                     .iter()
-                    .find(|unit| unit.serial == builder_serial && !unit.is_dead())
+                    .position(|unit| unit.serial == builder_serial && !unit.is_dead())
                 else {
                     return Some(false);
                 };
-                let builder = *builder;
-                let unit = self.make_automaton(false);
-                let Some(inserted) = self.insert(self.len(), unit, pools) else {
+                let builder = self.slots[builder_pos];
+                let unit = self.make_automaton(builder.bit(ubits::GOLDEN));
+                let Some(inserted) = self.insert(builder_pos + 1, unit, pools) else {
                     return Some(false);
                 };
                 for keyword in crate::SEASON_15_BONUS_KEYWORDS {
@@ -2308,25 +2334,38 @@ impl Board {
             return false;
         }
         let mut summoned = self.summon_tentacle(pools);
-        let mut write = 0_usize;
-        let len = usize::from(self.space_queue_len);
-        for read in 0..len {
-            let Some(item) = self.space_queue[read] else {
-                continue;
-            };
-            if self.len() < MAX_BOARD_SIZE
-                && let Some(did_summon) = self.resolve_space_summon(item, pools, random, issued)
-            {
-                summoned |= did_summon;
-                continue;
+        loop {
+            let mut write = 0_usize;
+            let len = usize::from(self.space_queue_len);
+            if len == 0 {
+                break;
             }
-            self.space_queue[write] = Some(item);
-            write += 1;
+            for read in 0..len {
+                let Some(item) = self.space_queue[read] else {
+                    continue;
+                };
+                if self.len() < MAX_BOARD_SIZE
+                    && let Some(did_summon) = self.resolve_space_summon(item, pools, random, issued)
+                {
+                    summoned |= did_summon;
+                    continue;
+                }
+                self.space_queue[write] = Some(item);
+                write += 1;
+            }
+            let new_len = usize::from(self.space_queue_len);
+            for read in len..new_len {
+                self.space_queue[write] = self.space_queue[read];
+                write += 1;
+            }
+            for slot in &mut self.space_queue[write..new_len] {
+                *slot = None;
+            }
+            self.space_queue_len = write as u8;
+            if new_len == len || self.len() >= MAX_BOARD_SIZE {
+                break;
+            }
         }
-        for slot in &mut self.space_queue[write..len] {
-            *slot = None;
-        }
-        self.space_queue_len = write as u8;
         while self.boon_of_beetles > 0 && self.len() < MAX_BOARD_SIZE {
             self.boon_of_beetles -= 1;
             let beetle = self.make_beetle(true);
@@ -3679,15 +3718,22 @@ impl Board {
             if self.len() == MAX_BOARD_SIZE || !unit.has(Keyword::Reborn, templates) {
                 continue;
             }
+            let keep_full = unit.reborn_full_enchant();
             unit.gain_undead_attack(self.undead_attack_bonus - wave.undead_bonus_before);
-            let flags = unit.initial_flags() & !Keyword::Reborn.bit();
+            let flags = if keep_full {
+                (unit.flags() | unit.initial_flags()) & !Keyword::Reborn.bit()
+            } else {
+                unit.initial_flags() & !Keyword::Reborn.bit()
+            };
             unit.knight_died(self.knight_deaths - wave.knight_deaths_before, templates);
             unit.sanlayn_scribe_died(
                 self.sanlayn_scribe_deaths - wave.sanlayn_deaths_before,
                 templates,
             );
             let tpl = unit.tpl(templates);
-            let (attack, health) = if let Some(mut knight) = tpl.eternal_knight {
+            let (attack, health) = if keep_full {
+                (unit.attack, unit.health.saturating_add(unit.damage).max(1))
+            } else if let Some(mut knight) = tpl.eternal_knight {
                 knight.previous_deaths = u32::try_from(unit.mut_a.max(0)).unwrap_or(0);
                 knight.undead_attack_bonus = knight
                     .undead_attack_bonus
@@ -3752,21 +3798,23 @@ impl Board {
             copy.killed_by = 0;
             copy.set_bit(ubits::KILLED_BY_ATTACK, false);
             copy.set_bit(ubits::SOC_CONSUMED, true);
-            copy.salvage_slots = [NO_SLOT; 2];
-            copy.set_salvage_len(0);
-            copy.granted_drs = [0; 2];
-            copy.set_granted_dr_len(0);
-            copy.dr_overflow_slot |= 0xF0;
-            copy.leapfrogger_normal = 0;
-            copy.leapfrogger_golden = 0;
-            copy.blood_gem_atk = 0;
-            copy.blood_gem_hp = 0;
-            Unit::init_mut_fields(&mut copy, tpl);
-            if tpl.combat_mission.is_some() {
-                copy.mut_b = unit.mut_b;
-            }
-            if tpl.eternal_knight.is_some() || tpl.sanlayn_scribe.is_some() {
-                copy.mut_a = unit.mut_a;
+            if !keep_full {
+                copy.salvage_slots = [NO_SLOT; 2];
+                copy.set_salvage_len(0);
+                copy.granted_drs = [0; 2];
+                copy.set_granted_dr_len(0);
+                copy.dr_overflow_slot |= 0xF0;
+                copy.leapfrogger_normal = 0;
+                copy.leapfrogger_golden = 0;
+                copy.blood_gem_atk = 0;
+                copy.blood_gem_hp = 0;
+                Unit::init_mut_fields(&mut copy, tpl);
+                if tpl.combat_mission.is_some() {
+                    copy.mut_b = unit.mut_b;
+                }
+                if tpl.eternal_knight.is_some() || tpl.sanlayn_scribe.is_some() {
+                    copy.mut_a = unit.mut_a;
+                }
             }
             let insert_at = (position + wave.tokens_through[dead] + reborn).min(self.len());
             if let Some(reborn_pos) = self.insert(insert_at, copy, pools) {
@@ -4456,10 +4504,13 @@ impl Board {
             FriendlyDeathrattle::BuffElementalsByPlayed {
                 base_attack,
                 base_health,
-                per_elemental,
+                per_elemental_attack,
+                per_elemental_health,
             } => {
-                let gain_atk = scaled_stat(base_attack, per_elemental, self.elementals_played);
-                let gain_hp = scaled_stat(base_health, per_elemental, self.elementals_played);
+                let gain_atk =
+                    scaled_stat(base_attack, per_elemental_attack, self.elementals_played);
+                let gain_hp =
+                    scaled_stat(base_health, per_elemental_health, self.elementals_played);
                 for index in 0..self.len() {
                     if !self.slots[index].is_dead() && self.slots[index].is_tribe(Tribe::Elemental)
                     {
@@ -4786,6 +4837,9 @@ impl Board {
                 for _ in 0..count.get() {
                     self.trigger_non_minion_hand_add(templates);
                 }
+            }
+            FriendlyDeathrattle::GainLockbox => {
+                self.trigger_lockbox_gain(templates);
             }
             FriendlyDeathrattle::GainRandomVolumizer { count } => {
                 self.gain_random_volumizer(count.get(), pools, random);
@@ -5188,6 +5242,19 @@ impl Board {
                         );
                     }
                 }
+                crate::CombatMissionReward::BuffFriendlyWarband { attack, health } => {
+                    let len = self.len();
+                    for pos in 0..len {
+                        if !self.slots[pos].is_dead() {
+                            self.grant_stats(
+                                pos,
+                                i32::from(attack),
+                                i32::from(health),
+                                pools.templates,
+                            );
+                        }
+                    }
+                }
             }
         }
     }
@@ -5530,12 +5597,12 @@ impl Board {
             };
             {
                 let survivor = &mut self.slots[index];
-                survivor.deaths_since_avenge = (survivor.deaths_since_avenge & 0x80)
-                    | ((survivor.deaths_since_avenge & 0x7F) + 1);
-                if (survivor.deaths_since_avenge & 0x7F) < avenge.deaths.get() {
+                survivor.deaths_since_avenge = (survivor.deaths_since_avenge & 0xC0)
+                    | ((survivor.deaths_since_avenge & 0x3F) + 1);
+                if (survivor.deaths_since_avenge & 0x3F) < avenge.deaths.get() {
                     continue;
                 }
-                survivor.deaths_since_avenge &= 0x80;
+                survivor.deaths_since_avenge &= 0xC0;
             }
             match avenge.effect {
                 AvengeEffect::DivineShield => {
@@ -8030,6 +8097,22 @@ fn execute_unit_soc_rule(
                 }
             }
         }
+        StartOfCombatRule::GrantUndeadFullReborn { both_neighbors } => {
+            let mut apply_to = |pos: usize| {
+                if pos < friendly.len()
+                    && !friendly.slots[pos].is_dead()
+                    && friendly.slots[pos].is_tribe(Tribe::Undead)
+                {
+                    let u = &mut friendly.slots[pos];
+                    u.add_flag_bits(Keyword::Reborn.bit());
+                    u.set_reborn_full_enchant(true);
+                }
+            };
+            apply_to(index + 1);
+            if both_neighbors && index > 0 {
+                apply_to(index - 1);
+            }
+        }
         StartOfCombatRule::GrantDeathrattle {
             tribe,
             other_only,
@@ -9866,6 +9949,9 @@ fn trigger_rally(
             for _ in 0..count.get() {
                 attackers.trigger_non_minion_hand_add(templates);
             }
+        }
+        RallyEffect::GainLockbox => {
+            attackers.trigger_lockbox_gain(templates);
         }
         RallyEffect::GainRandomChromadrake { count } => {
             attackers.gain_random_chromadrake(count.get(), pools, random);

@@ -1,11 +1,11 @@
 # cinder-hs, vendored
 
-Three crates of [cinder-hs](https://github.com/megusto0/cinder-hs), copied at commit `2fe43faff09d561cf98e2cc6be227de3c3c13a4e` (ADR 0003):
+Three crates of [cinder-hs](https://github.com/megusto0/cinder-hs), copied at commit `f246baa0cb94a646a578d063446ea820a83f8c8a`, v0.1.0-beta.9 (ADR 0003):
 - `bg-sim-core`, the combat simulator;
 - `bg-card-db`, its card catalog, built from a HearthstoneJSON cards.json;
 - `bg-state-engine`, its Power.log reader, which `bg-sim-core` depends on.
 
-cinder-hs is licensed GPL-3.0-or-later; see [LICENSE](LICENSE). Each crate folder is upstream's as it was at that commit, byte for byte, apart from the changes below. `.gitattributes` keeps git from converting line endings, so a diff against upstream shows only those changes.
+cinder-hs is licensed GPL-3.0-or-later; see [LICENSE](LICENSE). Each crate folder is upstream's as it was at that commit, byte for byte, apart from the changes below and two logs in `bg-sim-core/tests/corpus`, which our `.gitignore` leaves out and only cinder's own tests read. `.gitattributes` keeps git from converting line endings, so a diff against upstream shows only those changes.
 
 The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). It keeps cinder's package settings and the dependencies the three crates use, without cinder's release profile, whose `panic = "abort"` would stop our bridge from turning panics into errors.
 
@@ -21,7 +21,7 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
 
 The rule (ADR 0003): the vendored code runs only after it has been read and found to do pure computation, and every update of it is read as a diff before it is built. The same goes for the crates.io dependencies in `../Cargo.lock`, except the widely used libraries accepted below.
 
-**The three cinder crates**, at `2fe43fa`: pure computation, plus one thread-priority call on cinder's own thread pools.
+**The three cinder crates**, at `f246baa`: pure computation, plus one thread-priority call on cinder's own thread pools. The update from `2fe43fa` was read as a diff before it was built: it changes card rules, log-reader fields and tests, with no new `unsafe`, build script or dependency.
 
 **crates.io dependencies that are read** (versions as in `../Cargo.lock`):
 - `unty` 0.0.4: no build script. One unsafe cast checked by type id: pure computation.

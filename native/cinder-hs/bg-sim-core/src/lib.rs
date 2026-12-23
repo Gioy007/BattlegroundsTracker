@@ -233,6 +233,16 @@ pub fn apply_season_15_card_rules(card_id: &str, minion: &mut Minion) {
                 reward: CombatMissionReward::GainHandCards { count: copies },
             });
         }
+        "BG37_400" | "BG37_400_G" if minion.combat_mission.is_none() => {
+            minion.combat_mission = Some(CombatMission {
+                event: CombatMissionEvent::WarbandFilled,
+                remaining: 1,
+                reward: CombatMissionReward::BuffFriendlyWarband {
+                    attack: 2 * u16::from(copies.get()),
+                    health: u16::from(copies.get()),
+                },
+            });
+        }
         "BG37_018" | "BG37_018_G" => {
             minion.start_of_combat_rule = Some(StartOfCombatRule::PrototypeBuilder);
         }
@@ -253,7 +263,8 @@ pub fn apply_season_15_card_rules(card_id: &str, minion: &mut Minion) {
                 friendly_effect: Some(FriendlyDeathrattle::BuffElementalsByPlayed {
                     base_attack: 3 * u16::from(copies.get()),
                     base_health: 2 * u16::from(copies.get()),
-                    per_elemental: u16::from(copies.get()),
+                    per_elemental_attack: 3 * u16::from(copies.get()),
+                    per_elemental_health: 2 * u16::from(copies.get()),
                 }),
                 ..Deathrattle::default()
             });
@@ -464,6 +475,8 @@ pub fn has_season_15_combat_rule(card_id: &str) -> bool {
             | "BG37_863_G"
             | "BG37_324"
             | "BG37_324_G"
+            | "BG37_400"
+            | "BG37_400_G"
             | "BG37_018"
             | "BG37_018_G"
             | "BG37_019"
@@ -917,6 +930,7 @@ pub enum CombatMissionEvent {
     DamageTaken,
     StrikeDamageDealt,
     DamageDealt,
+    WarbandFilled,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -925,6 +939,7 @@ pub enum CombatMissionReward {
     GainHandCards { count: NonZeroU8 },
     ImproveUndeadAttack { attack: u16 },
     GainDivineShield,
+    BuffFriendlyWarband { attack: u16, health: u16 },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1204,6 +1219,11 @@ pub enum StartOfCombatRule {
     /// Timewarped Chameleon: transform into a copy (or Golden copy) of the minion to the left.
     TransformIntoLeftMinion {
         golden: bool,
+    },
+    /// Timewarped Hag (`BG34_Giant_342`): give right Undead (or adjacent Undead when golden)
+    /// Reborn and "This is Reborn with full Health and enchantments".
+    GrantUndeadFullReborn {
+        both_neighbors: bool,
     },
     GrantDeathrattle {
         tribe: Option<Tribe>,
@@ -1526,6 +1546,8 @@ pub enum RallyEffect {
     GainHandCards {
         count: NonZeroU8,
     },
+    /// Timewarped Breakout: get a Lockbox only if the owner does not already hold one.
+    GainLockbox,
     /// Bronze Timewalker: add `count` random Chromadrakes to hand.
     GainRandomChromadrake {
         count: NonZeroU8,
@@ -1735,7 +1757,8 @@ pub enum FriendlyDeathrattle {
     BuffElementalsByPlayed {
         base_attack: u16,
         base_health: u16,
-        per_elemental: u16,
+        per_elemental_attack: u16,
+        per_elemental_health: u16,
     },
     SummonBeastByTavernSpells {
         base: u16,
@@ -1901,6 +1924,8 @@ pub enum FriendlyDeathrattle {
     GainHandCards {
         count: NonZeroU8,
     },
+    /// Timewarped Breakout / Locked-up Mutineer: get a Lockbox only if the owner does not already hold one.
+    GainLockbox,
     /// Conveyor Construct: add `count` random Magnetic Volumizers to hand.
     GainRandomVolumizer {
         count: NonZeroU8,
@@ -2207,6 +2232,10 @@ pub struct CombatEffects {
     /// Active Combat Secrets.
     pub secrets: [Option<CombatSecret>; 5],
     pub secrets_len: u8,
+    /// Player already holds an unplayable Lockbox (`BG36_520t`) in hand; subsequent Lockbox
+    /// triggers shorten its timer instead of adding a new card to hand.
+    #[serde(default)]
+    pub has_lockbox: bool,
     /// Set when any fixed-capacity side effect array drops an excess item.
     #[serde(default)]
     pub overflowed: bool,
