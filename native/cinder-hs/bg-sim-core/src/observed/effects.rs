@@ -1173,6 +1173,10 @@ pub(super) fn hand_minions(
             has_hidden = true;
             continue;
         }
+        // BattlegroundsTracker: the game marks a minion so once it was summoned from the hand, and doesn't summon it again.
+        if entity.tag_i64("LITERALLY_UNPLAYABLE") == Some(1) {
+            continue;
+        }
         if let Some(minion) = entity_to_minion(entity, cards, fighter, season_15) {
             minions.push(minion);
         }

@@ -77,6 +77,23 @@ public class CinderEngineTests
         Assert.Equal(hasSummoned ? (0, 100) : (100, 0), (known.Win, known.Tie));
     }
 
+    [Fact]
+    public async Task AMinionInHandMarkedUnplayableIsNotSummoned()
+    {
+        // The Shredder leaves the 10/7 at 5 Health and summons the 6/3 from our hand with Divine Shield, which wins.
+        // The 4/4 has more Health, but is marked; summoned instead, it would trade: a tie.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG21_HERO_030t", attack: 2, health: 1),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=DEATHRATTLE value=1",
+            Minion(22, ours: true, "BG27_000", attack: 4, health: 4).Replace("value=PLAY", "value=HAND"),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=LITERALLY_UNPLAYABLE value=1",
+            Minion(23, ours: true, "BG27_000", attack: 6, health: 3, position: 2).Replace("value=PLAY", "value=HAND"),
+            Minion(31, ours: false, "BG27_000", attack: 10, health: 7)), FirstAttack());
+
+        var known = Assert.IsType<CombatOdds.Odds>(odds);
+        Assert.Equal((100, 0), (known.Win, known.Tie));
+    }
+
     // Our 4/4 against a 1/1.
     static readonly string[] Boards = [Minion(21, ours: true, "BG27_000", attack: 4, health: 4), Minion(31, ours: false, "BG27_000", attack: 1, health: 1)];
 
