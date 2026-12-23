@@ -106,14 +106,19 @@ public class CinderEngineTests
     }
 
     [Theory]
-    [InlineData(true, "Mantid Queen")]
-    [InlineData(false, "BG99_001e")] // what made it could be a hidden secret
-    public async Task AnUnnamedEnchantmentOfOursThatNoMinionCarriesIsBlamedOnTheCardThatMadeIt(bool ours, string name)
+    [InlineData(true, false, "Mantid Queen")]
+    [InlineData(true, true, "Mantid Queen")]
+    [InlineData(false, false, "BG99_001e")] // what made it could be a hidden secret
+    [InlineData(false, true, "BG99_001e")]
+    public async Task AnUnnamedEnchantmentOfOursThatNoMinionCarriesIsBlamedOnTheCardThatMadeIt(bool ours, bool inCardData, string name)
     {
         // As in the real logs: it sits on a Tavern spell that was played before the Combat.
         var controller = ours ? 3 : 11;
+        // The card data gives one that players never see an internal name.
+        var cards = inCardData ? CardsWith("""{"dbfId":999005,"id":"BG99_001e","mechanics":["ENCHANTMENT_INVISIBLE"],"name":"Mantid Queen ench","set":"BATTLEGROUNDS","type":"ENCHANTMENT"}""")
+            : File.ReadAllText("cards.json");
 
-        var odds = await OddsOf(health: 30, CombatStart(turn: 1, [.. Boards, $"""
+        var odds = await OddsOf(cards, health: 30, CombatStart(turn: 1, [.. Boards, $"""
             D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=40 CardID=BG28_168
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value={controller}
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=BATTLEGROUND_SPELL

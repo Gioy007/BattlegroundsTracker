@@ -134,16 +134,22 @@ fn card_name<'a>(id: &str, cards: &'a [Card]) -> Option<&'a str> {
 }
 
 /// The name to blame an effect by. cinder calls a card that its own table doesn't have by its ID, and an effect without
-/// a card ID by its entity. One that has no name anywhere is an enchantment players never see: the minion that carries it,
-/// or else the card that made it, stands for it.
+/// a card ID by its entity. One that has no name anywhere, or that the game marks as invisible, is an enchantment players
+/// never see: the minion that carries it, or else the card that made it, stands for it.
 fn blamed_name<'a>(effect: &'a UnsupportedEffect, combat: &Combat, cards: &'a [Card]) -> &'a str {
     let own_name = match effect.card_id.as_deref() {
         Some(id) if id == effect.name => card_name(id, cards),
         Some(_) => Some(effect.name.as_str()),
         None => None,
     };
+    let card = effect.card_id.as_deref().and_then(|id| find(cards, id));
+    let invisible = card.is_some_and(|card| {
+        let mut mechanics = card.mechanics.iter();
+        mechanics.any(|mechanic| mechanic == "ENCHANTMENT_INVISIBLE")
+    });
     let carrier = effect.carrier.as_deref();
     own_name
+        .filter(|_| !invisible)
         .or_else(|| carrier.map(|carrier| card_name(carrier, cards).unwrap_or(carrier)))
         .or_else(|| creator_name(effect, combat, cards))
         .unwrap_or(&effect.name)
