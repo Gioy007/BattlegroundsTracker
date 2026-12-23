@@ -34,6 +34,9 @@ public sealed class Game(Mode mode)
 
     public int Triples { get; internal set; }
 
+    /// <summary>Your Rating in its Mode before it, read from memory at its first live line; null until then and when it can't be read.</summary>
+    public int? RatingBefore { get; internal set; }
+
     /// <summary>
     /// The five Lobby tribes, named as in cards.json's races and sorted: read from memory from hero pick on, or else
     /// from the log once it has shown them; null until then.

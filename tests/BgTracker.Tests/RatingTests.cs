@@ -44,6 +44,15 @@ public class RatingTests : IDisposable
     }
 
     [Fact]
+    public void AGameKnowsYourRatingBeforeItFromItsStart()
+    {
+        // With no Game saved this Session, it is the only Rating the overlay has.
+        var tracker = new Tracker(memory: new ScriptedMemory(solo: 6500)).Replay(Game());
+
+        Assert.Equal(6500, tracker.Game!.RatingBefore);
+    }
+
+    [Fact]
     public void ATrackerStartedDuringAGameStillReadsYourRatingBeforeIt()
     {
         // The Game began at 21:40 and ends at 22:02; the Rating doesn't change until it ends.

@@ -16,7 +16,9 @@ public sealed partial class Tracker
     // The first recruit turn starts with the Game's first turn, each later one when the client has shown the Combat before it.
     void StartRecruit()
     {
-        if (inGame) recruitStart = now;
+        if (!inGame) return;
+        recruitStart = now;
+        UpdateShop();
     }
 
     // APM changes only as a recruit turn ends, so it doesn't jump around on the first Actions of a turn.

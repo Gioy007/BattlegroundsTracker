@@ -40,6 +40,7 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 
 - **What gives the result away:** within about 2 s of the Combat's start, GameState also moves `TURN` and the heroes' `PLAYER_LEADERBOARD_PLACE` on. PowerTaskList repeats both when the client has shown the Combat, 8–66 s later in 90 real Combats.
 - **Last-seen board:** the opponent's hero and board arrive together in one `TB_BaconShop_8P_PlayerE` TRIGGER block.
   - Start of Combat effects (Upper Hand, Runic Arcanist, Mantid Queen, Lock and Load, quest rewards) follow as their own blocks before the first ATTACK.
+  - In Duos the opponents' Reserve board enters with a second `HERO_ENTITY` change on the dummy player, a median 21–26 s and at most 55 s before PowerTaskList repeats it. The overlay waits for the repeat.
   - So the board is taken at the first block after the opponent's hero enters. In the real logs, 26 of 158 boards differed from a snapshot taken at the first ATTACK.
 - **Result:** the hero left with minions strikes the other in the Combat's last ATTACK block. The block says `Target=0`; `PROPOSED_DEFENDER` inside it names the hero struck. Without a hero strike the Combat is a tie.
   - The damage also goes to the opponent's own hero, the one on the leaderboard. In all 52 real Solo Combats it agreed with the strike, except against a player already out of the Game.
@@ -74,6 +75,7 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
 ## Shop, board and Counters
 
 - **Shop:** its minions and Tavern spells are in `ZONE=PLAY` under Bob's dummy player, with `ZONE_POSITION` counting from the left. In Combat the same dummy player holds the opponent's board, so only recruit turns count.
+  - GameState leaves the Combat about a second into it and fills the next shop, up to 81 s before the client has shown the Combat (173 of 191 real Combats). So the shop waits for PowerTaskList's `BACON_IN_COMBAT_PHASE=0`.
 - **Counter tags:** the game keeps your running values on your Player entity.
   - `BACON_BLOODGEMBUFFATKVALUE` and `…HEALTHVALUE` are what your Blood Gems give on top of 1/1.
   - `TAVERN_SPELL_ATTACK_INCREASE` and `…HEALTH_INCREASE` are the bonus of your Tavern spells.

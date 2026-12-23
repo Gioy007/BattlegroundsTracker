@@ -64,6 +64,17 @@ public class RecruitTests
         Assert.Empty(tracker.Game.Shop);
     }
 
+    [Fact]
+    public void TheNextShopWaitsForTheClientToHaveShownTheCombat()
+    {
+        // GameState leaves the Combat and fills the next shop about a second into the fight.
+        var tracker = Replay(FirstTurn(), Combat, Combat.Replace("value=1", "value=0"), Card(104, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
+        Assert.Empty(tracker.Game!.Shop);
+
+        tracker.Replay(Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        Assert.Contains("BG37_863", tracker.Game.Shop);
+    }
+
     [Theory]
     [InlineData("Treasure Parrot (1st), Shiny Ring (3rd)", "BG36_763", "BG28_168")]
     [InlineData("Treasure Parrot (1st)", "Pirate")]
@@ -73,6 +84,14 @@ public class RecruitTests
         var tracker = Replay(FirstTurn());
 
         Assert.Equal(expected, ShopPins.Offered(tracker.Game, tracker.Cards, pinned.ToHashSet()));
+    }
+
+    [Fact]
+    public void APinnedCardIsFoundInTheShopAsItsGoldenVersionToo()
+    {
+        var tracker = Replay(FirstTurn(), Card(104, "BG27_005_G", player: 11, position: 4, attack: 2, health: 8));
+
+        Assert.Equal("Timecap'n Hooktail (4th)", ShopPins.Offered(tracker.Game, tracker.Cards, new HashSet<string> { "BG27_005" }));
     }
 
     [Fact]

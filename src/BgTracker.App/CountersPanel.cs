@@ -13,6 +13,7 @@ sealed class CountersPanel : Border
     {
         (Width, Background, CornerRadius, Padding, Child) = (220, Look.Night, new CornerRadius(6), new Thickness(12, 5, 12, 5), rows);
         // Clear of the game's own buttons in the corner.
+        // shortcut: narrower than 16:9 the game leaves no margins and this covers its leaderboard, move the panels when someone plays at 16:10 or 4:3.
         (HorizontalAlignment, VerticalAlignment, Margin) = (HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(8, 0, 0, 60));
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;

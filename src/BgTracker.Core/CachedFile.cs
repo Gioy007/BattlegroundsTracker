@@ -9,7 +9,7 @@ static class CachedFile
     /// The path of the file, up to date: once it is older than <paramref name="maxAge"/> HearthstoneJSON is asked whether it changed.
     /// The one on disk stays when that can't be told; null when there is none.
     /// </summary>
-    /// <param name="check">Throws for a download that must not be kept.</param>
+    /// <param name="check">Throws a <see cref="System.Text.Json.JsonException"/> for a download that must not be kept.</param>
     public static string? Get(string url, string path, TimeSpan maxAge, HttpClient http, Action<byte[]>? check = null)
     {
         try
@@ -17,15 +17,19 @@ static class CachedFile
             var written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : (DateTime?)null;
             if (DateTime.UtcNow - written < maxAge) return path;
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.IfModifiedSince = written;
-            using var response = http.Send(request);
+            // Its caches can answer with the old file for an hour after a change: look back over the last check too.
+            request.Headers.IfModifiedSince = written - TimeSpan.FromHours(2);
+            // The panels wait for this: a silent connection gets seconds, a slow download longer.
+            using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var response = http.Send(request, HttpCompletionOption.ResponseHeadersRead, patience.Token);
+            patience.CancelAfter(TimeSpan.FromSeconds(100));
             if (written is not null && response.StatusCode == HttpStatusCode.NotModified)
             {
                 File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
                 return path;
             }
             var bytes = new MemoryStream();
-            response.EnsureSuccessStatusCode().Content.ReadAsStream().CopyTo(bytes);
+            response.EnsureSuccessStatusCode().Content.CopyToAsync(bytes, patience.Token).GetAwaiter().GetResult();
             check?.Invoke(bytes.ToArray());
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // Written aside and moved in place, so a crash never leaves half a file. The name is this download's own: two may want one file.
@@ -34,7 +38,7 @@ static class CachedFile
             File.Move(part, path, overwrite: true);
             return path;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             return File.Exists(path) ? path : null;
         }
