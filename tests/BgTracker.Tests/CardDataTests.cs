@@ -108,24 +108,4 @@ public class CardDataTests : IDisposable
         Assert.Equal(2, hearthstoneJson.Requests.Count);
         Assert.True(File.Exists(Path.Combine(cacheDir, "258741.json")));
     }
-
-    /// <summary>
-    /// HearthstoneJSON: answers with the given cards.json, or with Status for a build it doesn't have yet,
-    /// or fails like a machine with no network when null.
-    /// </summary>
-    sealed class FakeHttp(byte[]? cardsJson) : HttpMessageHandler
-    {
-        public readonly List<string> Requests = [];
-        public System.Net.HttpStatusCode Status = System.Net.HttpStatusCode.OK;
-
-        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request.RequestUri!.ToString());
-            if (cardsJson is null) throw new HttpRequestException("No such host is known. (api.hearthstonejson.com:443)");
-            return new(Status) { Content = new ByteArrayContent(cardsJson) };
-        }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(Send(request, cancellationToken));
-    }
 }

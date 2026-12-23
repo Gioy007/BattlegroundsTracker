@@ -7,9 +7,10 @@ namespace BgTracker;
 /// A completed Game as saved in the games folder; Id is its GAME_SEED, Hero the picked hero's card ID.
 /// Apm is null in Games saved before the tracker counted Actions.
 /// RatingBefore and RatingAfter are your Rating in its Mode before and after it, null when unknown.
+/// Board is your minions as its last Combat began, null in Games saved before the tracker kept it.
 /// </summary>
 public sealed record GameRecord(string Id, Mode Mode, DateTime Start, DateTime End, int Build, string Hero, int Placement, int Tier, int Triples, int? Apm,
-    int? RatingBefore, int? RatingAfter);
+    int? RatingBefore, int? RatingAfter, IReadOnlyList<Minion>? Board = null);
 
 /// <summary>The saved Games, newest first: the Session (Games that ended in the 12 hours up to now), then all older Games.</summary>
 public sealed record SavedGames(IReadOnlyList<GameRecord> Session, IReadOnlyList<GameRecord> Older);

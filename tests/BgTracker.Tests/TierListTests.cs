@@ -206,6 +206,36 @@ public class TierListTests
         Assert.Equal(("Timecap'n Hooktail", 2, 8), (hooktail.Golden!.Name, hooktail.Golden.Attack, hooktail.Golden.Health));
     }
 
+    [Fact]
+    public void WithoutATierAPickedGroupListsItsCardsOfEveryTier()
+    {
+        var tracker = Replay(MemoryTribes, default, Lobby("GT_BATTLEGROUNDS"), Pick);
+
+        Assert.Equal(["Beast", "Mech", "Murloc", "Pirate", "Neutral", "Tavern spells"], tracker.Cards.TierListGroups(tracker.Game));
+        Assert.Equal(["Tier 3: Iron Groundskeeper 2/2", "Tier 6: Mantid Queen 5/5"], Describe(tracker.Cards.TierList(tracker.Game, group: "Neutral")));
+        Assert.Equal(["Pirate: Timecap'n Hooktail 1/4, Treasure Parrot 5/5"], Describe(tracker.Cards.TierList(tracker.Game, tier: 3, group: "Pirate")));
+    }
+
+    [Fact]
+    public void BetweenGamesTheListHoldsEveryTribeAndADualTribeMinionOnceUnderItsTier()
+    {
+        Assert.Equal([
+            "Tier 2: Gathering Stormer 5/1",
+            "Tier 3: Bot Launcher 3/1, Greymist Infiltrator 4/6, Iron Groundskeeper 2/2, Jumping Jack 3/4, Orc-estra Conductor 4/4, Portal in a Fountain, Shiny Ring, Timecap'n Hooktail 1/4, Treasure Parrot 5/5",
+            "Tier 6: Mantid Queen 5/5",
+        ], Describe(CardsFixture().TierList(game: null)));
+    }
+
+    [Theory]
+    [InlineData("Venomous", "Tier 6: Mantid Queen 5/5")]
+    [InlineData("End of turn", "Tier 2: Gathering Stormer 5/1")]
+    [InlineData("Taunt")]
+    public void AKeywordListsTheCardsThatHaveIt(string keyword, params string[] expected)
+    {
+        Assert.Contains(keyword, Keywords.All);
+        Assert.Equal(expected, Describe(CardsFixture().TierList(game: null, keyword: keyword)));
+    }
+
     static string[] Describe(IReadOnlyList<TierGroup> list) => [.. list.Select(group =>
         $"{group.Name}: {string.Join(", ", group.Cards.Select(c => c.IsPoolSpell ? c.Name : $"{c.Name} {c.Attack}/{c.Health}"))}")];
 

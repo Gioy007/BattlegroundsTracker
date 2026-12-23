@@ -113,6 +113,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
             gameHeader = newOddsEngine is null ? null : [];
+            shopCards.Clear(); counterTags.Clear(); combatOnScreen = false;
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
@@ -123,6 +124,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             // The place a hero is created with, before the first Combat, tells nothing: only its changes wait for the client.
             if (t.Groups[1].Value == "PLAYER_LEADERBOARD_PLACE") Get(currentEntity).PlaceOnScreen = int.Parse(t.Groups[2].Value);
             SeeTribe(currentEntity, t.Groups[1].Value, t.Groups[2].Value);
+            if (t.Groups[1].Value is "ZONE" or "ZONE_POSITION" or "CONTROLLER" or "CARDTYPE") SeeShopCard(currentEntity);
         }
         else if (TagChangeRx().Match(text) is { Success: true } tc)
         {
@@ -133,6 +135,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
             boardPending |= heroChange;
             SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
+            if (tc.Groups[2].Value is "ZONE" or "ZONE_POSITION" or "CONTROLLER") SeeShopCard(id);
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)
@@ -146,7 +149,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             Get(currentEntity).CardId = se.Groups[2].Value;
         }
         else if (HideEntityRx().Match(text) is { Success: true } he)
-            Get(Resolve(he.Groups[1].Value)).Tags[he.Groups[2].Value] = he.Groups[3].Value;
+        {
+            var id = Resolve(he.Groups[1].Value);
+            Get(id).Tags[he.Groups[2].Value] = he.Groups[3].Value;
+            SeeShopCard(id);
+        }
         else if (HeaderRx().Match(text) is { Success: true } h)
         {
             currentEntity = int.Parse(h.Groups[1].Value);
@@ -169,11 +176,16 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         {
             case ("GameEntity", "STATE", "COMPLETE"): InAnyGame = false; break;
             case ("GameEntity", "TURN", var turn): Game?.Turn = BattlegroundsTurn(int.Parse(turn)); break;
-            case ("GameEntity", "BACON_IN_COMBAT_PHASE", "0"): StartRecruit(); break;
+            case ("GameEntity", "BACON_IN_COMBAT_PHASE", var phase):
+                combatOnScreen = phase == "1";
+                if (!combatOnScreen) StartRecruit();
+                UpdateCounters();
+                break;
             case (var hero, "PLAYER_LEADERBOARD_PLACE", var place) when Game is not null:
                 Get(Resolve(hero)).PlaceOnScreen = int.Parse(place);
                 UpdateLeaderboard();
                 break;
+            case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
         }
     }
 
@@ -194,12 +206,15 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         var playerId = hero.Int("PLAYER_ID");
         // Bob, between opponents, has no PLAYER_ID.
         if (playerId == 0 || Game.LastSeenBoards.GetValueOrDefault(playerId)?.Turn == combat.Turn) return;
-        Game.lastSeenBoards[playerId] = new(hero.CardId, combat.Turn, [.. entities.Values
-            .Where(e => e.Tag("CARDTYPE") == "MINION" && e.Tag("ZONE") == "PLAY" && e.Int("CONTROLLER") == dummy.Int("PLAYER_ID"))
-            .OrderBy(e => e.Int("ZONE_POSITION"))
-            .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))]);
+        Game.lastSeenBoards[playerId] = new(hero.CardId, combat.Turn, Minions(dummy));
         UpdateLeaderboard();
     }
+
+    // A player's minions in play, in board order.
+    IReadOnlyList<Minion> Minions(Entity player) => [.. entities.Values
+        .Where(e => e.Tag("CARDTYPE") == "MINION" && e.Tag("ZONE") == "PLAY" && e.Int("CONTROLLER") == player.Int("PLAYER_ID"))
+        .OrderBy(e => e.Int("ZONE_POSITION"))
+        .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))];
 
     // One portrait per player: the first hero with a place, since a hero that dies gets a copy with its place too.
     // Duos teammates share their team's place, so they end up next to each other.
@@ -228,6 +243,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 var opponent = entities.Values.FirstOrDefault(e =>
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
                 Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
+                if (Player(dummy: false) is { } us) Game.Board = Minions(us);
+                EmptyShop();
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {
@@ -237,7 +254,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
                     History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
-                        ratingBefore, ReadMemory(r => r.ReadRatingAfterGame())));
+                        ratingBefore, ReadMemory(r => r.ReadRatingAfterGame()), Game.Board));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).
