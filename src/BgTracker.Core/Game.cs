@@ -43,9 +43,6 @@ public sealed class Game(Mode mode)
     /// <summary>The latest Combat; null before the first one.</summary>
     public Combat? Combat { get; internal set; }
 
-    /// <summary>Whether its Combats get Combat odds: only in Solo, because Solo odds would leave out the reserve boards of Duos.</summary>
-    public bool HasCombatOdds => Mode == Mode.Solo;
-
     /// <summary>The Combat odds of the latest Combat; null until its first estimate. Replaced as a whole, so another thread can read them.</summary>
     public CombatOdds? CombatOdds => estimated is (var combat, var odds) && combat == Combat ? odds : null;
 

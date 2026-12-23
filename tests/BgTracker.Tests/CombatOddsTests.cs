@@ -89,14 +89,39 @@ public class CombatOddsTests
     }
 
     [Fact]
-    public async Task DuosCombatsHaveNoOdds()
+    public async Task DuosOddsAppearOnceAQuarterOfASecondAfterTheFirstAttackAndNeverChange()
     {
-        var tracker = TrackerWith(new ScriptedOddsEngine([Estimate]));
+        var tracker = TrackerWith(new ScriptedOddsEngine([Estimate, new(10_000, 10_000, 0, 0, 0, 0, Exact: false, [], [])]));
 
-        await tracker.ReplayWithOdds(Lobby("GT_BATTLEGROUNDS_DUO"), CombatStart(turn: 1), FirstAttack());
+        // The first attack is logged at 22:18:46.5. A card revealed before the wait is over doesn't bring the odds sooner.
+        await tracker.ReplayWithOdds(Lobby("GT_BATTLEGROUNDS_DUO"), CombatStart(turn: 1), FirstAttack(), CardRevealed("22:18:46.74"));
+        Assert.Null(tracker.Game!.CombatOdds);
+
+        await tracker.ReplayWithOdds("D 22:18:46.75 PowerTaskList.DebugPrintPower() - BLOCK_END");
+        Assert.Equal(Odds, tracker.Game.CombatOdds);
+
+        await tracker.ReplayWithOdds(CardRevealed("22:18:46.8"), CardRevealed("22:18:48.0"), RecruitTurn(2));
+        Assert.Equal(Odds, tracker.Game.CombatOdds);
+
+        await tracker.ReplayWithOdds(CombatStart(turn: 2), FirstAttack(turn: 2));
+        Assert.Null(tracker.Game.CombatOdds);
+
+        await tracker.ReplayWithOdds(RecruitTurn(3));
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(tracker.Game.CombatOdds).Win);
+    }
+
+    [Fact]
+    public async Task ADuosCombatWhoseFirstAttackIsBeforeTheTrackerStartedHasNoOdds()
+    {
+        // The tracker starts between the first attack and the end of the wait.
+        var tracker = TrackerWith(new ScriptedOddsEngine([Estimate]), liveFrom: new DateTime(2026, 12, 13, 22, 18, 46).AddSeconds(0.6));
+
+        await tracker.ReplayWithOdds(Lobby("GT_BATTLEGROUNDS_DUO"), CombatStart(turn: 1), FirstAttack(), CardRevealed("22:18:46.7"), RecruitTurn(2));
 
         Assert.Null(tracker.Game!.CombatOdds);
     }
+
+    static string CardRevealed(string time) => $"D {time} GameState.DebugPrintPower() - SHOW_ENTITY - Updating Entity=50 CardID=SECRET_A";
 
     [Theory]
     [InlineData(499, false)]
@@ -135,16 +160,17 @@ public class CombatOddsTests
     }
 
     [Fact]
-    public async Task AnUnsupportedHiddenSecretIsNamedOnlyAsASecret()
+    public async Task ACardThatTheGameHidesIsNotNamed()
     {
         var tracker = TrackerWith(new ScriptedOddsEngine([Estimate with
         {
-            Unsupported = [new("Card A"), new("Secret A", HiddenSecret: true), new("Secret B", HiddenSecret: true)],
+            Unsupported = [new("Card A"), new("Secret A", "a secret"), new("Secret B", "a secret")],
+            Absent = [new("Card B", "a hidden card")],
         }]));
 
         await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack());
 
-        Assert.Equal(["Card A", "a secret"], Assert.IsType<CombatOdds.Unsupported>(tracker.Game!.CombatOdds).Cards);
+        Assert.Equal(["Card A", "a secret", "a hidden card"], Assert.IsType<CombatOdds.Unsupported>(tracker.Game!.CombatOdds).Cards);
     }
 
     // What an engine does when something in it breaks: at its creation, on a log line, or in an estimate.

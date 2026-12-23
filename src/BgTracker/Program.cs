@@ -42,33 +42,48 @@ var logsDir = PowerLog.LogsDir();
 Console.WriteLine($"Watching {logsDir} (Ctrl+C to quit)");
 PowerLog.Follow(logsDir, path => { tracker = NewTracker(path); Console.WriteLine($"# {path}"); }, feed);
 
-// Replays saved Power.logs and compares the Combat odds of their Solo Combats with how these really ended. It never saves Games.
+// Replays saved Power.logs and compares the Combat odds of their Combats with how these really ended, each Mode on its own. It never saves Games.
 void CheckOdds(string[] logs)
 {
     CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-    var combats = new List<CheckedCombat>();
+    var combats = new List<(string Log, string Opponent, CheckedCombat Combat)>();
     foreach (var log in logs)
     {
-        Console.WriteLine($"# {log}");
+        Console.WriteLine($"# Reading {log}");
         var cards = Cards.None;
         var check = new OddsCheck(build => cards = LoadCards(build), CinderEngine.FromCache);
         PowerLog.Replay(log, check.Feed);
-        foreach (var c in check.Combats)
-            Console.WriteLine($"Turn {c.Turn}: Combat against {cards.Name(c.Opponent ?? "?")}: {(c.Odds is null ? "unknown" : Report.Describe(c.Odds))} -> {Describe(c.Result)}");
-        combats.AddRange(check.Combats);
+        combats.AddRange(check.Combats.Select(c => (log, cards.Name(c.Opponent ?? "?"), c)));
     }
 
-    var summary = OddsSummary.Of(combats);
-    Console.WriteLine();
-    Console.WriteLine($"{summary.Combats} Solo Combats: {summary.WithOdds} with odds, {summary.Unsupported} unsupported, {summary.TooFewSimulations} with too few simulations, {summary.Unknown} unknown");
-    if (summary.Unsupported > 0)
+    foreach (var mode in combats.GroupBy(c => c.Combat.Mode))
     {
-        Console.WriteLine($"Unsupported because of effects the engine can't model: {summary.UnmodelledEffects}, of cards missing from the card data: {summary.AbsentCards}");
-        Console.WriteLine("Cards to blame, by Combats:");
-        foreach (var (card, count) in summary.ToBlame) Console.WriteLine($"{count,5}  {card}");
+        foreach (var log in mode.GroupBy(c => c.Log))
+        {
+            Console.WriteLine();
+            Console.WriteLine($"# {mode.Key} Combats of {log.Key}");
+            foreach (var (_, opponent, c) in log)
+            {
+                var odds = c.Odds is CombatOdds.Unsupported ? new CombatOdds.Unsupported([.. c.ToBlame]) : c.Odds;
+                Console.WriteLine($"Turn {c.Turn}: Combat against {opponent}: {(odds is null ? "unknown" : Report.Describe(odds, c.Mode))} -> {Describe(c.Result)}");
+            }
+        }
+        PrintSummary(mode.Key, OddsSummary.Of(mode.Select(c => c.Combat), mode.Key));
     }
-    PrintScore("Win", summary.Win);
-    PrintScore("Loss", summary.Loss);
+
+    static void PrintSummary(Mode mode, OddsSummary summary)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"{summary.Combats} {mode} Combats: {summary.WithOdds} with odds, {summary.Unsupported} unsupported, {summary.TooFewSimulations} with too few simulations, {summary.Unknown} unknown");
+        if (summary.Unsupported > 0)
+        {
+            Console.WriteLine($"Unsupported because of effects the engine can't model: {summary.UnmodelledEffects}, of cards missing from the card data: {summary.AbsentCards}");
+            Console.WriteLine("Cards to blame, by Combats:");
+            foreach (var (card, count) in summary.ToBlame) Console.WriteLine($"{count,5}  {card}");
+        }
+        PrintScore("Win", summary.Win);
+        PrintScore("Loss", summary.Loss);
+    }
 
     static string Describe(CombatResult? result) => result switch
     {
@@ -118,7 +133,7 @@ sealed class Report
         if (now.Tier != tier) Console.WriteLine($"Tier {tier = now.Tier}");
         if (now.Triples != triples) Console.WriteLine($"Triples: {triples = now.Triples}");
         if (now.LobbyTribes != lobbyTribes) Console.WriteLine($"Lobby tribes: {string.Join(", ", lobbyTribes = now.LobbyTribes!)}");
-        if (combat != null && odds == null && now.HasCombatOdds && (now.Combat != combat || now.Placement != placement))
+        if (combat != null && odds == null && (now.Combat != combat || now.Placement != placement))
             Console.WriteLine($"  Combat odds of turn {combat.Turn}: unknown");
         if (now.Combat != combat)
         {
@@ -131,10 +146,10 @@ sealed class Report
             Console.WriteLine($"  Last-seen board of {cards.Name(board.Hero)} (turn {board.Turn}): {(board.Minions.Count == 0 ? "empty" : string.Join(", ", minions))}");
         }
         // Printed again when a better-known snapshot of the Combat changes them.
-        if (now.CombatOdds is { } latest && Describe(latest) is var text && text != odds) Console.WriteLine($"  Combat odds: {odds = text}");
+        if (now.CombatOdds is { } latest && Describe(latest, now.Mode) is var text && text != odds) Console.WriteLine($"  Combat odds: {odds = text}");
         if (now.Placement != placement) Console.WriteLine($"Game over: Placement {placement = now.Placement}" + (now.Apm is { } apm ? $", {apm} APM" : ""));
     }
 
     /// <summary>What the overlay says about the odds, on one line.</summary>
-    public static string Describe(CombatOdds odds) => CombatOddsText.Of(odds).Replace("\n", "   ");
+    public static string Describe(CombatOdds odds, Mode mode) => CombatOddsText.Of(odds, mode).Replace("\n", "   ");
 }

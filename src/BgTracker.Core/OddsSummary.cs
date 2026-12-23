@@ -1,17 +1,18 @@
 namespace BgTracker;
 
-/// <summary>How well the Combat odds of checked Combats matched how the Combats ended, and how often there were none.</summary>
+/// <summary>How well the Combat odds of a Mode's checked Combats matched how the Combats ended, and how often there were none.</summary>
 /// <param name="Unknown">Combats without an estimate, such as those without a single attack.</param>
 /// <param name="UnmodelledEffects">Unsupported Combats with an effect the engine can't model.</param>
 /// <param name="AbsentCards">Unsupported Combats with a card the engine's card data doesn't have; one can count in both.</param>
-/// <param name="ToBlame">The cards that made odds unsupported, each with the number of Combats it did so in, most first.</param>
+/// <param name="ToBlame">The cards that made odds unsupported, by their real names, each with the number of Combats it did so in, most first.</param>
 /// <param name="Win">The score of the chances to win.</param>
 /// <param name="Loss">The score of the chances to lose.</param>
 public sealed record OddsSummary(int Combats, int WithOdds, int Unsupported, int TooFewSimulations, int Unknown,
     int UnmodelledEffects, int AbsentCards, IReadOnlyList<(string Card, int Combats)> ToBlame, OddsScore Win, OddsScore Loss)
 {
-    public static OddsSummary Of(IReadOnlyList<CheckedCombat> combats)
+    public static OddsSummary Of(IEnumerable<CheckedCombat> all, Mode mode)
     {
+        var combats = all.Where(c => c.Mode == mode).ToList();
         var unsupported = combats.Where(c => c.Odds is CombatOdds.Unsupported).ToList();
         var scored = combats.Where(c => c is { Odds: CombatOdds.Odds, Result: not null }).Select(c => (Odds: (CombatOdds.Odds)c.Odds!, c.Result!.Damage)).ToList();
         return new(combats.Count,
@@ -21,7 +22,7 @@ public sealed record OddsSummary(int Combats, int WithOdds, int Unsupported, int
             Unknown: combats.Count(c => c.Odds is null),
             UnmodelledEffects: unsupported.Count(c => c.Estimate!.Unsupported.Count > 0),
             AbsentCards: unsupported.Count(c => c.Estimate!.Absent.Count > 0),
-            ToBlame: [.. unsupported.SelectMany(c => ((CombatOdds.Unsupported)c.Odds!).Cards).CountBy(card => card).OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value))],
+            ToBlame: [.. unsupported.SelectMany(c => c.ToBlame).CountBy(card => card).OrderByDescending(c => c.Value).Select(c => (c.Key, c.Value))],
             Win: OddsScore.Of([.. scored.Select(c => (c.Odds.Win, c.Damage > 0))]),
             Loss: OddsScore.Of([.. scored.Select(c => (c.Odds.Loss, c.Damage < 0))]));
     }

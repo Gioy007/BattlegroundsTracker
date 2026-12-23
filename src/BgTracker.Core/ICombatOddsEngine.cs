@@ -13,7 +13,8 @@ public interface ICombatOddsEngine
     bool Feed(string line);
 
     /// <summary>
-    /// Simulates the latest Combat from its latest snapshot, as it stood at the first attack.
+    /// Simulates the latest Combat from its latest snapshot, as it stood at the first attack. In Duos it also takes both Reserve boards,
+    /// and fails when the log hasn't told all four boards.
     /// Takes up to a few seconds, and may run while another thread feeds lines.
     /// </summary>
     CombatEstimate Estimate();
@@ -21,8 +22,8 @@ public interface ICombatOddsEngine
 
 /// <summary>What the simulations of a Combat gave.</summary>
 /// <param name="Completed">Simulations that ended in a win, a tie or a loss.</param>
-/// <param name="KnocksOut">Wins that knock the opponent out of the Game.</param>
-/// <param name="KnockedOut">Losses that knock you out.</param>
+/// <param name="KnocksOut">Wins that knock the opponent, or in Duos the opponents' team, out of the Game.</param>
+/// <param name="KnockedOut">Losses that knock you, or in Duos your team, out.</param>
 /// <param name="Exact">The Combat involves no randomness: its single simulation is certain.</param>
 /// <param name="Unsupported">What the engine can't model in the Combat.</param>
 /// <param name="Absent">Cards the engine's card data doesn't have.</param>
@@ -31,5 +32,5 @@ public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losse
 
 /// <summary>A card that keeps a Combat from being simulated right.</summary>
 /// <param name="Name">Its card ID when it has no name; an enchantment without one goes by the minion that carries it or the card that made it.</param>
-/// <param name="HiddenSecret">A secret of the opponent's, which the game hides until it triggers: its name must never reach the screen.</param>
-public sealed record BlamedCard(string Name, bool HiddenSecret = false);
+/// <param name="OnScreen">What the screen calls a card that the game hides, such as a secret of the opponent's: its name must never reach the screen. Null when it isn't hidden.</param>
+public sealed record BlamedCard(string Name, string? OnScreen = null);

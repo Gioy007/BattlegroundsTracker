@@ -4,12 +4,12 @@ namespace BgTracker;
 public abstract record CombatOdds
 {
     /// <summary>Your chances, as percentages of the completed simulations.</summary>
-    /// <param name="KnocksOut">The chance that the Combat knocks the opponent out of the Game.</param>
-    /// <param name="KnockedOut">The chance that it knocks you out.</param>
+    /// <param name="KnocksOut">The chance that the Combat knocks the opponent, or in Duos the opponents' team, out of the Game.</param>
+    /// <param name="KnockedOut">The chance that it knocks you, or in Duos your team, out.</param>
     public sealed record Odds(double Win, double Tie, double Loss, double KnocksOut, double KnockedOut, int Simulations) : CombatOdds;
 
     /// <summary>The engine can't model something in the Combat: any odds would be wrong.</summary>
-    /// <param name="Cards">Names of the cards to blame, each once; a hidden secret is only "a secret".</param>
+    /// <param name="Cards">Names of the cards to blame, each once; one that the game hides is only "a secret" or "a hidden card".</param>
     public sealed record Unsupported(IReadOnlyList<string> Cards) : CombatOdds;
 
     /// <summary>Time ran out before enough simulations completed.</summary>
@@ -19,7 +19,7 @@ public abstract record CombatOdds
 
     internal static CombatOdds From(CombatEstimate estimate)
     {
-        if (estimate.Unsupported.Concat(estimate.Absent).Select(c => c.HiddenSecret ? "a secret" : c.Name).Distinct().ToList() is { Count: > 0 } cards) return new Unsupported(cards);
+        if (estimate.Unsupported.Concat(estimate.Absent).Select(c => c.OnScreen ?? c.Name).Distinct().ToList() is { Count: > 0 } cards) return new Unsupported(cards);
         if (!estimate.Exact && estimate.Completed < MinSimulations) return new TooFewSimulations(estimate.Completed);
         double Percent(int count) => 100.0 * count / estimate.Completed;
         return new Odds(Percent(estimate.Wins), Percent(estimate.Ties), Percent(estimate.Losses),
@@ -27,13 +27,18 @@ public abstract record CombatOdds
     }
 }
 
-// Combat odds: the engine follows every line, and simulates live Solo Combats off the log follower's thread.
+// Combat odds: the engine follows every line, and simulates live Combats off the log follower's thread.
 public sealed partial class Tracker
 {
+    // The log writes a Duos Combat in one burst: this long after its first attack, it has told which Reserve boards enter and how they stand then.
+    static readonly TimeSpan DuosWait = TimeSpan.FromSeconds(0.25);
+
     ICombatOddsEngine? oddsEngine;
     List<string>? gameHeader; // the game's lines up to its build, which an engine created there still has to see
     Combat? pastCombat; // the latest Combat whose first attack is in the log's past
     volatile int snapshots; // counts the snapshots to estimate
+    Combat? duosCombat; // the latest Duos Combat with a first attack
+    DateTime? duosEstimateAt; // when its one estimate is due; null once started
 
     /// <summary>The estimates under way of the latest Combat's odds; completed when there are none.</summary>
     public Task CombatOddsEstimate { get; private set; } = Task.CompletedTask;
@@ -57,11 +62,13 @@ public sealed partial class Tracker
     {
         gameHeader?.Add(line);
         if (oddsEngine is not { } engine) return;
-        try { if (!engine.Feed(line)) return; }
+        bool newSnapshot;
+        try { newSnapshot = engine.Feed(line); }
         catch (Exception) { oddsEngine = null; return; } // it missed a line: its boards can't be trusted any more
 
-        if (Game is not { HasCombatOdds: true, Combat: { } combat } game) return;
-        if (now < liveFrom) pastCombat = combat;
+        if (Game is not { Combat: { } combat } game) return;
+        if (newSnapshot && now < liveFrom) pastCombat = combat;
+        if (game.Mode == Mode.Duos ? !DuosEstimateIsDue(combat, newSnapshot) : !newSnapshot) return;
         if (ReferenceEquals(combat, pastCombat)) return;
         var snapshot = ++snapshots;
         CombatOddsEstimate = CombatOddsEstimate.ContinueWith(_ =>
@@ -70,5 +77,14 @@ public sealed partial class Tracker
             try { game.estimated = Tuple.Create(combat, CombatOdds.From(engine.Estimate())); }
             catch (Exception) { } // the odds stay as they were: unknown, or those of the snapshot before
         }, TaskScheduler.Default);
+    }
+
+    // Duos odds never change, and come after the same wait in every Combat: when they came or changed would tell that a Reserve board had to enter (ADR 0004).
+    bool DuosEstimateIsDue(Combat combat, bool newSnapshot)
+    {
+        if (newSnapshot && !ReferenceEquals(combat, duosCombat)) (duosCombat, duosEstimateAt) = (combat, now + DuosWait);
+        if (!ReferenceEquals(combat, duosCombat) || duosEstimateAt is not { } due || now < due) return false;
+        duosEstimateAt = null;
+        return true;
     }
 }

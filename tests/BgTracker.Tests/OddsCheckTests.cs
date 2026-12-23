@@ -58,8 +58,30 @@ public class OddsCheckTests
     }
 
     [Fact]
-    public void DuosCombatsAreLeftOut() =>
-        Assert.Empty(Check(Lobby("GT_BATTLEGROUNDS_DUO"), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5)));
+    public void ADuosCombatIsCheckedToo()
+    {
+        // Our teammate's 9/9 beats both opponents. The recruit turn ends the wait for the odds.
+        var combat = Assert.Single(Check(Lobby("GT_BATTLEGROUNDS_DUO"), DuosCombatStart([], [new("BG27_000", 9, 9)], [new("BG27_000", 1, 1)], [], teammateFirst: true),
+            FirstAttack(attacker: 451), HeroStrike(1, attacker: 450, defender: 550, damageTag: 5), RecruitTurn(2)));
+
+        Assert.Equal(Mode.Duos, combat.Mode);
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(combat.Odds).Win);
+        Assert.Equal(new CombatResult(Turn: 1, Damage: 5, LoserKnockedOut: false), combat.Result);
+    }
+
+    [Fact]
+    public void AHiddenCardToBlameHasItsRealName()
+    {
+        // In Solo a secret of the opponent's, and in Duos a minion of the opponents' Reserve board.
+        var solo = Assert.Single(Check(Lobby(), CombatStart(turn: 1, OurMinion, HiddenSecret(41, "BG99_Secret_001")), FirstAttack(attacker: 83)));
+        var duos = Assert.Single(Check(Lobby("GT_BATTLEGROUNDS_DUO"), DuosCombatStart([new("BG27_000", 9, 9)], [], [new("BG27_000", 1, 1)], [new("BG99_001", 1, 1)]),
+            FirstAttack(attacker: 301), RecruitTurn(2)));
+
+        Assert.Equal(["a secret"], Assert.IsType<CombatOdds.Unsupported>(solo.Odds).Cards);
+        Assert.Equal(["BG99_Secret_001"], solo.ToBlame);
+        Assert.Equal(["a hidden card"], Assert.IsType<CombatOdds.Unsupported>(duos.Odds).Cards);
+        Assert.Equal(["BG99_001"], duos.ToBlame);
+    }
 
     [Fact]
     public void ALineThatBreaksTheEngineLeavesTheRestOfTheGameUnknownAndTheRunGoesOn()

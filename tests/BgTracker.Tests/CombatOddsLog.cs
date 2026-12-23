@@ -83,22 +83,27 @@ static class CombatOddsLog
     /// <summary>A minion of a player's board in a Duos Combat: its card, Attack and Health.</summary>
     public sealed record DuosMinion(string Card, int Attack, int Health);
 
+    /// <summary>A card of a player's in a Duos Combat that is not on the board, with the zone it goes to when it enters. An enchantment is attached to the card before it.</summary>
+    public sealed record DuosCard(int Id, string Card, string Type, string Zone);
+
     /// <summary>
     /// A Duos Combat on turn 1 up to its first attack, laid out as docs/power-log.md tells: the other three boards are copied, then both
     /// Front boards enter. Our minions are 301, 302 and so on from left to right; those of player p enter as p51, p52 and so on.
-    /// The log lacks the copy of a board that is null.
+    /// The log lacks the copy of a board that is null. <paramref name="otherCards"/> are those of player <paramref name="owner"/>.
     /// </summary>
-    public static string DuosCombatStart(DuosMinion[] ours, DuosMinion[] teammates, DuosMinion[] opponents, DuosMinion[]? opponentsTeammates, bool teammateFirst = false) => $"""
+    public static string DuosCombatStart(DuosMinion[] ours, DuosMinion[] teammates, DuosMinion[] opponents, DuosMinion[]? opponentsTeammates, bool teammateFirst = false,
+        int owner = 0, params DuosCard[] otherCards) => $"""
         {string.Join('\n', ours.Select((m, i) => Minion(301 + i, ours: true, m.Card, m.Attack, m.Health, i + 1)))}
         D 22:18:46.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=2
         D 22:18:46.1 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1
         D 22:18:46.1 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=3533 value=1
-        {BoardCopy(5, opponents)}
-        {BoardCopy(4, teammates)}
-        {(opponentsTeammates is null ? "" : BoardCopy(6, opponentsTeammates))}
+        {BoardCopy(5, opponents, owner == 5 ? otherCards : [])}
+        {BoardCopy(4, teammates, owner == 4 ? otherCards : [])}
+        {(opponentsTeammates is null ? "" : BoardCopy(6, opponentsTeammates, owner == 6 ? otherCards : []))}
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=1453 value=1
         {(teammateFirst ? $"{OurBoardMovesTo("SETASIDE", ours.Length)}\n{Board(4, teammates)}" : "")}
         {Board(5, opponents)}
+        {(owner == 5 ? string.Join('\n', otherCards.Select(Enters)) : "")}
         {BoardsComplete}
         """;
 
@@ -130,7 +135,7 @@ static class CombatOddsLog
     static string Dead(int[] minions) => string.Join('\n', minions.Select(id => $"D 22:18:46.5 GameState.DebugPrintPower() - TAG_CHANGE Entity={id} tag=ZONE value=GRAVEYARD"));
 
     // The copies are ours to control, and stand aside. Unlike the minions in play, they have no position.
-    static string BoardCopy(int player, DuosMinion[] minions) => $"""
+    static string BoardCopy(int player, DuosMinion[] minions, DuosCard[] otherCards) => $"""
         D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={player}00 CardID=TB_BaconShop_HERO_PH
         D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=3
         D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO
@@ -139,6 +144,13 @@ static class CombatOddsLog
         D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=SETASIDE
         D 22:18:46.2 GameState.DebugPrintPower() -         tag=PLAYER_TECH_LEVEL value=2
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={player}00 tag=BACON_COMBAT_PHASE_HERO value=1
+        {string.Join('\n', otherCards.Select(c => $"""
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={c.Id} CardID={c.Card}
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=3
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value={c.Type}
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value={(c.Type == "ENCHANTMENT" ? "PLAY" : "SETASIDE")}
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag={(c.Type == "ENCHANTMENT" ? $"ATTACHED value={c.Id - 1}" : $"SECRET value={(c.Zone == "SECRET" && c.Card != "BG_OldGod" ? 1 : 0)}")}
+            """))}
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=1453 value=1
         {string.Join('\n', minions.Select((m, i) => $"""
             D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={player}{i + 1:00} CardID={m.Card}
@@ -163,6 +175,18 @@ static class CombatOddsLog
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={(player == 4 ? "Me#1234" : "The Innkeeper")} tag=HERO_ENTITY value={player}50
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={player}50 tag=BACON_COMBAT_PHASE_HERO value=1
         {string.Join('\n', minions.Select((m, i) => Minion(player * 100 + 51 + i, ours: player == 4, m.Card, m.Attack, m.Health, i + 1)))}
+        """;
+
+    // The copies of a player's other cards enter themselves. On the opponents' side the log hides them, and shows again only those in play.
+    // An enchantment on a card in hand is hidden too, but stays ours to control.
+    static string Enters(DuosCard card) => card.Type == "ENCHANTMENT" ? $"D 22:18:46.2 GameState.DebugPrintPower() -     HIDE_ENTITY - Entity={card.Id} tag=ZONE value=PLAY" : $"""
+        D 22:18:46.2 GameState.DebugPrintPower() -     HIDE_ENTITY - Entity={card.Id} tag=ZONE value=SETASIDE
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={card.Id} tag=CONTROLLER value=11
+        {(card.Zone == "PLAY" ? $"""
+            D 22:18:46.2 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity={card.Id} CardID={card.Card}
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+            """ : "")}
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={card.Id} tag=ZONE value={card.Zone}
         """;
 
     static string OurBoardMovesTo(string zone, int minions) => $"""

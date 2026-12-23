@@ -79,7 +79,64 @@ public class CinderEngineDuosTests
         var estimate = EstimateOf(DuosCombatStart([new("BG99_001", 1, 1)], [new("BG99_002", 1, 1)], [new("BG99_003", 1, 1)], [new("BG99_004", 1, 1)]),
             FirstAttack(attacker: 301));
 
-        Assert.Equal(["BG99_001", "BG99_002", "BG99_003", "BG99_004"], estimate.Absent.Select(c => c.Name).Order());
+        Assert.Equal([new("BG99_001"), new("BG99_002"), new("BG99_003"), new("BG99_004", "a hidden card")], estimate.Absent.OrderBy(c => c.Name));
+    }
+
+    [Theory]
+    [InlineData(4, null, null)] // our teammate
+    [InlineData(5, null, "a secret")] // the opponents' Front board
+    [InlineData(6, "a hidden card", "a secret")] // their Reserve board
+    public void WhatTheEngineCantModelIsNamedOnScreenOnlyWhenTheGameShowsIt(int player, string? card, string? secret)
+    {
+        // The engine doesn't know these cards, and the Deity lacks what it needs.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [Plain(1, 1)], [Plain(4, 4)], [Plain(1, 1)], owner: player, otherCards: [
+            new(player * 100 + 10, "BG99_HP_001", "HERO_POWER", "PLAY"),
+            new(player * 100 + 11, "BG99_MagicItem_001", "BATTLEGROUND_TRINKET", "PLAY"),
+            new(player * 100 + 12, "BG_OldGod", "SPELL", "SECRET"),
+            new(player * 100 + 13, "BG99_Secret_001", "SPELL", "SECRET"),
+        ]), FirstAttack(attacker: 301));
+
+        Assert.Equal([new("BG99_HP_001", card), new("BG99_MagicItem_001", card), new("BG99_Secret_001", secret), new("Secret Deity", card)],
+            estimate.Unsupported.OrderBy(c => c.Name, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WhatCantBePlacedOnTheOpponentsFrontBoardIsNotNamedOnScreen()
+    {
+        // An enchantment on the player could come from the hand or from the other opponent.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [], [Plain(4, 4)], []), """
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=590 CardID=BG99_001e
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATTACHED value=9
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            """, FirstAttack(attacker: 301));
+
+        Assert.Equal(new BlamedCard("BG99_001e", "a hidden card"), Assert.Single(estimate.Unsupported));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void ASpellInHandIsNotToBlame(int player)
+    {
+        // As in the real logs, the spell's enchantment is in play and ours to control, whoever holds the spell. The engine doesn't know it.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [], [Plain(4, 4)], [], owner: player, otherCards: [
+            new(player * 100 + 10, "BG28_168", "SPELL", "HAND"),
+            new(player * 100 + 11, "BG99_001e", "ENCHANTMENT", "PLAY"),
+        ]), FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+    }
+
+    [Fact]
+    public void AMinionOfTheOpponentsReserveBoardIsNotNamedOnScreenEvenOnceItEntered()
+    {
+        string[] log = [DuosCombatStart([Plain(4, 4)], [], [Plain(1, 1)], [new("BG99_001", 1, 1)]), FirstAttack(attacker: 301)];
+
+        Assert.All([EstimateOf(log), EstimateOf([.. log, ReserveEnters(6, [new("BG99_001", 1, 1)], dead: 551)])],
+            estimate => Assert.All(estimate.Absent.Concat(estimate.Unsupported), c => Assert.Equal(new("BG99_001", "a hidden card"), c)));
     }
 
     [Fact]

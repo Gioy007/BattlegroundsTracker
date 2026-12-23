@@ -52,6 +52,25 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 
   - Players never see it, so the odds name the minion that carries it, or else the card that made it, from its `CREATOR_DBID`.
   - In both real cases it was `BG37_230e`, made by Ruthless Pursuer. It sat on a Tavern spell played in the recruit turn, and left `ZONE=PLAY` only after the Combat's first attack.
 
+## Duos Combat
+
+Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind each fact are in `research_notes/Combat odds engine/duos_combat_odds.md`.
+
+- **Whose board:** there are still only two Player entities. The `PLAYER_ID` of the hero in play tells whose board is on the field, and `BACON_DUO_TEAMMATE_PLAYER_ID` on our Player tells who our teammate is.
+- **Copies:** right after `BACON_IN_COMBAT_PHASE=1`, the log copies the boards of the next opponent, our teammate and the next opponent's teammate, always in this order, into `ZONE=SETASIDE` and under our control.
+  - Each copy starts with a hero that has its `PLAYER_ID` and gets `BACON_COMBAT_PHASE_HERO=1`. Its hero powers, trinkets, Deity, secrets and hand follow, then its minions between GameEntity's `1453=1` and `1453=0`, without a `ZONE_POSITION`. The log doesn't name the tags `1453` and `3533`.
+  - Cards in the opponents' hands have their card ID there, before `HIDE_ENTITY` hides them.
+  - Our own board isn't among them: it is in play as the Combat starts.
+- **Entering:** two boards face each other each time `3533` goes back to 0 on GameEntity: first the two Front boards, then once more for each Reserve board, when the board before it is dead. Either teammate can have the Front board.
+  - The hero and the minions enter as new entities; the hero powers, trinkets and hand of the copy enter themselves. When our teammate's board is on the field, our hero and minions are set aside.
+  - A board can enter with other stats than its copy had, 42 times out of 395.
+  - An enchantment on a card in another player's hand stays ours to control.
+- **Timing:** everything after the first attack is logged at the same instant, the last Reserve board and the result included.
+- **Rules:**
+  - A Reserve board gets its Start of Combat when it enters. The survivors keep their Health, effects and attack order. In every pair the side with more minions attacks first.
+  - When a team has no board left, the other's hero strikes. If that team's Reserve board never entered, its leftmost minions first fill the free slots, up to seven minions.
+  - The damage is the Tier of the striking hero plus those of the minions on the field, up to the cap. Both teammates share one Health.
+
 ## Lobby tribes
 
 - **Tags:** pool minions carry `IS_BACON_POOL_MINION=1` and `BACON_SUBSET_<TRIBE>` tags.

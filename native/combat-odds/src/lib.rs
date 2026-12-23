@@ -7,7 +7,7 @@
 //! One thread may feed an engine while another estimates; freeing it must wait for both.
 
 use bg_card_db::Card;
-use bg_sim_core::observed::{self, UnsupportedEffect};
+use bg_sim_core::observed::{self, EffectSource, UnsupportedEffect};
 use bg_sim_core::{Settings, Simulation, relevance, run_in_live_pool};
 use bg_state_engine::duos::LogReader;
 use bg_state_engine::{Combat, CombatSide};
@@ -76,8 +76,54 @@ struct Estimate {
 #[serde(rename_all = "camelCase")]
 struct BlamedCard {
     name: String,
-    /// The core must not show the name: see `is_hidden_secret`.
-    hidden_secret: bool,
+    /// What the screen must call it instead, when the game hides it from us.
+    on_screen: Option<&'static str>,
+}
+
+const HIDDEN_CARD: &str = "a hidden card";
+
+/// What the game shows us of the opponents' side of a Combat.
+#[derive(Clone, Copy, PartialEq)]
+enum Shown {
+    /// In Solo: everything is named but the secrets.
+    AllButSecrets,
+    /// In Duos, the Front board: its hero, minions, hero powers, trinkets, quests and Deity, but not the hand.
+    Board,
+    /// In Duos, the Reserve board.
+    Nothing,
+}
+
+/// What to call an effect on screen instead of its name. It doesn't change once the Combat has revealed the card: the log tells it
+/// before the client shows it.
+fn on_screen(effect: &UnsupportedEffect, combat: &Combat, shown: Shown) -> Option<&'static str> {
+    if effect.side == Some(CombatSide::Friendly) || effect.source == EffectSource::Anomaly {
+        return None;
+    }
+    if is_hidden_secret(effect, combat) {
+        return Some("a secret");
+    }
+    let is_shown = match shown {
+        Shown::AllButSecrets => true,
+        Shown::Board => is_on_board(effect, combat),
+        Shown::Nothing => false,
+    };
+    (!is_shown).then_some(HIDDEN_CARD)
+}
+
+/// Whether an effect that is no secret belongs to what the opponents' hero and board show. What can't be placed doesn't.
+fn is_on_board(effect: &UnsupportedEffect, combat: &Combat) -> bool {
+    use EffectSource::*;
+    match effect.source {
+        Minion | MinionEnchantment | Hero | HeroPower | Trinket | Quest => true,
+        // A quest or a Deity. An enchantment on a secret comes with this source too.
+        Secret => combat.snapshot.iter().any(|snapshot| {
+            let mut others = snapshot.opposing.other.iter();
+            others.any(|entity| {
+                entity.zone.as_deref() == Some("SECRET") && entity.card_id == effect.card_id
+            })
+        }),
+        _ => false,
+    }
 }
 
 /// A card's name: the catalog's, or for a card missing from it, the one in cinder's own table.
@@ -124,7 +170,7 @@ fn creator_name<'a>(
         .map(|card| card.name.as_str())
 }
 
-/// Whether the effect is a secret of the opponent's. One that triggered counts too: the log tells it before the client shows it.
+/// Whether an effect that isn't ours is a secret of the opponent's. One that triggered counts too: the log tells it before the client shows it.
 /// Other cards in the SECRET zone, such as quests and Deities, are in plain sight and don't have the SECRET tag.
 fn is_hidden_secret(effect: &UnsupportedEffect, combat: &Combat) -> bool {
     let start = combat.start.as_ref();
@@ -132,22 +178,21 @@ fn is_hidden_secret(effect: &UnsupportedEffect, combat: &Combat) -> bool {
         combat.snapshot.as_ref(),
         start.and_then(|start| start.snapshot.as_ref()),
     ];
-    effect.side != Some(CombatSide::Friendly)
-        && snapshots
-            .into_iter()
-            .flatten()
-            .flat_map(|snapshot| {
-                snapshot
-                    .opposing
-                    .other
-                    .iter()
-                    .chain(&snapshot.unassigned_effects)
-            })
-            .any(|entity| {
-                entity.zone.as_deref() == Some("SECRET")
-                    && entity.card_id == effect.card_id
-                    && (entity.card_id.is_none() || entity.tag("SECRET") == Some("1"))
-            })
+    snapshots
+        .into_iter()
+        .flatten()
+        .flat_map(|snapshot| {
+            snapshot
+                .opposing
+                .other
+                .iter()
+                .chain(&snapshot.unassigned_effects)
+        })
+        .any(|entity| {
+            entity.zone.as_deref() == Some("SECRET")
+                && entity.card_id == effect.card_id
+                && (entity.card_id.is_none() || entity.tag("SECRET") == Some("1"))
+        })
 }
 
 /// The catalog is sorted by card ID.
@@ -224,7 +269,12 @@ pub unsafe extern "C" fn combat_odds_estimate(
             drop(log);
             let boards = boards.ok_or("the log doesn't give the Combat's four boards")?;
             let [ours, theirs] = &boards.reserves;
-            estimate_combat(&[&boards.fronts, ours, theirs], cards, |settings| {
+            let combats = [
+                (&boards.fronts, Shown::Board),
+                (ours, Shown::Nothing),
+                (theirs, Shown::Nothing),
+            ];
+            estimate_combat(&combats, cards, |settings| {
                 observed::estimate_duos_boards(&boards, cards, settings)
                     .map(|estimate| (estimate.simulation, estimate.unsupported_effects.into()))
             })?
@@ -232,7 +282,7 @@ pub unsafe extern "C" fn combat_odds_estimate(
             let combat = log.reader.tracker.fights().last().cloned();
             drop(log);
             let combat = combat.ok_or("no Combat yet")?;
-            estimate_combat(&[&combat], cards, |settings| {
+            estimate_combat(&[(&combat, Shown::AllButSecrets)], cards, |settings| {
                 observed::estimate(&combat, cards, settings)
                     .map(|estimate| (estimate.simulation, vec![estimate.unsupported_effects]))
             })?
@@ -243,22 +293,27 @@ pub unsafe extern "C" fn combat_odds_estimate(
     })
 }
 
-/// `simulate` gives what cinder can't model in each of `combats`, which together hold all the Combat's boards.
+/// `combats` together hold all the Combat's boards, and `simulate` gives what cinder can't model in each.
 fn estimate_combat<E: Display + Send>(
-    combats: &[&Combat],
+    combats: &[(&Combat, Shown)],
     cards: &[Card],
     simulate: impl FnOnce(Settings) -> Result<(Simulation, Vec<Vec<UnsupportedEffect>>), E> + Send,
 ) -> Result<Estimate, String> {
     let absent: Vec<_> = combats
         .iter()
-        .flat_map(|combat| combat.friendly.iter().chain(&combat.opposing))
-        .map(|minion| minion.card_id.as_deref())
-        .filter(|id| id.and_then(|id| find(cards, id)).is_none())
-        .map(|id| BlamedCard {
+        .flat_map(|(combat, shown)| {
+            let theirs = (*shown == Shown::Nothing).then_some(HIDDEN_CARD);
+            let opposing = combat.opposing.iter().map(move |minion| (minion, theirs));
+            let friendly = combat.friendly.iter().map(|minion| (minion, None));
+            friendly.chain(opposing)
+        })
+        .map(|(minion, on_screen)| (minion.card_id.as_deref(), on_screen))
+        .filter(|(id, _)| id.and_then(|id| find(cards, id)).is_none())
+        .map(|(id, on_screen)| BlamedCard {
             name: id
                 .map_or("Unknown card", |id| card_name(id, cards).unwrap_or(id))
                 .to_owned(),
-            hidden_secret: false,
+            on_screen,
         })
         .collect();
     let settings = Settings {
@@ -289,10 +344,11 @@ fn estimate_combat<E: Display + Send>(
         unsupported: combats
             .iter()
             .zip(&unsupported)
-            .flat_map(|(combat, effects)| effects.iter().map(move |effect| (combat, effect)))
-            .map(|(combat, effect)| BlamedCard {
-                name: blamed_name(effect, combat, cards).to_owned(),
-                hidden_secret: is_hidden_secret(effect, combat),
+            .flat_map(|((combat, shown), effects)| {
+                effects.iter().map(|effect| BlamedCard {
+                    name: blamed_name(effect, combat, cards).to_owned(),
+                    on_screen: on_screen(effect, combat, *shown),
+                })
             })
             .collect(),
         absent,

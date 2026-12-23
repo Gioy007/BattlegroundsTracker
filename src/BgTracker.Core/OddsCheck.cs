@@ -5,17 +5,20 @@ namespace BgTracker;
 /// <param name="LoserKnockedOut">The damage knocked the hero that took it out of the Game.</param>
 public sealed record CombatResult(int Turn, int Damage, bool LoserKnockedOut);
 
-/// <summary>A Solo Combat of a saved Power.log: what its simulations gave next to how it really ended. Each is null when unknown.</summary>
-/// <param name="Opponent">Card ID of the opponent's hero.</param>
-public sealed record CheckedCombat(int Turn, string? Opponent, CombatEstimate? Estimate, CombatResult? Result)
+/// <summary>A Combat of a saved Power.log: what its simulations gave next to how it really ended. Each is null when unknown.</summary>
+/// <param name="Opponent">Card ID of the opponent's hero; in Duos, that of the opponent you were due to meet.</param>
+public sealed record CheckedCombat(Mode Mode, int Turn, string? Opponent, CombatEstimate? Estimate, CombatResult? Result)
 {
     /// <summary>The Combat odds the Game has of this Combat; null when unknown.</summary>
     public CombatOdds? Odds => Estimate is null ? null : CombatOdds.From(Estimate);
+
+    /// <summary>The cards that make the odds unsupported, each once and by its real name, even one that the game hides.</summary>
+    public IEnumerable<string> ToBlame => Estimate is null ? [] : Estimate.Unsupported.Concat(Estimate.Absent).Select(card => card.Name).Distinct();
 }
 
 /// <summary>
-/// Checks the Combat odds of a saved Power.log against how its Solo Combats really ended, for the console.
-/// The real results stay here: the Game and the overlay must never have them.
+/// Checks the Combat odds of a saved Power.log against how its Combats really ended, for the console.
+/// The real results, and the names of the cards that the game hides, stay here: the Game and the overlay must never have them.
 /// </summary>
 public sealed class OddsCheck
 {
@@ -27,7 +30,7 @@ public sealed class OddsCheck
     public OddsCheck(Func<int, Cards> loadCards, Func<int, CinderEngine> newEngine) =>
         tracker = new(loadCards, newOddsEngine: build => engine = new(newEngine(build)));
 
-    /// <summary>The log's Solo Combats so far.</summary>
+    /// <summary>The log's Combats so far.</summary>
     public IReadOnlyList<CheckedCombat> Combats => combats;
 
     /// <summary>Takes the next log line, and waits for the Combat odds it brings.</summary>
@@ -35,11 +38,11 @@ public sealed class OddsCheck
     {
         tracker.Feed(line);
         tracker.CombatOddsEstimate.Wait();
-        if (tracker.Game is not { HasCombatOdds: true, Combat: { } latest }) return;
+        if (tracker.Game is not { Combat: { } latest } game) return;
         if (!ReferenceEquals(latest, combat))
         {
             combat = latest;
-            combats.Add(new(latest.Turn, latest.Opponent, null, null));
+            combats.Add(new(game.Mode, latest.Turn, latest.Opponent, null, null));
             engine?.Latest = null;
         }
         var current = combats[^1];
