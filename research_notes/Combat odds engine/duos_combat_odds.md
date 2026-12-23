@@ -189,6 +189,37 @@ With four whole boards, yes: about as good as Solo's. The first pair is predicte
   - **A turn 1 Combat, 100% win, really lost.** The opponent's hero power, Lock and Load, summoned a minion that attacked at once. In the log two enemy minions survived the first pair; in the simulation it is always one. The first pair is cinder's normal path, so the gap may be in Solo too. The cause was not found.
   - **A turn 4 Combat, 98% win, really lost.** The simulation loses it too, in about 0.5% of runs. It may be plain bad luck.
 
+### After the final code
+
+The tracker's own odds check, on the same three logs plus the three Solo ones, after the fixes below (cinder at `f246baa`). For each pair, the minions that survived in the log were compared with those of 10,000 simulations.
+
+| Mode | Combats | With odds | Brier score, wins | Brier score, losses |
+|---|---|---|---|---|
+| Solo | 52 | 50 | 0.070 | 0.082 |
+| Duos | 139 | 119 | 0.043 | 0.062 |
+
+Before the fixes Duos had 0.059 and 0.079; Solo hasn't changed.
+
+**Causes found and fixed.** Each is a listed change in `native/cinder-hs/README.md` and has a test.
+- **Lock and Load** (22 Dec, first Combat: 100% win, really lost). The minion it fires attacks before the first normal attack, and cinder left that attack out. Solo had the same gap, but none of the three Solo logs shows it.
+- **Prototype Builder on a full board** (22 Dec, Combats 20 and 23: the real loss had 72% and 1%, now 100% and 85%). It waits for space to summon its Ancestral Automaton, and cinder forgot about it once the Combat had started. Solo had this gap too.
+- **Start of Combat of the survivors.** They repeated it whenever a Reserve board entered. Many pairs were off, but no result changed sides.
+- **A minion in hand that was already summoned** (19 Dec, Combat 36). The game marks it and Sneed's New Shredder skips it; cinder chose it again. The odds were right anyway.
+
+**Not found.** In seven Combats the real result still has less than 30%:
+
+| Combat | Real result | Odds of it | What was looked at |
+|---|---|---|---|
+| 19 Dec, 28 | win | under 0.5% | Our Front kept five minions; the simulation does so in 2% of runs. Shields and Hammer Hero's buffs go as in the log. |
+| 21 Dec, 26 | loss | 1% | The opponents' Front kept three minions, which has 2%. From there on the log is an ordinary run. |
+| 22 Dec, 29 | loss | 5% | The hero power ALL Will Burn! is simulated. A single Microbot decided it. |
+| 21 Dec, 20 | loss | 17% | Only the pairs: no survivors that the simulation excludes. |
+| 19 Dec, 5; 21 Dec, 41; 22 Dec, 6 | loss, tie, win | 12%, 19%, 29% | The same. |
+
+By chance alone, about 5 of the 119 would have less than 30%, so seven is nothing unusual. But only 0.5 would have 5% or less, and there are three: a gap may still hide there.
+
+**Known gap, not fixed.** cinder counts the cards discarded during a Combat, but not what they do. In the log of 19 Dec, Combat 31, Timewarped Replicator discards Growing Oozes, each of which gives the whole board +20/+10 and more. Our Front really kept all seven minions; in the simulation it mostly dies with the other board. The result was right only because our Reserve was strong enough. This is a missing card rule, in Solo too.
+
 ## 4. What would change
 
 ### Takeaway
