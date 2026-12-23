@@ -40,7 +40,7 @@ static class Render
         try
         {
             using var http = new HttpClient(new NoDownloads());
-            Cards LoadCards(int build) => Cards.Load(build, Cards.CacheDir, http);
+            Cards LoadCards() => Cards.Load(Cards.CacheDir, http);
             // No games folder and no memory reader: nothing is saved and the game's memory is never read.
             var tracker = new Tracker(LoadCards, launchStart: PowerLog.LaunchStart(args[0]), newOddsEngine: CinderEngine.FromCache);
             var (lines, last) = (0, options.GetValueOrDefault("--line", int.MaxValue));
@@ -84,7 +84,7 @@ static class Render
         }
     }
 
-    // Every download fails, so Cards.Load takes the build's cached card data, else the newest cached build's.
+    // Every download fails, so Cards.Load takes the cached card data.
     sealed class NoDownloads : HttpMessageHandler
     {
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>

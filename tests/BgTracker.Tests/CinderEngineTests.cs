@@ -183,7 +183,7 @@ public class CinderEngineTests
 
     static async Task<CombatOdds?> OddsOf(string cards, int health, params string[] combat)
     {
-        var tracker = new Tracker(newOddsEngine: _ => new CinderEngine(Encoding.UTF8.GetBytes(cards)));
+        var tracker = new Tracker(newOddsEngine: () => new CinderEngine(Encoding.UTF8.GetBytes(cards)));
         await tracker.ReplayWithOdds([Lobby(health: health), .. combat]);
         return tracker.Game!.CombatOdds;
     }

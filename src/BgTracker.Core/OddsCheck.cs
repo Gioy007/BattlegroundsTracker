@@ -24,8 +24,8 @@ public sealed class OddsCheck
     Combat? combat; // the one the last of them is about
     Recorder? engine;
 
-    public OddsCheck(Func<int, Cards> loadCards, Func<int, CinderEngine> newEngine) =>
-        tracker = new(loadCards, newOddsEngine: build => engine = new(newEngine(build)));
+    public OddsCheck(Func<Cards> loadCards, Func<CinderEngine> newEngine) =>
+        tracker = new(loadCards, newOddsEngine: () => engine = new(newEngine()));
 
     /// <summary>The log's Solo Combats so far.</summary>
     public IReadOnlyList<CheckedCombat> Combats => combats;

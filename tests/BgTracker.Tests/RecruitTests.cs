@@ -121,5 +121,5 @@ public class RecruitTests
         Assert.Equal([new("Tavern spells", "+2/+0")], tracker.Game.Counters);
     }
 
-    static Tracker Replay(params string[] excerpts) => new Tracker(_ => CardsFixture(), launchStart: new(2026, 12, 13, 22, 0, 0)).Replay(excerpts);
+    static Tracker Replay(params string[] excerpts) => new Tracker(CardsFixture, launchStart: new(2026, 12, 13, 22, 0, 0)).Replay(excerpts);
 }

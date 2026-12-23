@@ -4,15 +4,15 @@ using System.Text.RegularExpressions;
 namespace BgTracker;
 
 /// <summary>The tracker core: reads Power.log lines and keeps the state of the current Battlegrounds Game.</summary>
-/// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
+/// <param name="loadCards">Gives the card data, asked for at the log's first Game; without it cards show as card IDs.</param>
 /// <param name="gamesDir">Where completed Games are saved; without it nothing is saved.</param>
 /// <param name="launchStart">When the game launch that wrote the log began, from its launch folder: log lines carry only the time of day.</param>
 /// <param name="memory">Reads your Rating and the Lobby tribes from the game's memory; without it the Rating is unknown
 /// and the Lobby tribes come from the log.</param>
 /// <param name="liveFrom">When the tracker started: lines logged from then on are live, the earlier ones are the log's past.</param>
-/// <param name="newOddsEngine">Creates the combat odds engine from the card data of a build, the one <see cref="Cards"/> has; without it there are no Combat odds.</param>
-public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime launchStart = default,
-    IMemoryReader? memory = null, DateTime liveFrom = default, Func<int, ICombatOddsEngine>? newOddsEngine = null)
+/// <param name="newOddsEngine">Creates the combat odds engine; without it there are no Combat odds.</param>
+public sealed partial class Tracker(Func<Cards>? loadCards = null, string? gamesDir = null, DateTime launchStart = default,
+    IMemoryReader? memory = null, DateTime liveFrom = default, Func<ICombatOddsEngine>? newOddsEngine = null)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
@@ -28,7 +28,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
     // scene changes in LoadingScreen.log when the Tier bar turns up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
     public bool InAnyGame { get; private set; }
 
-    /// <summary>Card data of the game build in the log.</summary>
+    /// <summary>The card data.</summary>
     public Cards Cards { get; private set; } = Cards.None;
     int build;
 
@@ -99,8 +99,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             else if (text.StartsWith("BuildNumber=") && int.TryParse(text["BuildNumber=".Length..], out var b))
             {
                 build = b;
-                // Card data missing or of another build (patch day) is tried again at each Game until it is this build's.
-                if (b != Cards.Build) (Cards, oddsEngine) = (loadCards?.Invoke(b) ?? Cards.None, null);
+                // Missing card data is tried again at each Game.
+                if (Cards == Cards.None) (Cards, oddsEngine) = (loadCards?.Invoke() ?? Cards.None, null);
                 CreateOddsEngine();
             }
             return;

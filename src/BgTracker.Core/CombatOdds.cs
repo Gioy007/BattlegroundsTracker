@@ -38,12 +38,12 @@ public sealed partial class Tracker
     /// <summary>The estimates under way of the latest Combat's odds; completed when there are none.</summary>
     public Task CombatOddsEstimate { get; private set; } = Task.CompletedTask;
 
-    // The engine needs the card data of the log's build. One that couldn't be created, or broke, is tried again at the next game.
+    // The engine needs the card data. One that couldn't be created, or broke, is tried again at the next game.
     void CreateOddsEngine()
     {
         try
         {
-            if (oddsEngine is null && newOddsEngine?.Invoke(Cards.Build) is { } engine)
+            if (oddsEngine is null && newOddsEngine?.Invoke() is { } engine)
             {
                 foreach (var line in gameHeader ?? []) engine.Feed(line);
                 oddsEngine = engine;

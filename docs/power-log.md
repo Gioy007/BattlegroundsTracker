@@ -84,7 +84,7 @@ Recruit time runs from GameState `TURN=1`, or from PowerTaskList `BACON_IN_COMBA
 
 ## Card data (HearthstoneJSON, enUS)
 
-- **URL:** `https://api.hearthstonejson.com/v1/<build>/enUS/cards.json`. A build that isn't published yet returns 404.
+- **URL:** `https://api.hearthstonejson.com/v1/latest/enUS/cards.json`, not `<build>` with the log's `BuildNumber`: Blizzard also changes cards on its servers, and the client's build stays the same. On 21–22 Dec 2026 the logs still said build 258741, but all 31 changed minions seen had the stats of build 260747, published on 15 Dec.
 - **Fields:**
   - `techLevel`: the Tier.
   - `races`: an array; `race` holds only one of the Tribes.

@@ -242,5 +242,5 @@ public class TierListTests
     static Tracker Replay(params string[] excerpts) => Replay(null, default, excerpts);
 
     static Tracker Replay(IMemoryReader? memory, DateTime liveFrom, params string[] excerpts) =>
-        new Tracker(_ => CardsFixture(), launchStart: new(2026, 12, 13, 22, 0, 0), memory: memory, liveFrom: liveFrom).Replay(excerpts);
+        new Tracker(CardsFixture, launchStart: new(2026, 12, 13, 22, 0, 0), memory: memory, liveFrom: liveFrom).Replay(excerpts);
 }

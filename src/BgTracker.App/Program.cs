@@ -38,7 +38,7 @@ static class Program
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
         using var http = new HttpClient();
-        Cards LoadCards(int build) => Cards.Load(build, Cards.CacheDir, http);
+        Cards LoadCards() => Cards.Load(Cards.CacheDir, http);
         // shortcut: reads run on the log follower, so at a Game's end the Rating after holds it up to 15 s while the game receives it,
         // move that read off the follower if the overlay visibly lags after Games.
         var memory = new MemoryReader();
@@ -64,7 +64,7 @@ static class Program
     /// <summary>
     /// Shows the Session panel and the Tier list, and returns what brings the overlay up to date with the tracker, after a line or when it is replaced.
     /// </summary>
-    internal static Action<Tracker> Wire(OverlayWindow overlay, Func<int, Cards> loadCards, IMemoryReader? memory)
+    internal static Action<Tracker> Wire(OverlayWindow overlay, Func<Cards> loadCards, IMemoryReader? memory)
     {
         // Between Games: the saved Games, read again whenever a Game ends. Hero names come from the log's card data,
         // or, before the log's first Game, from the newest saved Game's build.
@@ -78,7 +78,7 @@ static class Program
             games = History.Load(History.Dir, DateTime.Now);
             ratings = History.Ratings(games.Session, memory);
             if (logCards != Cards.None) cards = logCards;
-            else if (cards == Cards.None && games.Session.Concat(games.Older).FirstOrDefault() is { } newest) cards = loadCards(newest.Build);
+            else if (cards == Cards.None) cards = loadCards();
             var (shownGames, shownRatings, shownCards) = (games, ratings, cards);
             overlay.Dispatcher.InvokeAsync(() => overlay.Session.Show(shownGames, shownRatings, shownCards));
         }

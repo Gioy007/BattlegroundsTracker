@@ -68,11 +68,13 @@ sealed class ScriptedOddsEngine(CombatEstimate[] estimates, Action? beforeEstima
 sealed class FakeHttp(byte[]? file) : HttpMessageHandler
 {
     public readonly List<string> Requests = [];
+    public DateTimeOffset? IfModifiedSince; // of the latest request
     public System.Net.HttpStatusCode Status = System.Net.HttpStatusCode.OK;
 
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request.RequestUri!.ToString());
+        IfModifiedSince = request.Headers.IfModifiedSince;
         if (file is null) throw new HttpRequestException("No such host is known. (api.hearthstonejson.com:443)");
         return new(Status) { Content = new ByteArrayContent(file) };
     }

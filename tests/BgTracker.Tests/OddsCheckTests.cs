@@ -65,7 +65,7 @@ public class OddsCheckTests
     public void ALineThatBreaksTheEngineLeavesTheRestOfTheGameUnknownAndTheRunGoesOn()
     {
         CinderEngine? engine = null;
-        var check = new OddsCheck(_ => TestHelpers.CardsFixture(), _ => engine = new CinderEngine(File.ReadAllBytes("cards.json")));
+        var check = new OddsCheck(() => TestHelpers.CardsFixture(), () => engine = new CinderEngine(File.ReadAllBytes("cards.json")));
         void Feed(params string[] excerpts) { foreach (var line in TestHelpers.Lines(excerpts)) check.Feed(line); }
         Feed(Lobby(), CombatStart(turn: 1, OurMinion), HeroStrike(turn: 1, ours: true, damageTag: 5), RecruitTurn(2), CombatStart(turn: 2), FirstAttack(turn: 2));
 
@@ -82,7 +82,7 @@ public class OddsCheckTests
     /// <summary>The Combats of a log, checked with the real engine and the test card data.</summary>
     static IReadOnlyList<CheckedCombat> Check(params string[] excerpts)
     {
-        var check = new OddsCheck(_ => TestHelpers.CardsFixture(), _ => new CinderEngine(File.ReadAllBytes("cards.json")));
+        var check = new OddsCheck(() => TestHelpers.CardsFixture(), () => new CinderEngine(File.ReadAllBytes("cards.json")));
         foreach (var line in TestHelpers.Lines(excerpts)) check.Feed(line);
         return check.Combats;
     }

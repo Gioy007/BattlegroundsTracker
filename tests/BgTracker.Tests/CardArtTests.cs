@@ -21,6 +21,21 @@ public sealed class CardArtTests : IDisposable
     }
 
     [Fact]
+    public void AWholeCardIsAskedForAgainAfterADaySinceItsTextAndStatsChange()
+    {
+        var card = CardArt.Whole(CardsFixture()["BG27_005"]!, golden: false);
+        var path = CardArt.Load(card, cacheDir, new HttpClient(new FakeHttp([1])))!;
+        var soon = new FakeHttp([2]);
+        CardArt.Load(card, cacheDir, new HttpClient(soon));
+        Assert.Empty(soon.Requests);
+
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-2));
+        CardArt.Load(card, cacheDir, new HttpClient(new FakeHttp([3])));
+
+        Assert.Equal([3], File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void AGoldenCardHasAPictureOfItsOwn()
     {
         var hooktail = CardsFixture()["BG27_005"]!;

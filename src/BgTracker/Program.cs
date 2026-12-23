@@ -2,11 +2,10 @@ using System.Globalization;
 using BgTracker;
 
 using var http = new HttpClient();
-Cards LoadCards(int build)
+Cards LoadCards()
 {
-    var cards = Cards.Load(build, Cards.CacheDir, http);
-    Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs"
-        : cards.Build == build ? $"# Card data for build {build}" : $"# No card data for build {build} yet: using build {cards.Build}'s");
+    var cards = Cards.Load(Cards.CacheDir, http);
+    if (cards == Cards.None) Console.WriteLine("# No card data: showing card IDs");
     return cards;
 }
 
@@ -51,7 +50,7 @@ void CheckOdds(string[] logs)
     {
         Console.WriteLine($"# {log}");
         var cards = Cards.None;
-        var check = new OddsCheck(build => cards = LoadCards(build), CinderEngine.FromCache);
+        var check = new OddsCheck(() => cards = LoadCards(), CinderEngine.FromCache);
         PowerLog.Replay(log, check.Feed);
         foreach (var c in check.Combats)
             Console.WriteLine($"Turn {c.Turn}: Combat against {cards.Name(c.Opponent ?? "?")}: {(c.Odds is null ? "unknown" : Report.Describe(c.Odds))} -> {Describe(c.Result)}");
