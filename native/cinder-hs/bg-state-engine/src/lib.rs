@@ -1183,7 +1183,8 @@ impl CombatLookahead {
             changed = true;
         }
         for (key, value) in &revealed.tags {
-            if preserve_zone.is_some() && key == "ZONE" {
+            // BattlegroundsTracker: a hand card gets this mark when it is summoned, after the board was read.
+            if preserve_zone.is_some() && (key == "ZONE" || key == "LITERALLY_UNPLAYABLE") {
                 continue;
             }
             if dest.tags.get(key) != Some(value) {

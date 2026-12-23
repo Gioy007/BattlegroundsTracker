@@ -25,7 +25,7 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
    - One of cinder's own tests expects no real result in Duos and fails with this change: `duos_captures_teammate_snapshot_and_multi_wave_combats`.
 5. An attack made at once can open the Combat, such as that of the minion Lock and Load fires. The snapshot stands before it, and upstream leaves it out. `Warband::immediate_attacker` (`bg-sim-core/src/lib.rs`), set in `observed/mod.rs`, now makes it the first attack of the simulation (`fight/mod.rs` and `fight/state.rs`), in both Modes. Wingmen is left to upstream, which simulates it from the opening board.
 6. `bg-sim-core/src/observed/mod.rs`: a Prototype Builder on a board that is still full at the first attack summons its Automaton once there is space. Upstream only has it wait when the simulation starts before the Start of Combat.
-7. `bg-sim-core/src/observed/effects.rs`, `hand_minions`: a minion in hand marked `LITERALLY_UNPLAYABLE` is left out. The game marks one that a card such as Sneed's New Shredder summoned from the hand, and doesn't choose it again.
+7. `bg-sim-core/src/observed/effects.rs`, `hand_minions`: a minion in hand marked `LITERALLY_UNPLAYABLE` is left out. The game marks one that a card such as Sneed's New Shredder summoned from the hand, and doesn't choose it again. The mark counts only when the board had it at the first attack: `merge_static_reveal` in `bg-state-engine/src/lib.rs` leaves it out of what the log reveals later.
 
 ## Dependency audit
 

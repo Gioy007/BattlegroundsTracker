@@ -94,6 +94,32 @@ public class CinderEngineTests
         Assert.Equal((100, 0), (known.Win, known.Tie));
     }
 
+    [Fact]
+    public async Task TheMarkAMinionGetsWhenItIsSummonedFromTheHandDoesntRuleItOut()
+    {
+        // Our 10/7 meets the Shredder and the 6/3 of the test above. The opponent's hand is hidden, and the log shows the 6/3 only once the Shredder summons it.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 10, health: 7),
+            Minion(31, ours: false, "BG21_HERO_030t", attack: 2, health: 1),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=DEATHRATTLE value=1", """
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=32 CardID=
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+            """), FirstAttack(), """
+            D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=31 EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 TriggerKeyword=DEATHRATTLE
+            D 22:18:46.5 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=32 CardID=BG27_000
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=ATK value=6
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=HEALTH value=3
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=LITERALLY_UNPLAYABLE value=1
+            D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_END
+            """);
+
+        var known = Assert.IsType<CombatOdds.Odds>(odds);
+        Assert.Equal((0, 0), (known.Win, known.Tie));
+    }
+
     // Our 4/4 against a 1/1.
     static readonly string[] Boards = [Minion(21, ours: true, "BG27_000", attack: 4, health: 4), Minion(31, ours: false, "BG27_000", attack: 1, health: 1)];
 
