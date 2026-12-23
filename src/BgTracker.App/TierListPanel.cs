@@ -12,7 +12,7 @@ namespace BgTracker;
 /// </summary>
 sealed class TierListPanel : StackPanel
 {
-    const double ColumnWidth = 208, RowHeight = 24, Top = 12, Bottom = 12;
+    const double ColumnWidth = 214, RowHeight = 24, Top = 12, Bottom = 12;
 
     readonly StackPanel buttons = new(), main;
     readonly StackPanel columns = new() { Orientation = Orientation.Horizontal };
@@ -37,7 +37,7 @@ sealed class TierListPanel : StackPanel
     {
         (Orientation, HorizontalAlignment, VerticalAlignment, Margin) = (Orientation.Horizontal, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, Top, 8, 0));
         Visibility = Visibility.Collapsed;
-        main = new StackPanel { Children = { buttons } };
+        main = new StackPanel { Width = ColumnWidth, Children = { buttons } };
         Children.Add(preview);
         Children.Add(columns);
         Children.Add(Panel(main));
