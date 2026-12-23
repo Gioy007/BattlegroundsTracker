@@ -8351,6 +8351,12 @@ fn start_of_combat(
     let mut side = first_side;
     let mut passes = 0;
     while passes < 2 {
+        // In Duos, the survivors of a board that has had its own face a Reserve board that hasn't.
+        if boards[side].start_mode_is_snapshot {
+            passes += 1;
+            side ^= 1;
+            continue;
+        }
         let (friendly, opposing) = split_boards(boards, side);
         let static_effects = pools.static_effects[usize::from(friendly.side_index)];
         let flen = friendly.len();

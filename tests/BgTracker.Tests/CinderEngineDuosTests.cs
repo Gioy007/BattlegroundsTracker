@@ -38,6 +38,16 @@ public class CinderEngineDuosTests
     }
 
     [Fact]
+    public void SurvivorsDontGetAnotherStartOfCombat()
+    {
+        // At the first attack the Hopebringer is a 10/10, its Start of Combat done. The 1/1 leaves it a 10/9, which
+        // trades with the 10/9 of the Reserve board: a tie. With its buff once more, it would win.
+        var estimate = EstimateOf(DuosCombatStart([new("BG36_364", 10, 10)], [], [Plain(1, 1)], [Plain(10, 9)]), FirstAttack(attacker: 301));
+
+        Assert.Equal(estimate.Completed, estimate.Ties);
+    }
+
+    [Fact]
     public void AReserveBoardCountsAsItEnteredOnceItHas()
     {
         // The Combat so far made our teammate's 1/1 a 10/10.
