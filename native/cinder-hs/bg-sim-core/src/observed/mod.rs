@@ -902,6 +902,20 @@ fn apply_side_snapshot_common(
                 });
             }
         }
+        // BattlegroundsTracker: a Prototype Builder whose Automaton isn't there yet still waits for space.
+        for (index, builder) in state.minions.iter().enumerate() {
+            if matches!(builder.card_id.as_deref(), Some("BG37_018" | "BG37_018_G"))
+                && state
+                    .minions
+                    .iter()
+                    .all(|minion| minion.tag_i64("CREATOR") != Some(i64::from(builder.entity_id)))
+            {
+                warband.space_queue.push(SpaceSummon::PrototypeAutomaton {
+                    // The simulation numbers the minions of a board from 1, left to right.
+                    builder_serial: index as u16 + 1,
+                });
+            }
+        }
     }
     let mut diremuck_count = has_card(&state.other, DIREMUCK_ENCH)
         + state

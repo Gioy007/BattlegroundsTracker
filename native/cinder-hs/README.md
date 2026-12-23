@@ -20,9 +20,11 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
    - Files of our own: `bg-state-engine/src/duos.rs` reads the four boards, `bg-sim-core/src/observed/duos.rs` prepares them, and `bg-sim-core/src/fight/duos.rs` fights them.
    - `bg-state-engine/src/lib.rs`: `mod duos`, and `Entity` can be cloned. In Duos, `hand_state` keeps the card ID that the log gave a hidden hand card, so that it counts in the Combat odds; `append_unattached_side_enchantments` gives an enchantment to the player who holds its card, because the log leaves those of the copied cards ours to control; `observe_hero_strike` and `finish_combat` no longer leave Duos out, so that the odds check has the real results.
    - `bg-sim-core/src/fight/mod.rs`: `mod duos`, and `Combat::from_scenario_with_mode` is split so that a second Combat can be built on the tables of a first one (`from_scenario_with_tables`). `bg-sim-core/src/observed/mod.rs`: `mod duos`.
+   - `bg-sim-core/src/fight/mod.rs`, `start_of_combat`: a board read after its Start of Combat doesn't get another one. Upstream never calls it for such a board; in Duos the survivors would repeat theirs whenever a Reserve board enters.
    - As with secrets, the tracker must never name a hidden hand card on screen.
    - One of cinder's own tests expects no real result in Duos and fails with this change: `duos_captures_teammate_snapshot_and_multi_wave_combats`.
 5. An attack made at once can open the Combat, such as that of the minion Lock and Load fires. The snapshot stands before it, and upstream leaves it out. `Warband::immediate_attacker` (`bg-sim-core/src/lib.rs`), set in `observed/mod.rs`, now makes it the first attack of the simulation (`fight/mod.rs` and `fight/state.rs`), in both Modes. Wingmen is left to upstream, which simulates it from the opening board.
+6. `bg-sim-core/src/observed/mod.rs`: a Prototype Builder on a board that is still full at the first attack summons its Automaton once there is space. Upstream only has it wait when the simulation starts before the Start of Combat.
 
 ## Dependency audit
 

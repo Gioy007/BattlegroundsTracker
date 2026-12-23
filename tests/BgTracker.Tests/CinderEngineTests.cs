@@ -58,6 +58,25 @@ public class CinderEngineTests
         Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APrototypeBuilderOnAFullBoardSummonsOnceThereIsSpace(bool hasSummoned)
+    {
+        // Each of our minions deals its Attack once and dies: 8 in all, just what the 100/8 can take, so a tie.
+        // The first 1/1 to die makes room for the Builder's Ancestral Automaton, a 3/4, and with it we win.
+        // When the seventh minion is already that Automaton, there isn't another.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            [.. Enumerable.Range(1, 5).Select(position => Minion(20 + position, ours: true, "BG27_000", attack: 1, health: 1, position)),
+            Minion(26, ours: true, "BG37_018", attack: 2, health: 6, position: 6),
+            Minion(27, ours: true, "BG27_000", attack: 1, health: 1, position: 7),
+            .. hasSummoned ? ["D 22:18:46.2 GameState.DebugPrintPower() -         tag=CREATOR value=26"] : Array.Empty<string>(),
+            Minion(31, ours: false, "BG27_000", attack: 100, health: 8)]), FirstAttack());
+
+        var known = Assert.IsType<CombatOdds.Odds>(odds);
+        Assert.Equal(hasSummoned ? (0, 100) : (100, 0), (known.Win, known.Tie));
+    }
+
     // Our 4/4 against a 1/1.
     static readonly string[] Boards = [Minion(21, ours: true, "BG27_000", attack: 4, health: 4), Minion(31, ours: false, "BG27_000", attack: 1, health: 1)];
 
