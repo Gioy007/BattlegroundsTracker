@@ -186,7 +186,7 @@ public class CombatOddsTests
     [InlineData("estimate")]
     public async Task ABrokenEngineLeavesTheOddsUnknownWhileTheRestOfTheGameIsTracked(string failing)
     {
-        var tracker = new Tracker(newOddsEngine: _ => failing == "creation"
+        var tracker = new Tracker(newOddsEngine: () => failing == "creation"
             ? throw new FileNotFoundException("No card data.") : new BrokenEngine(feedFails: failing == "feed"));
 
         await tracker.ReplayWithOdds(Lobby(), CombatStart(turn: 1), FirstAttack(), RecruitTurn(2));
@@ -196,5 +196,5 @@ public class CombatOddsTests
     }
 
     static Tracker TrackerWith(ICombatOddsEngine engine, DateTime liveFrom = default) =>
-        new(launchStart: new(2026, 12, 13, 22, 0, 0), liveFrom: liveFrom, newOddsEngine: _ => engine);
+        new(launchStart: new(2026, 12, 13, 22, 0, 0), liveFrom: liveFrom, newOddsEngine: () => engine);
 }

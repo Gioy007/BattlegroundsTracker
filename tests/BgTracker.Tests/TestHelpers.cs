@@ -16,7 +16,7 @@ static class TestHelpers
     public static async Task ReplayWithOdds(this Tracker tracker, params string[] excerpts) => await tracker.Replay(excerpts).CombatOddsEstimate;
 
     /// <summary>The Tier list of the tracker's current Game.</summary>
-    public static IReadOnlyList<TierGroup> TierList(this Tracker tracker, int tier) => tracker.Cards.TierList(tier, tracker.Game!);
+    public static IReadOnlyList<TierGroup> TierList(this Tracker tracker, int tier) => tracker.Cards.TierList(tracker.Game, tier);
 
     /// <summary>A few real cards from HearthstoneJSON's enUS cards.json, build 258741.</summary>
     public static Cards CardsFixture()
@@ -59,4 +59,26 @@ sealed class ScriptedOddsEngine(CombatEstimate[] estimates, Action? beforeEstima
         beforeEstimate?.Invoke();
         return estimates[next++];
     }
+}
+
+/// <summary>
+/// HearthstoneJSON: answers with the given file, or with Status for one it doesn't have,
+/// or fails like a machine with no network when null.
+/// </summary>
+sealed class FakeHttp(byte[]? file) : HttpMessageHandler
+{
+    public readonly List<string> Requests = [];
+    public DateTimeOffset? IfModifiedSince; // of the latest request
+    public System.Net.HttpStatusCode Status = System.Net.HttpStatusCode.OK;
+
+    protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Requests.Add(request.RequestUri!.ToString());
+        IfModifiedSince = request.Headers.IfModifiedSince;
+        if (file is null) throw new HttpRequestException("No such host is known. (api.hearthstonejson.com:443)");
+        return new(Status) { Content = new ByteArrayContent(file) };
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromResult(Send(request, cancellationToken));
 }

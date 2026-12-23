@@ -20,12 +20,10 @@ public class CardDataTests : IDisposable
         """;
 
     [Fact]
-    public void HeroIsNamedFromTheCardDataOfTheLogsBuild()
+    public void HeroIsNamedFromTheCardData()
     {
-        int? build = null;
-        var tracker = new Tracker(b => { build = b; return CardsFixture(); }).Replay(KelThuzadPick);
+        var tracker = new Tracker(CardsFixture).Replay(KelThuzadPick);
 
-        Assert.Equal(258741, build);
         Assert.Equal("Kel'Thuzad", tracker.Cards.Name(tracker.Game!.Hero!));
     }
 
@@ -66,66 +64,53 @@ public class CardDataTests : IDisposable
 
     public void Dispose() => Directory.Delete(cacheDir, recursive: true);
 
+    Cards Load(FakeHttp http) => Cards.Load(cacheDir, new HttpClient(http));
+
     [Fact]
-    public void FirstRunOnABuildDownloadsItsCardDataAndLaterRunsUseTheCache()
+    public void TheCardDataIsDownloadedOnceAndAgainOnlyWhenItChanged()
     {
         var online = new FakeHttp(File.ReadAllBytes("cards.json"));
-        var offline = new FakeHttp(null);
+        var unchanged = new FakeHttp([]) { Status = System.Net.HttpStatusCode.NotModified };
+        var changed = new FakeHttp("""[{"id":"TB_BaconShop_HERO_KelThuzad","dbfId":1,"name":"Kel'Thuzad the New"}]"""u8.ToArray());
 
-        var first = Cards.Load(258741, cacheDir, new HttpClient(online));
-        var later = Cards.Load(258741, cacheDir, new HttpClient(offline));
+        var names = new[] { online, unchanged, changed }.Select(http => Load(http).Name("TB_BaconShop_HERO_KelThuzad"));
 
-        Assert.Equal(["https://api.hearthstonejson.com/v1/258741/enUS/cards.json"], online.Requests);
-        Assert.Empty(offline.Requests);
-        Assert.Equal("Kel'Thuzad", first.Name("TB_BaconShop_HERO_KelThuzad"));
-        Assert.Equal("Kel'Thuzad", later.Name("TB_BaconShop_HERO_KelThuzad"));
+        Assert.Equal(["Kel'Thuzad", "Kel'Thuzad", "Kel'Thuzad the New"], names);
+        Assert.Equal(["https://api.hearthstonejson.com/v1/latest/enUS/cards.json"], online.Requests);
+        Assert.Null(online.IfModifiedSince);
+        Assert.InRange(unchanged.IfModifiedSince!.Value, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public void TheCachedCardDataStaysWhenANewDownloadFailsOrIsBroken()
+    {
+        Load(new FakeHttp(File.ReadAllBytes("cards.json")));
+
+        foreach (var http in new[] { new FakeHttp(null), new FakeHttp("<html>"u8.ToArray()), new FakeHttp([]) { Status = System.Net.HttpStatusCode.NotFound }, new FakeHttp(null) })
+            Assert.Equal("Kel'Thuzad", Load(http).Name("TB_BaconShop_HERO_KelThuzad"));
+        Assert.Single(Directory.GetFiles(cacheDir));
     }
 
     [Fact]
     public void WithNoNetworkAndNoCacheTheGameIsTrackedWithCardIds()
     {
-        var tracker = new Tracker(build => Cards.Load(build, cacheDir, new HttpClient(new FakeHttp(null)))).Replay(KelThuzadPick);
+        var tracker = new Tracker(() => Load(new FakeHttp(null))).Replay(KelThuzadPick);
 
         Assert.Equal("TB_BaconShop_HERO_KelThuzad", tracker.Game!.Hero);
         Assert.Equal("TB_BaconShop_HERO_KelThuzad", tracker.Cards.Name(tracker.Game.Hero!));
     }
 
     [Fact]
-    public void OnPatchDayTheNewestCachedCardDataStandsInUntilHearthstoneJsonHasTheNewBuild()
+    public void MissingCardDataIsAskedForAgainAtTheNextGame()
     {
-        // The cache holds the previous build, and HearthstoneJSON doesn't have the new one yet.
-        File.Copy("cards.json", Path.Combine(cacheDir, "258740.json"));
-        var hearthstoneJson = new FakeHttp(File.ReadAllBytes("cards.json")) { Status = System.Net.HttpStatusCode.NotFound };
-        var tracker = new Tracker(build => Cards.Load(build, cacheDir, new HttpClient(hearthstoneJson))).Replay(KelThuzadPick);
+        var hearthstoneJson = new FakeHttp(File.ReadAllBytes("cards.json")) { Status = System.Net.HttpStatusCode.ServiceUnavailable };
+        var tracker = new Tracker(() => Load(hearthstoneJson)).Replay(KelThuzadPick);
+        Assert.Equal(Cards.None, tracker.Cards);
+
+        hearthstoneJson.Status = System.Net.HttpStatusCode.OK;
+        tracker.Replay(KelThuzadPick).Replay(KelThuzadPick);
 
         Assert.Equal("Kel'Thuzad", tracker.Cards.Name(tracker.Game!.Hero!));
-        Assert.False(File.Exists(Path.Combine(cacheDir, "258741.json")));
-
-        // The next Game, once HearthstoneJSON has it.
-        hearthstoneJson.Status = System.Net.HttpStatusCode.OK;
-        tracker.Replay(KelThuzadPick);
-
         Assert.Equal(2, hearthstoneJson.Requests.Count);
-        Assert.True(File.Exists(Path.Combine(cacheDir, "258741.json")));
-    }
-
-    /// <summary>
-    /// HearthstoneJSON: answers with the given cards.json, or with Status for a build it doesn't have yet,
-    /// or fails like a machine with no network when null.
-    /// </summary>
-    sealed class FakeHttp(byte[]? cardsJson) : HttpMessageHandler
-    {
-        public readonly List<string> Requests = [];
-        public System.Net.HttpStatusCode Status = System.Net.HttpStatusCode.OK;
-
-        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request.RequestUri!.ToString());
-            if (cardsJson is null) throw new HttpRequestException("No such host is known. (api.hearthstonejson.com:443)");
-            return new(Status) { Content = new ByteArrayContent(cardsJson) };
-        }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(Send(request, cancellationToken));
     }
 }

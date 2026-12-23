@@ -15,12 +15,14 @@ namespace BgTracker;
 static class Render
 {
     const string Usage = """
-        Usage: BgTracker.App --render <Power.log> <out.png> [--line N] [--tier T] [--board S]
+        Usage: BgTracker.App --render <Power.log> <out.png> [--line N] [--tier T] [--card C] [--board S] [--game G]
           --line N   the state after the log's line N, 1 being the first; without it, the end of the log,
                      which is between Games if Hearthstone has been started again since
           --tier T   Tier T's list open, 1 to 7
+          --card C   the whole card of the list's row C, from the top
           --board S  the Last-seen board of the leaderboard's portrait S, 1 to 8 from the top
-        Between Games the Session panel shows, from the saved Games.
+          --game G   the Final board of the Session's Game G, 1 being the latest
+        Between Games the Session panel shows, from the saved Games. Pictures missing from the cache are downloaded.
         """;
 
     public static int Run(string[] args)
@@ -28,7 +30,7 @@ static class Render
         var options = new Dictionary<string, int>();
         var valid = args.Length >= 2 && args.Length % 2 == 0;
         for (var i = 2; valid && i < args.Length; i += 2)
-            valid = args[i] is "--line" or "--tier" or "--board" && int.TryParse(args[i + 1], out var n) && n > 0 && options.TryAdd(args[i], n);
+            valid = args[i] is "--line" or "--tier" or "--card" or "--board" or "--game" && int.TryParse(args[i + 1], out var n) && n > 0 && options.TryAdd(args[i], n);
         if (!valid || options.GetValueOrDefault("--tier") > 7 || options.GetValueOrDefault("--board") > 8)
         {
             Console.Error.WriteLine(Usage);
@@ -38,16 +40,16 @@ static class Render
         try
         {
             using var http = new HttpClient(new NoDownloads());
-            Cards LoadCards(int build) => Cards.Load(build, Cards.CacheDir, http);
+            Cards LoadCards() => Cards.Load(Cards.CacheDir, http);
             // No games folder and no memory reader: nothing is saved and the game's memory is never read.
             var tracker = new Tracker(LoadCards, launchStart: PowerLog.LaunchStart(args[0]), newOddsEngine: CinderEngine.FromCache);
             var (lines, last) = (0, options.GetValueOrDefault("--line", int.MaxValue));
             PowerLog.Replay(args[0], line => { if (++lines <= last) tracker.Feed(line); });
             tracker.CombatOddsEstimate.Wait();
             if (last == int.MaxValue && PowerLog.LaunchIsOver(args[0])) tracker = new();
-            if (tracker.GameOnScreen is null && (options.ContainsKey("--tier") || options.ContainsKey("--board")))
+            if (tracker.GameOnScreen is null && options.ContainsKey("--board"))
             {
-                Console.Error.WriteLine("No Game on screen there: --tier and --board need one.");
+                Console.Error.WriteLine("No Game on screen there: --board needs one.");
                 return 1;
             }
 
@@ -56,12 +58,17 @@ static class Render
             // The panels take the tracker's state through the dispatcher: run what that queued.
             overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
             // The overlay's content, on the 1080p baseline it is laid out for, over a grey that stands in for the game.
-            var root = (Canvas)overlay.Content;
+            var root = (Grid)overlay.Content;
             root.Background = Brushes.DimGray;
             root.Measure(new Size(1920, 1080));
             root.Arrange(new Rect(0, 0, 1920, 1080));
-            if (options.TryGetValue("--tier", out var tier)) overlay.TierBar.Open(tier);
+            if (options.TryGetValue("--tier", out var tier)) overlay.TierList.Open(tier);
+            root.UpdateLayout();
+            if (options.TryGetValue("--card", out var card)) overlay.TierList.Preview(card - 1);
             if (options.TryGetValue("--board", out var portrait)) overlay.LastSeenBoards.Show(portrait - 1, root);
+            if (options.TryGetValue("--game", out var saved)) overlay.Session.ShowFinalBoard(saved - 1);
+            Art.Wait();
+            overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
             root.UpdateLayout();
 
             var bitmap = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
@@ -77,7 +84,7 @@ static class Render
         }
     }
 
-    // Every download fails, so Cards.Load takes the build's cached card data, else the newest cached build's.
+    // Every download fails, so Cards.Load takes the cached card data.
     sealed class NoDownloads : HttpMessageHandler
     {
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>

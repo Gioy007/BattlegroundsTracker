@@ -24,6 +24,6 @@ These are the judgement calls a reviewer checks. Mechanical rules are enforced e
 
 ## Overlay
 
-- **One file per panel:** each panel is its own file in `src/BgTracker.App`. It is hooked in with one property in `OverlayWindow` and one line in `Program.cs`.
+- **One file per panel:** each panel is its own file in `src/BgTracker.App`. It is hooked in with one property in `OverlayWindow`, its name in `OverlayWindow.Panels` and one line in `Program.cs`.
 - **Click-through:** `OverlayWindow` owns the only click-through rule. A panel that takes clicks gives itself a Background. A panel that only shows information sets `IsHitTestVisible = false`.
 - **Testable logic:** decisions worth testing, such as layout maths or visibility, live in a pure function in the core, as in `LeaderboardLayout` and `OverlayVisibility`.

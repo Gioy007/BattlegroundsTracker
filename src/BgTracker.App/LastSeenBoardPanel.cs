@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace BgTracker;
@@ -11,7 +10,6 @@ namespace BgTracker;
 /// </summary>
 sealed class LastSeenBoardPanel : Border
 {
-    readonly StackPanel rows = new();
     Mode mode;
     IReadOnlyList<LeaderboardHero> leaderboard = [];
     Cards cards = Cards.None;
@@ -20,9 +18,11 @@ sealed class LastSeenBoardPanel : Border
 
     public LastSeenBoardPanel()
     {
-        Child = rows;
-        Background = new SolidColorBrush(Color.FromArgb(0xD0, 0, 0, 0));
-        Padding = new Thickness(12, 6, 12, 8);
+        Background = Look.Night;
+        CornerRadius = new CornerRadius(6);
+        Padding = new Thickness(14, 10, 14, 12);
+        HorizontalAlignment = HorizontalAlignment.Left;
+        VerticalAlignment = VerticalAlignment.Top;
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
         new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) => Update(), Dispatcher).Start();
@@ -67,34 +67,12 @@ sealed class LastSeenBoardPanel : Border
             Visibility = Visibility.Collapsed;
             return;
         }
-        Fill(hero);
+        Child = BoardView.Of(cards.Name(hero.Hero), hero.Board is { } board ? $"seen on turn {board.Turn}" : "", hero.Board?.Minions, "No board seen yet", cards);
 
         // Right of the portrait, in the coordinates of the overlay's content.
         var (left, top, width, _) = LeaderboardLayout.Portrait(index!.Value, client.ActualWidth, client.ActualHeight, mode);
         var position = client.TranslatePoint(new Point(left + width, top), (UIElement)Parent);
-        Canvas.SetLeft(this, position.X);
-        Canvas.SetTop(this, position.Y);
+        Margin = new Thickness(position.X + 12, position.Y, 0, 0);
         Visibility = Visibility.Visible;
     }
-
-    void Fill(LeaderboardHero hero)
-    {
-        rows.Children.Clear();
-        if (hero.Board is not { } board)
-        {
-            rows.Children.Add(Row(cards.Name(hero.Hero), Brushes.White, FontWeights.Bold));
-            rows.Children.Add(Row("No board seen yet", Brushes.LightGray));
-        }
-        else
-        {
-            rows.Children.Add(Row($"{cards.Name(hero.Hero)}, seen on turn {board.Turn}", Brushes.White, FontWeights.Bold));
-            if (board.Minions.Count == 0) rows.Children.Add(Row("Empty board", Brushes.LightGray));
-            foreach (var minion in board.Minions)
-                rows.Children.Add(Row($"{cards.Name(minion.CardId)}  {minion.Attack}/{minion.Health}{(minion.Golden ? "  Golden" : "")}",
-                    minion.Golden ? Brushes.Gold : Brushes.White));
-        }
-    }
-
-    static TextBlock Row(string text, Brush color, FontWeight? weight = null) =>
-        new() { Text = text, Foreground = color, FontSize = 20, FontWeight = weight ?? FontWeights.Normal };
 }

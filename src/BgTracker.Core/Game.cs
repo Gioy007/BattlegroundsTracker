@@ -49,6 +49,15 @@ public sealed class Game(Mode mode)
     // Kept with their Combat: an estimate that ends after the next Combat has started never shows as that one's.
     internal Tuple<Combat, CombatOdds>? estimated;
 
+    /// <summary>Your minions in board order, as the latest Combat began; empty before the first.</summary>
+    public IReadOnlyList<Minion> Board { get; internal set; } = [];
+
+    /// <summary>Card IDs of what the shop offers, left to right; empty in Combat. Replaced as a whole, so another thread can read it.</summary>
+    public IReadOnlyList<string> Shop { get; internal set; } = [];
+
+    /// <summary>The Counters that have something to tell, as of the recruit turn on screen or the last one. Replaced as a whole, so another thread can read them.</summary>
+    public IReadOnlyList<Counter> Counters { get; internal set; } = [];
+
     /// <summary>Where we finished, read when the Game completes; null until then.</summary>
     public int? Placement { get; internal set; }
 

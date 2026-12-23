@@ -32,6 +32,10 @@ _Avoid_: Second board, backup, partner's board
 An opponent's board as it stood at your most recent **Combat** against them. In Duos, only a board that entered the Combat counts.
 _Avoid_: Ghost board, opponent history
 
+**Final board**:
+Your minions as the last **Combat** of a **Game** began.
+_Avoid_: End board, winning lineup
+
 **Combat odds**:
 Your chances to win, tie or lose a **Combat**, and for each side to be knocked out of the **Game** by it, known only once that Combat has started. In Duos the sides are the two teams, so the odds are your team's.
 _Avoid_: Simulation, prediction, Bob's Buddy
@@ -52,7 +56,23 @@ _Avoid_: Click, input, move
 **Actions** per minute of recruit time in a **Game**; time spent in **Combat** does not count.
 _Avoid_: Speed, actions per minute of game
 
+**Counter**:
+A value your cards build up over a **Game**, such as the bonus of your Blood Gems or your free Refreshes, shown as it stood in the recruit turn.
+_Avoid_: Buff tracker, stat, widget
+
 ## Minions
+
+**Shop**:
+What Bob offers you in a recruit turn: minions and **Tavern spells**.
+_Avoid_: Tavern, Bob's board, store
+
+**Tier list**:
+The minions and **Tavern spells** the **Shop** can offer in a **Game**, picked by **Tier**, **Tribe** and **Keyword**.
+_Avoid_: Minion browser, card list, pool
+
+**Pinned card**:
+A card or **Tribe** you marked in the **Tier list**, so that the overlay tells you when the **Shop** offers it.
+_Avoid_: Favourite, wish list
 
 **Tier**:
 The tavern level, 1 to 7, that decides which minions and **Tavern spells** the shop can offer; also the level a card belongs to.
@@ -66,6 +86,10 @@ _Avoid_: Shop spell, BG spell
 A minion type that can make up a lobby, such as Beast, Mech or Undead.
 _Avoid_: Race, minion type, subset
 
+**Keyword**:
+A named ability that cards carry or are about, such as Battlecry, Rally or Divine Shield.
+_Avoid_: Mechanic, ability, tag
+
 **Lobby tribes**:
 The five **Tribes** whose minions can appear in a given **Game**.
 _Avoid_: Available races, active tribes
@@ -73,3 +97,7 @@ _Avoid_: Available races, active tribes
 **Golden**:
 The upgraded version of a minion you get by combining three copies of it.
 _Avoid_: Premium, tripled, gold
+
+**Deity**:
+The Old God of a lobby with Aberrations: each player's own grows over the **Game** from 1/1.
+_Avoid_: Old God, C'Thun

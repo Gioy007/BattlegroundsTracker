@@ -1,0 +1,125 @@
+using BgTracker;
+using static TestHelpers;
+
+/// <summary>What a recruit turn gives the overlay: the shop, the Counters, and the board you take into Combat.</summary>
+public class RecruitTests
+{
+    // Our player is entity 8, PlayerID 3; Bob's dummy player is entity 9, PlayerID 11. The shop offers two minions and a Tavern spell,
+    // created out of order, and we have one minion in play.
+    static string FirstTurn(string gameType = "GT_BATTLEGROUNDS") => $"""
+        D 22:17:30.0 GameState.DebugPrintPower() - CREATE_GAME
+        D 22:17:30.0 GameState.DebugPrintPower() -     GameEntity EntityID=7
+        D 22:17:30.0 GameState.DebugPrintPower() -         tag=GAME_SEED value=5
+        D 22:17:30.0 GameState.DebugPrintPower() -     Player EntityID=8 PlayerID=3 GameAccountId=[hi=1 lo=2]
+        D 22:17:30.0 GameState.DebugPrintPower() -         tag=CARDTYPE value=PLAYER
+        D 22:17:30.0 GameState.DebugPrintPower() -         tag=PLAYER_ID value=3
+        D 22:17:30.0 GameState.DebugPrintPower() -     Player EntityID=9 PlayerID=11 GameAccountId=[hi=0 lo=0]
+        D 22:17:30.0 GameState.DebugPrintPower() -         tag=CARDTYPE value=PLAYER
+        D 22:17:30.0 GameState.DebugPrintPower() -         tag=PLAYER_ID value=11
+        D 22:17:30.0 GameState.DebugPrintPower() -         tag=BACON_DUMMY_PLAYER value=1
+        D 22:17:30.0 GameState.DebugPrintGame() - BuildNumber=258741
+        D 22:17:30.0 GameState.DebugPrintGame() - GameType={gameType}
+        D 22:17:30.0 GameState.DebugPrintGame() - PlayerID=3, PlayerName=Me#1234
+        D 22:17:30.0 GameState.DebugPrintGame() - PlayerID=11, PlayerName=The Innkeeper
+        D 22:17:40.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=TURN value=1
+        {Card(102, "BG27_000", player: 11, position: 2, attack: 2, health: 2)}
+        {Card(101, "BG36_763", player: 11, position: 1, attack: 5, health: 5)}
+        {Card(103, "BG28_168", player: 11, position: 3, type: "BATTLEGROUND_SPELL")}
+        {Card(90, "BG37_180", player: 3, position: 1, attack: 3, health: 1)}
+        """;
+
+    static string Card(int id, string card, int player, int position, int attack = 0, int health = 0, string type = "MINION") => $"""
+        D 22:17:40.0 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={id} CardID={card}
+        D 22:17:40.0 GameState.DebugPrintPower() -         tag=CONTROLLER value={player}
+        D 22:17:40.0 GameState.DebugPrintPower() -         tag=CARDTYPE value={type}
+        D 22:17:40.0 GameState.DebugPrintPower() -         tag=ATK value={attack}
+        D 22:17:40.0 GameState.DebugPrintPower() -         tag=HEALTH value={health}
+        D 22:17:40.0 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+        D 22:17:40.0 GameState.DebugPrintPower() -         tag=ZONE_POSITION value={position}
+        """;
+
+    const string Combat = "D 22:18:30.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1";
+
+    static string Client(string entity, string tag, int value) => $"D 22:18:00.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity={entity} tag={tag} value={value}";
+
+    [Fact]
+    public void TheShopHoldsItsCardsLeftToRight()
+    {
+        Assert.Equal(["BG36_763", "BG27_000", "BG28_168"], Replay(FirstTurn()).Game!.Shop);
+    }
+
+    [Fact]
+    public void ACardLeavesTheShopWhenYouBuyItAndTheShopIsEmptyInCombat()
+    {
+        var tracker = Replay(FirstTurn(), """
+            D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=101 tag=CONTROLLER value=3
+            D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=101 tag=ZONE value=HAND
+            D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=102 tag=ZONE_POSITION value=1
+            D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=103 tag=ZONE_POSITION value=2
+            """);
+        Assert.Equal(["BG27_000", "BG28_168"], tracker.Game!.Shop);
+
+        // The dummy player also holds the opponent's minions.
+        tracker.Replay(Combat, Card(201, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
+        Assert.Empty(tracker.Game.Shop);
+    }
+
+    [Theory]
+    [InlineData("Treasure Parrot (1st), Shiny Ring (3rd)", "BG36_763", "BG28_168")]
+    [InlineData("Treasure Parrot (1st)", "Pirate")]
+    [InlineData("", "Murloc", "BG27_005")]
+    public void PinnedCardsAndTribesAreFoundInTheShop(string expected, params string[] pinned)
+    {
+        var tracker = Replay(FirstTurn());
+
+        Assert.Equal(expected, ShopPins.Offered(tracker.Game, tracker.Cards, pinned.ToHashSet()));
+    }
+
+    [Fact]
+    public void YourBoardIsKeptAsTheCombatBegan()
+    {
+        var tracker = Replay(FirstTurn(), Combat, "D 22:18:40.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=90 tag=ZONE value=GRAVEYARD");
+
+        Assert.Equal([new Minion("BG37_180", 3, 1, Golden: false)], tracker.Game!.Board);
+    }
+
+    [Fact]
+    public void ACounterShowsOnceItHasSomethingToTell()
+    {
+        var tracker = Replay(FirstTurn());
+        Assert.Empty(tracker.Game!.Counters);
+
+        tracker.Replay(
+            Card(60, "TB_BaconShop_8p_Reroll_Button", player: 3, position: 0, type: "GAME_MODE_BUTTON"),
+            Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 2),
+            Client("Me#1234", "TAVERN_SPELL_HEALTH_INCREASE", 3),
+            Client("Me#1234", "BACON_OLD_GOD_ATTACK", 8), Client("Me#1234", "BACON_OLD_GOD_HEALTH", 7),
+            Client("[entityName=Refresh id=60 zone=PLAY zonePos=0 cardId=TB_BaconShop_8p_Reroll_Button player=3]", "BACON_FREE_REFRESH_COUNT", 2),
+            Client("Me#1234", "BACON_PLAYER_EXTRA_GOLD_NEXT_TURN", 1));
+
+        Assert.Equal([new("Blood Gem", "+3/+1"), new("Tavern spells", "+0/+3"), new("Deity", "8/7"), new("Free Refreshes", "2"), new("Gold next turn", "+1")],
+            tracker.Game.Counters);
+    }
+
+    [Fact]
+    public void ADeityStillAtItsStartingSizeAndTheOpponentsValuesAreNoCounters()
+    {
+        var tracker = Replay(FirstTurn(), Client("Me#1234", "BACON_OLD_GOD_ATTACK", 1), Client("Me#1234", "BACON_OLD_GOD_HEALTH", 1),
+            Client("The Innkeeper", "TAVERN_SPELL_ATTACK_INCREASE", 5));
+
+        Assert.Empty(tracker.Game!.Counters);
+    }
+
+    [Fact]
+    public void InADuosCombatTheTeammatesValuesNeverShowAsYours()
+    {
+        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 1),
+            Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 9));
+        Assert.Equal([new("Tavern spells", "+1/+0")], tracker.Game!.Counters);
+
+        tracker.Replay(Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 2), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        Assert.Equal([new("Tavern spells", "+2/+0")], tracker.Game.Counters);
+    }
+
+    static Tracker Replay(params string[] excerpts) => new Tracker(CardsFixture, launchStart: new(2026, 12, 13, 22, 0, 0)).Replay(excerpts);
+}

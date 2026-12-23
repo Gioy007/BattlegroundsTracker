@@ -4,15 +4,15 @@ using System.Text.RegularExpressions;
 namespace BgTracker;
 
 /// <summary>The tracker core: reads Power.log lines and keeps the state of the current Battlegrounds Game.</summary>
-/// <param name="loadCards">Gives the card data of a game build, read from the log; without it cards show as card IDs.</param>
+/// <param name="loadCards">Gives the card data, asked for at the log's first Game; without it cards show as card IDs.</param>
 /// <param name="gamesDir">Where completed Games are saved; without it nothing is saved.</param>
 /// <param name="launchStart">When the game launch that wrote the log began, from its launch folder: log lines carry only the time of day.</param>
 /// <param name="memory">Reads your Rating and the Lobby tribes from the game's memory; without it the Rating is unknown
 /// and the Lobby tribes come from the log.</param>
 /// <param name="liveFrom">When the tracker started: lines logged from then on are live, the earlier ones are the log's past.</param>
-/// <param name="newOddsEngine">Creates the combat odds engine from the card data of a build, the one <see cref="Cards"/> has; without it there are no Combat odds.</param>
-public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? gamesDir = null, DateTime launchStart = default,
-    IMemoryReader? memory = null, DateTime liveFrom = default, Func<int, ICombatOddsEngine>? newOddsEngine = null)
+/// <param name="newOddsEngine">Creates the combat odds engine; without it there are no Combat odds.</param>
+public sealed partial class Tracker(Func<Cards>? loadCards = null, string? gamesDir = null, DateTime launchStart = default,
+    IMemoryReader? memory = null, DateTime liveFrom = default, Func<ICombatOddsEngine>? newOddsEngine = null)
 {
     /// <summary>The current Game, or the last one until the next starts; null outside Battlegrounds.</summary>
     public Game? Game { get; private set; }
@@ -25,10 +25,10 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
 
     /// <summary>True from the start of any game, Battlegrounds or not, until the client has shown its end.</summary>
     // shortcut: leaving a Game's last Combat for the menus without its end being shown would keep it on until the next game, follow the
-    // scene changes in LoadingScreen.log when the Tier bar turns up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
+    // scene changes in LoadingScreen.log when the turn panel stays up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
     public bool InAnyGame { get; private set; }
 
-    /// <summary>Card data of the game build in the log.</summary>
+    /// <summary>The card data.</summary>
     public Cards Cards { get; private set; } = Cards.None;
     int build;
 
@@ -99,8 +99,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             else if (text.StartsWith("BuildNumber=") && int.TryParse(text["BuildNumber=".Length..], out var b))
             {
                 build = b;
-                // Card data missing or of another build (patch day) is tried again at each Game until it is this build's.
-                if (b != Cards.Build) (Cards, oddsEngine) = (loadCards?.Invoke(b) ?? Cards.None, null);
+                // Missing card data is tried again at each Game.
+                if (Cards == Cards.None) (Cards, oddsEngine) = (loadCards?.Invoke() ?? Cards.None, null);
                 CreateOddsEngine();
             }
             return;
@@ -113,6 +113,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
             gameHeader = newOddsEngine is null ? null : [];
+            shopCards.Clear(); counterTags.Clear(); combatOnScreen = false;
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
@@ -123,6 +124,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             // The place a hero is created with, before the first Combat, tells nothing: only its changes wait for the client.
             if (t.Groups[1].Value == "PLAYER_LEADERBOARD_PLACE") Get(currentEntity).PlaceOnScreen = int.Parse(t.Groups[2].Value);
             SeeTribe(currentEntity, t.Groups[1].Value, t.Groups[2].Value);
+            if (t.Groups[1].Value is "ZONE" or "ZONE_POSITION" or "CONTROLLER" or "CARDTYPE") SeeShopCard(currentEntity);
         }
         else if (TagChangeRx().Match(text) is { Success: true } tc)
         {
@@ -133,6 +135,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
             boardPending |= heroChange;
             SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
+            if (tc.Groups[2].Value is "ZONE" or "ZONE_POSITION" or "CONTROLLER") SeeShopCard(id);
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)
@@ -146,7 +149,11 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
             Get(currentEntity).CardId = se.Groups[2].Value;
         }
         else if (HideEntityRx().Match(text) is { Success: true } he)
-            Get(Resolve(he.Groups[1].Value)).Tags[he.Groups[2].Value] = he.Groups[3].Value;
+        {
+            var id = Resolve(he.Groups[1].Value);
+            Get(id).Tags[he.Groups[2].Value] = he.Groups[3].Value;
+            SeeShopCard(id);
+        }
         else if (HeaderRx().Match(text) is { Success: true } h)
         {
             currentEntity = int.Parse(h.Groups[1].Value);
@@ -169,11 +176,16 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         {
             case ("GameEntity", "STATE", "COMPLETE"): InAnyGame = false; break;
             case ("GameEntity", "TURN", var turn): Game?.Turn = BattlegroundsTurn(int.Parse(turn)); break;
-            case ("GameEntity", "BACON_IN_COMBAT_PHASE", "0"): StartRecruit(); break;
+            case ("GameEntity", "BACON_IN_COMBAT_PHASE", var phase):
+                combatOnScreen = phase == "1";
+                if (!combatOnScreen) StartRecruit();
+                UpdateCounters();
+                break;
             case (var hero, "PLAYER_LEADERBOARD_PLACE", var place) when Game is not null:
                 Get(Resolve(hero)).PlaceOnScreen = int.Parse(place);
                 UpdateLeaderboard();
                 break;
+            case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
         }
     }
 
@@ -194,12 +206,15 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
         var playerId = hero.Int("PLAYER_ID");
         // Bob, between opponents, has no PLAYER_ID.
         if (playerId == 0 || Game.LastSeenBoards.GetValueOrDefault(playerId)?.Turn == combat.Turn) return;
-        Game.lastSeenBoards[playerId] = new(hero.CardId, combat.Turn, [.. entities.Values
-            .Where(e => e.Tag("CARDTYPE") == "MINION" && e.Tag("ZONE") == "PLAY" && e.Int("CONTROLLER") == dummy.Int("PLAYER_ID"))
-            .OrderBy(e => e.Int("ZONE_POSITION"))
-            .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))]);
+        Game.lastSeenBoards[playerId] = new(hero.CardId, combat.Turn, Minions(dummy));
         UpdateLeaderboard();
     }
+
+    // A player's minions in play, in board order.
+    IReadOnlyList<Minion> Minions(Entity player) => [.. entities.Values
+        .Where(e => e.Tag("CARDTYPE") == "MINION" && e.Tag("ZONE") == "PLAY" && e.Int("CONTROLLER") == player.Int("PLAYER_ID"))
+        .OrderBy(e => e.Int("ZONE_POSITION"))
+        .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))];
 
     // One portrait per player: the first hero with a place, since a hero that dies gets a copy with its place too.
     // Duos teammates share their team's place, so they end up next to each other.
@@ -228,6 +243,8 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 var opponent = entities.Values.FirstOrDefault(e =>
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
                 Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
+                if (Player(dummy: false) is { } us) Game.Board = Minions(us);
+                EmptyShop();
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {
@@ -237,7 +254,7 @@ public sealed partial class Tracker(Func<int, Cards>? loadCards = null, string? 
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
                     History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
-                        ratingBefore, ReadMemory(r => r.ReadRatingAfterGame())));
+                        ratingBefore, ReadMemory(r => r.ReadRatingAfterGame()), Game.Board));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).

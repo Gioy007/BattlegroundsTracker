@@ -5,30 +5,20 @@ using System.Windows.Media;
 namespace BgTracker;
 
 /// <summary>
-/// The Combat odds of the latest Combat, or why there are none, under the Tier bar: from the Combat's first estimate until the next one starts
-/// or the client has shown the Game's end. A Duos Game has no Combat odds, so nothing shows there.
+/// The Combat odds of the latest Combat, or why there are none, at the top centre: from the Combat's first estimate until the next one starts
+/// or the client has shown the Game's end. A bar splits the outcomes, with the knock-outs at its two ends.
 /// </summary>
 sealed class CombatOddsPanel : Border
 {
-    readonly TextBlock text = new() { Foreground = Brushes.White, FontSize = 18, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
     Game? game;
     (Game?, Combat?, Task?) shown; // what Follow last sent, on the follower's thread
 
-    public CombatOddsPanel(TierBar tierBar)
+    public CombatOddsPanel()
     {
-        Child = text;
-        Background = new SolidColorBrush(Color.FromArgb(0xD0, 0, 0, 0));
-        CornerRadius = new CornerRadius(4);
-        Padding = new Thickness(12, 4, 12, 6);
-        MaxWidth = 560;
+        (Background, CornerRadius, Padding, Margin) = (Look.Night, new CornerRadius(6), new Thickness(16, 7, 16, 10), new Thickness(0, 0, 0, 6));
+        HorizontalAlignment = HorizontalAlignment.Center;
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
-        // Centred under the Tier bar, or under its list while one is open.
-        LayoutUpdated += (_, _) =>
-        {
-            Canvas.SetLeft(this, Canvas.GetLeft(tierBar) + (tierBar.ActualWidth - ActualWidth) / 2);
-            Canvas.SetTop(this, Canvas.GetTop(tierBar) + tierBar.ActualHeight + 4);
-        };
     }
 
     /// <summary>
@@ -47,8 +37,44 @@ sealed class CombatOddsPanel : Border
 
     void Update()
     {
-        var odds = game?.CombatOdds;
-        if (odds is not null) text.Text = CombatOddsText.Of(odds);
+        // The odds of Duos Combats stay in the console until they prove as good as Solo's.
+        var odds = game is { Mode: Mode.Solo } ? game.CombatOdds : null;
+        Child = odds switch
+        {
+            null => null,
+            CombatOdds.Odds known => Chart(known),
+            _ => new TextBlock { Text = CombatOddsText.Of(odds), MaxWidth = 448, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = 15, Foreground = Look.Muted },
+        };
         Visibility = odds is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    static StackPanel Chart(CombatOdds.Odds odds)
+    {
+        var tie = Look.Text($"Tie {odds.Tie:0}%", 16, Look.Muted);
+        (tie.HorizontalAlignment, tie.VerticalAlignment, tie.Margin) = (HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 3));
+        var (win, loss) = (Look.Text($"Win {odds.Win:0}%", 26, Look.Good, FontWeights.Bold), Look.Text($"Loss {odds.Loss:0}%", 26, Look.Bad, FontWeights.Bold));
+        loss.HorizontalAlignment = HorizontalAlignment.Right;
+
+        var bar = new Grid { Height = 10, Margin = new Thickness(0, 5, 0, 7) };
+        foreach (var (share, color) in new[]
+        {
+            (odds.KnocksOut, Look.GoodStrong), (odds.Win - odds.KnocksOut, Look.Good), (odds.Tie, Look.Even),
+            (odds.Loss - odds.KnockedOut, Look.Bad), (odds.KnockedOut, Look.BadStrong),
+        })
+        {
+            if (share < 0.5) continue; // thinner than the gap between two parts
+            bar.ColumnDefinitions.Add(new() { Width = new GridLength(share, GridUnitType.Star) });
+            var part = new Border { Background = color, Margin = new Thickness(bar.Children.Count == 0 ? 0 : 2, 0, 0, 0) };
+            Grid.SetColumn(part, bar.Children.Count);
+            bar.Children.Add(part);
+        }
+        // Rounded at its ends, whatever part is there.
+        bar.Clip = new RectangleGeometry(new Rect(0, 0, 448, 10), 5, 5);
+
+        return new()
+        {
+            Width = 448,
+            Children = { new Grid { Children = { win, tie, loss } }, bar, Look.Ends(Look.Text($"Knocks opponent out {odds.KnocksOut:0}%"), Look.Text($"Knocks you out {odds.KnockedOut:0}%")) },
+        };
     }
 }

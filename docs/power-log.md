@@ -71,6 +71,17 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - When a team has no board left, the other's hero strikes. If that team's Reserve board never entered, its leftmost minions first fill the free slots, up to seven minions.
   - The damage is the Tier of the striking hero plus those of the minions on the field, up to the cap. Both teammates share one Health.
 
+## Shop, board and Counters
+
+- **Shop:** its minions and Tavern spells are in `ZONE=PLAY` under Bob's dummy player, with `ZONE_POSITION` counting from the left. In Combat the same dummy player holds the opponent's board, so only recruit turns count.
+- **Counter tags:** the game keeps your running values on your Player entity.
+  - `BACON_BLOODGEMBUFFATKVALUE` and `…HEALTHVALUE` are what your Blood Gems give on top of 1/1.
+  - `TAVERN_SPELL_ATTACK_INCREASE` and `…HEALTH_INCREASE` are the bonus of your Tavern spells.
+  - `BACON_OLD_GOD_ATTACK` and `…HEALTH` are the size of your Deity, 1/1 at the start of a lobby that has one.
+  - `BACON_PLAYER_EXTRA_GOLD_NEXT_TURN` is the extra Gold of your next turn.
+  - `BACON_FREE_REFRESH_COUNT` is on the Refresh button, `TB_BaconShop_8p_Reroll_Button`.
+- **Duos:** during a Combat the client gives your Player the teammate's values, 0 for those they don't have, and puts yours back at its end.
+
 ## Lobby tribes
 
 - **Tags:** pool minions carry `IS_BACON_POOL_MINION=1` and `BACON_SUBSET_<TRIBE>` tags.
@@ -103,7 +114,7 @@ Recruit time runs from GameState `TURN=1`, or from PowerTaskList `BACON_IN_COMBA
 
 ## Card data (HearthstoneJSON, enUS)
 
-- **URL:** `https://api.hearthstonejson.com/v1/<build>/enUS/cards.json`. A build that isn't published yet returns 404.
+- **URL:** `https://api.hearthstonejson.com/v1/latest/enUS/cards.json`, not `<build>` with the log's `BuildNumber`: Blizzard also changes cards on its servers, and the client's build stays the same. On 21–22 Dec 2026 the logs still said build 258741, but all 31 changed minions seen had the stats of build 260747, published on 15 Dec.
 - **Fields:**
   - `techLevel`: the Tier.
   - `races`: an array; `race` holds only one of the Tribes.

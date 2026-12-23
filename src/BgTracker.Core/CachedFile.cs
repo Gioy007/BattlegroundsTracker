@@ -1,0 +1,42 @@
+using System.Net;
+
+namespace BgTracker;
+
+/// <summary>A file of HearthstoneJSON kept on disk.</summary>
+static class CachedFile
+{
+    /// <summary>
+    /// The path of the file, up to date: once it is older than <paramref name="maxAge"/> HearthstoneJSON is asked whether it changed.
+    /// The one on disk stays when that can't be told; null when there is none.
+    /// </summary>
+    /// <param name="check">Throws for a download that must not be kept.</param>
+    public static string? Get(string url, string path, TimeSpan maxAge, HttpClient http, Action<byte[]>? check = null)
+    {
+        try
+        {
+            var written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : (DateTime?)null;
+            if (DateTime.UtcNow - written < maxAge) return path;
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.IfModifiedSince = written;
+            using var response = http.Send(request);
+            if (written is not null && response.StatusCode == HttpStatusCode.NotModified)
+            {
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                return path;
+            }
+            var bytes = new MemoryStream();
+            response.EnsureSuccessStatusCode().Content.ReadAsStream().CopyTo(bytes);
+            check?.Invoke(bytes.ToArray());
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // Written aside and moved in place, so a crash never leaves half a file. The name is this download's own: two may want one file.
+            var part = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}.tmp");
+            File.WriteAllBytes(part, bytes.ToArray());
+            File.Move(part, path, overwrite: true);
+            return path;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return File.Exists(path) ? path : null;
+        }
+    }
+}

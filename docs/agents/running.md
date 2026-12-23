@@ -11,14 +11,14 @@ Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC buil
 - Overlay app: `dotnet run --project src/BgTracker.App`. It has no window of its own; quit from its tray icon (Exit).
 - Console, for developers: `dotnet run --project src/BgTracker -- <path to Power.log>` replays a saved log and prints what the tracker sees, with the Combat odds of every Combat, Solo or Duos, or why there are none. Without a path it follows the live log. It never saves Games.
 - Odds check, for developers: `dotnet run --project src/BgTracker -- --check-odds <Power.log>...` replays saved logs and prints every Combat's odds next to how it really ended. Solo and Duos each have their own list and summary over all the logs: how many Combats had odds, the cards to blame for the rest, and the Brier scores with calibration buckets. Those cards have their real names, even the ones that the game hides and the overlay calls "a secret" or "a hidden card". It never saves Games.
-- Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--board S]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
+- Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--card C] [--board S] [--game G]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
   - It shows the state after line N, or at the end of the log by default. The end of an earlier launch's log is between Games: give a line number to see its last Game.
   - Like the live overlay, it shows what the client has shown by that line: a Combat's end comes with its PowerTaskList lines.
   - It runs the real combat odds engine, so in a Solo Game the latest Combat odds show from that Combat's first attack on.
-  - `--tier T` opens Tier T's list.
+  - `--tier T` opens Tier T's list, and `--card C` shows the whole picture of its card C, counted from 1 at the top.
   - `--board S` shows the Last-seen board of leaderboard portrait S, counted from 1 at the top.
-  - Between Games it shows the Session panel.
-  - It uses only cached card data, never reads memory and never saves Games.
+  - Between Games it shows the Session panel; `--game G` shows the Final board of the Session's Game G, 1 being the latest.
+  - It uses only cached card data, never reads memory and never saves Games. Card pictures missing from the cache are downloaded.
   - Write the PNG outside the repo, because it can show real names.
 
 ## The user's machine
@@ -35,4 +35,4 @@ The tracker runs where the user plays Hearthstone, often while they are playing.
 - **Logs:** `<install>\Logs\Hearthstone_<launch date>\Power.log`, one folder per game launch. When Hearthstone closes, Hearthstone Deck Tracker, if it runs, renames it `Power_old.log`. `PowerLog.LogsDir()` finds the install folder in the registry.
   - The logs hold real BattleTags. Commit only synthetic excerpts with placeholders such as `Me#1234`. `scripts/check-repo.sh` rejects anything that looks like a real one.
 - **`%LOCALAPPDATA%\BattlegroundsTracker\games\`:** the user's saved Games (ADR 0001). Only the app writes there; tests use a temporary folder.
-- **`%LOCALAPPDATA%\BattlegroundsTracker\cards\`:** cached `cards.json` per build. Safe to read.
+- **`%LOCALAPPDATA%\BattlegroundsTracker\cards\`:** the cached `cards.json`, as `latest.json`. Safe to read. `art\` next to it holds the card pictures, and `settings.json` the panels the user hid: leave that one alone.

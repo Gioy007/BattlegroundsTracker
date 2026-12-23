@@ -16,16 +16,20 @@ sealed class OverlayWindow : Window
     // Content is laid out for a game 1080 pixels high and scaled to the real height, whatever the display scaling.
     internal const double BaselineHeight = 1080;
 
-    readonly TextBlock status = new() { Foreground = Brushes.White, FontSize = 24 };
-    readonly Border statusBox;
+    readonly Grid root = new();
     readonly WinEventProc onWinEvent; // kept in a field: native hooks call it for as long as the app runs
     nint game, gameHook;
 
-    public TierBar TierBar { get; } = new();
-    public SessionPanel Session { get; } = new();
-    public CombatOddsPanel CombatOdds { get; }
-
+    public TurnPanel Turn { get; } = new();
+    public CountersPanel Counters { get; } = new();
+    public TierListPanel TierList { get; } = new();
+    public CombatOddsPanel CombatOdds { get; } = new();
+    public PinnedPanel Pinned { get; }
     public LastSeenBoardPanel LastSeenBoards { get; } = new();
+    public SessionPanel Session { get; } = new();
+
+    /// <summary>The panels by the names you hide them by.</summary>
+    public IReadOnlyList<(string Name, FrameworkElement Panel)> Panels { get; }
 
     /// <param name="findGame">False for an overlay that is only rendered offscreen: it never looks for the game window.</param>
     public OverlayWindow(bool findGame = true)
@@ -38,17 +42,20 @@ sealed class OverlayWindow : Window
         ShowActivated = false;
         Opacity = 0;
 
-        statusBox = new Border
-        {
-            Child = status, Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)),
-            Padding = new Thickness(10, 4, 10, 4), Visibility = Visibility.Collapsed, IsHitTestVisible = false,
-        };
-        Canvas.SetLeft(statusBox, 16);
-        Canvas.SetTop(statusBox, 16);
-        CombatOdds = new(TierBar);
-        var root = new Canvas { Children = { statusBox, TierBar, CombatOdds, LastSeenBoards, Session } };
+        FontFamily = Look.Font;
+        Pinned = new(TierList);
+        Panels = [("Turn, APM and Rating", Turn), ("Counters", Counters), ("Combat odds", CombatOdds), ("Pinned cards", Pinned),
+            ("Tier list", TierList), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
+        root.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
+        foreach (var (name, _) in Panels) Show(name, true);
         Content = root;
-        SizeChanged += (_, _) => root.RenderTransform = new ScaleTransform(ActualHeight / BaselineHeight, ActualHeight / BaselineHeight);
+        // As wide as the game's aspect ratio makes it at the baseline height, then scaled as a whole.
+        SizeChanged += (_, _) =>
+        {
+            var scale = ActualHeight / BaselineHeight;
+            if (scale == 0) return;
+            (root.Width, root.Height, root.LayoutTransform) = (ActualWidth / scale, BaselineHeight, new ScaleTransform(scale, scale));
+        };
         // Crossing onto a monitor with another DPI makes WPF resize the window: put it back over the game.
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(Follow);
 
@@ -59,7 +66,7 @@ sealed class OverlayWindow : Window
             SetWindowLong(hwnd, GwlExStyle, GetWindowLong(hwnd, GwlExStyle) | WsExTransparent | WsExToolWindow | WsExNoActivate);
             // Foreground changes, to any window, and minimize/restore: the game can rise above the overlay when it takes focus.
             SetWinEventHook(EventSystemForeground, EventSystemMinimizeEnd, 0, onWinEvent, 0, 0, WinEventOutOfContext);
-            // Clicks go through to the game except over the overlay's own controls: whatever on the canvas is hit-testable.
+            // Clicks go through to the game except over the overlay's own controls: whatever in the root is hit-testable.
             new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
             {
                 var cursor = System.Windows.Forms.Cursor.Position;
@@ -72,11 +79,14 @@ sealed class OverlayWindow : Window
         if (findGame) new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Normal, (_, _) => FindGame(), Dispatcher).Start();
     }
 
-    /// <summary>Shows a line of text in the top-left corner; an empty text hides it.</summary>
-    public void ShowStatus(string text)
+    /// <summary>Puts a panel on the overlay or takes it off; what it shows stays up to the panel.</summary>
+    public void Show(string name, bool shown)
     {
-        status.Text = text;
-        statusBox.Visibility = text == "" ? Visibility.Collapsed : Visibility.Visible;
+        var panel = Panels.First(p => p.Name == name).Panel;
+        // The ones at the top centre stack, so that neither covers the other.
+        var place = panel == CombatOdds || panel == Pinned ? ((StackPanel)root.Children[0]).Children : root.Children;
+        place.Remove(panel);
+        if (shown) place.Insert(panel == CombatOdds ? 0 : place.Count, panel);
     }
 
     // Waits for the game window, and for the new one when the game restarts.

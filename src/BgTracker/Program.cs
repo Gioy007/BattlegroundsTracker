@@ -2,11 +2,10 @@ using System.Globalization;
 using BgTracker;
 
 using var http = new HttpClient();
-Cards LoadCards(int build)
+Cards LoadCards()
 {
-    var cards = Cards.Load(build, Cards.CacheDir, http);
-    Console.WriteLine(cards == Cards.None ? $"# No card data for build {build}: showing card IDs"
-        : cards.Build == build ? $"# Card data for build {build}" : $"# No card data for build {build} yet: using build {cards.Build}'s");
+    var cards = Cards.Load(Cards.CacheDir, http);
+    if (cards == Cards.None) Console.WriteLine("# No card data: showing card IDs");
     return cards;
 }
 
@@ -51,7 +50,7 @@ void CheckOdds(string[] logs)
     {
         Console.WriteLine($"# Reading {log}");
         var cards = Cards.None;
-        var check = new OddsCheck(build => cards = LoadCards(build), CinderEngine.FromCache);
+        var check = new OddsCheck(() => cards = LoadCards(), CinderEngine.FromCache);
         PowerLog.Replay(log, check.Feed);
         combats.AddRange(check.Combats.Select(c => (log, cards.Name(c.Opponent ?? "?"), c)));
     }
@@ -111,6 +110,7 @@ sealed class Report
     Combat? combat;
     int? placement;
     IReadOnlyList<string>? lobbyTribes;
+    IReadOnlyList<Counter> counters = [];
     string? odds; // of the latest Combat, as printed
     readonly HashSet<LastSeenBoard> boards = [];
 
@@ -122,6 +122,7 @@ sealed class Report
         {
             (game, hero, tier, triples, combat, odds, placement, lobbyTribes) = (now, null, 0, 0, null, null, null, null);
             boards.Clear();
+            counters = [];
             Console.WriteLine($"Game started: {now.Mode}");
         }
         if (now.Hero != hero)
@@ -139,16 +140,18 @@ sealed class Report
         {
             (combat, odds) = (now.Combat!, null);
             Console.WriteLine($"Turn {combat.Turn}: Combat against {cards.Name(combat.Opponent ?? "?")}");
+            Console.WriteLine($"  Your board: {Describe(now.Board, cards)}");
         }
+        if (now.Counters != counters) Console.WriteLine($"Counters: {string.Join(", ", (counters = now.Counters).Select(c => $"{c.Name} {c.Value}"))}");
         foreach (var board in now.LastSeenBoards.Values.Where(boards.Add))
-        {
-            var minions = board.Minions.Select(m => $"{cards.Name(m.CardId)} {m.Attack}/{m.Health}{(m.Golden ? " golden" : "")}");
-            Console.WriteLine($"  Last-seen board of {cards.Name(board.Hero)} (turn {board.Turn}): {(board.Minions.Count == 0 ? "empty" : string.Join(", ", minions))}");
-        }
+            Console.WriteLine($"  Last-seen board of {cards.Name(board.Hero)} (turn {board.Turn}): {Describe(board.Minions, cards)}");
         // Printed again when a better-known snapshot of the Combat changes them.
         if (now.CombatOdds is { } latest && Describe(latest, now.Mode) is var text && text != odds) Console.WriteLine($"  Combat odds: {odds = text}");
         if (now.Placement != placement) Console.WriteLine($"Game over: Placement {placement = now.Placement}" + (now.Apm is { } apm ? $", {apm} APM" : ""));
     }
+
+    static string Describe(IReadOnlyList<Minion> board, Cards cards) => board.Count == 0 ? "empty"
+        : string.Join(", ", board.Select(m => $"{cards.Name(m.CardId)} {m.Attack}/{m.Health}{(m.Golden ? " golden" : "")}"));
 
     /// <summary>What the overlay says about the odds, on one line.</summary>
     public static string Describe(CombatOdds odds, Mode mode) => CombatOddsText.Of(odds, mode).Replace("\n", "   ");
