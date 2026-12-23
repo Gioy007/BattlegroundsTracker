@@ -231,6 +231,7 @@ Already decided for Solo and kept here: odds only once the Combat has started, t
 2. **May the odds use reserve boards that the client hasn't shown yet?**
    - Recommended: yes, as with secrets. Without them there are no useful odds (takeaway 4).
    - The odds then hint at how strong the hidden reserve is.
+   - The client doesn't show the opponents' reserve board before it enters: the user watched for it in two Duos Games on 23 Dec 2026.
 3. **May "Unsupported:" name a card on a reserve board?**
    - Recommended: not for the opponents' reserve; say "a card on a reserve board". Naming it would reveal it.
 4. **May the odds use opponents' hidden hands?**
@@ -252,6 +253,5 @@ Already decided for Solo and kept here: odds only once the Combat has started, t
 - **Not explained:** the ten wrong Combats of §3, apart from the two looked at. Whether the cause is cinder's card support or the prototype's handling between pairs is open.
 - **Prototype only:** cinder's own tests were not run against its changes, and the final code will differ.
 - **Copies-only support:** 7 more Combats were unsupported that way because of missing hero health. That may be the prototype's fault.
-- [UNVERIFIED] What the client shows of the reserve boards before they enter. No Duos Combat was watched on screen.
 - [UNVERIFIED] That a live log arrives in the same burst as the timestamps of these saved logs say.
 - Bob's Buddy and Firestone were not compared on these Combats.
