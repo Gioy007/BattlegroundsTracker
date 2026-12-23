@@ -9,7 +9,7 @@ public static class ShopPins
     /// <param name="pinned">Card IDs, and Tribes as the Tier list names them.</param>
     public static string Offered(Game? game, Cards cards, IReadOnlySet<string> pinned) => string.Join(", ", (game?.Shop ?? [])
         .Select((id, i) => (Id: id, Place: i + 1))
-        .Where(c => pinned.Contains(c.Id) || cards[c.Id]?.Tribes.Any(t => pinned.Contains(Tribes.DisplayName(t))) == true)
+        .Where(c => pinned.Any(p => p == c.Id || cards[p]?.Golden?.Id == c.Id) || cards[c.Id]?.Tribes.Any(t => pinned.Contains(Tribes.DisplayName(t))) == true)
         .Select(c => $"{cards.Name(c.Id)} ({Ordinal.Of(c.Place)})"));
 }
 
@@ -42,5 +42,9 @@ public sealed partial class Tracker
         UpdateShop();
     }
 
-    void UpdateShop() => Game!.Shop = [.. shopCards.Select(Get).OrderBy(c => c.Int("ZONE_POSITION")).Select(c => c.CardId)];
+    // Between Combats only: GameState has the next shop up to a minute before the client has shown the Combat.
+    void UpdateShop()
+    {
+        if (recruitStart != null || shopCards.Count == 0) Game!.Shop = [.. shopCards.Select(Get).OrderBy(c => c.Int("ZONE_POSITION")).Select(c => c.CardId)];
+    }
 }

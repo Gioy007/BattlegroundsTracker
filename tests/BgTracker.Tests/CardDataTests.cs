@@ -78,7 +78,8 @@ public class CardDataTests : IDisposable
         Assert.Equal(["Kel'Thuzad", "Kel'Thuzad", "Kel'Thuzad the New"], names);
         Assert.Equal(["https://api.hearthstonejson.com/v1/latest/enUS/cards.json"], online.Requests);
         Assert.Null(online.IfModifiedSince);
-        Assert.InRange(unchanged.IfModifiedSince!.Value, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow);
+        // Hours back: just after a change HearthstoneJSON's caches may still have answered with the old file.
+        Assert.InRange(unchanged.IfModifiedSince!.Value, DateTimeOffset.UtcNow.AddHours(-3), DateTimeOffset.UtcNow.AddHours(-1));
     }
 
     [Fact]
@@ -89,6 +90,19 @@ public class CardDataTests : IDisposable
         foreach (var http in new[] { new FakeHttp(null), new FakeHttp("<html>"u8.ToArray()), new FakeHttp([]) { Status = System.Net.HttpStatusCode.NotFound }, new FakeHttp(null) })
             Assert.Equal("Kel'Thuzad", Load(http).Name("TB_BaconShop_HERO_KelThuzad"));
         Assert.Single(Directory.GetFiles(cacheDir));
+    }
+
+    [Theory]
+    [InlineData("{ half a fi")]
+    [InlineData("""[{"id":"A","dbfId":1},{"id":"A","dbfId":2}]""")]
+    public void ABrokenCacheIsDownloadedAgainAtTheNextLoad(string broken)
+    {
+        File.WriteAllText(Cards.CachePath(cacheDir), broken);
+
+        Assert.Equal(Cards.None, Load(new FakeHttp([]) { Status = System.Net.HttpStatusCode.NotModified }));
+        var http = new FakeHttp(File.ReadAllBytes("cards.json"));
+        Assert.Equal("Kel'Thuzad", Load(http).Name("TB_BaconShop_HERO_KelThuzad"));
+        Assert.Null(http.IfModifiedSince);
     }
 
     [Fact]

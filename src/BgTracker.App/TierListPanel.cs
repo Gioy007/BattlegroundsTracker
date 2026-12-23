@@ -78,6 +78,8 @@ sealed class TierListPanel : StackPanel
     {
         hovered = null;
         listed.Clear();
+        // A Tribe picked before the Lobby tribes were known may not be one of them.
+        if (group is not null && !cards.TierListGroups(game).Contains(group)) group = null;
         ShowPreview();
         FillButtons();
         columns.Children.Clear();

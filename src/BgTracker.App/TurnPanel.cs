@@ -7,7 +7,7 @@ namespace BgTracker;
 sealed class TurnPanel : Border
 {
     const int Placements = 7; // what one line holds
-    (Mode?, int?, int?) shown; // what Follow last sent, on the follower's thread
+    (Mode?, int?, int?, int?) shown; // what Follow last sent, on the follower's thread
 
     public TurnPanel()
     {
@@ -22,20 +22,21 @@ sealed class TurnPanel : Border
     public void Follow(Tracker tracker, SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings)
     {
         var game = tracker.GameOnScreen;
-        var now = (game?.Mode, game?.Turn, game?.Apm);
+        var now = (game?.Mode, game?.Turn, game?.Apm, game?.RatingBefore);
         if (now == shown) return;
         shown = now;
         Dispatcher.InvokeAsync(() =>
         {
             Visibility = now.Mode is null ? Visibility.Collapsed : Visibility.Visible;
-            if (now is ({ } mode, { } turn, var apm)) Fill(mode, turn, apm, games, ratings);
+            // Before the Session's first Game the saved ones have no Rating, and memory none either while Hearthstone is closed.
+            if (now is ({ } mode, { } turn, var apm, var before)) Fill(mode, turn, apm, games, ratings.GetValueOrDefault(mode) is { Now: not null } known ? known : (before, before));
         });
     }
 
-    void Fill(Mode mode, int turn, int? apm, SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings)
+    void Fill(Mode mode, int turn, int? apm, SavedGames games, (int? Start, int? Now) rating)
     {
         var rows = new StackPanel { Children = { Look.Ends(Look.Text(turn == 0 ? mode.ToString() : $"Turn {turn}", 22, weight: FontWeights.Bold), Bottom(Look.Text(apm is null ? "" : $"{apm} APM", 14, Look.Muted))) } };
-        if (ratings.GetValueOrDefault(mode) is { Now: { } now } rating)
+        if (rating.Now is { } now)
             rows.Children.Add(Look.Ends(Look.Text($"Rating {now}"), Look.Change(now == rating.Start ? null : now - rating.Start, 14)));
         var played = games.Session.Where(g => g.Mode == mode).Take(Placements).Reverse().ToList();
         if (played.Count > 0)

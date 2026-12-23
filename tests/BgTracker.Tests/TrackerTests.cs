@@ -350,6 +350,8 @@ public class TrackerTests
         D 22:20:38.4 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
         """;
 
+    const string TheClientShowsHeroDEnter = "D 22:21:02.0 PowerTaskList.DebugPrintPower() -         TAG_CHANGE Entity=AnotherName tag=HERO_ENTITY value=1291 ";
+
     [Fact]
     public void NextCombatAgainstAnOpponentReplacesTheirBoard()
     {
@@ -363,9 +365,14 @@ public class TrackerTests
     [Fact]
     public void DuosCombatKeepsTheBoardsOfBothOpposingMembers()
     {
-        var game = Replay(DuosLobby, HeroPick, CombatAgainstTeamOnTurn3)!;
+        var tracker = new Tracker().Replay(DuosLobby, HeroPick, CombatAgainstTeamOnTurn3);
+        var game = tracker.Game!;
 
+        // GameState has the whole Combat at once: HERO_D's board, and that it had to enter, wait for the client to show it.
         Assert.Equal(new Combat(3, "HERO_C"), game.Combat);
+        Assert.Equal(["HERO_C"], game.LastSeenBoards.Values.Select(b => b.Hero));
+
+        tracker.Replay(TheClientShowsHeroDEnter);
         Assert.Equal(["HERO_C", "HERO_D"], game.LastSeenBoards.Values.Select(b => b.Hero).Order());
         Assert.Equal([new Minion("MINION_W", 2, 5, Golden: false)], game.LastSeenBoards[6].Minions);
     }
@@ -592,7 +599,7 @@ public class TrackerTests
             D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero F id=114 zone=SETASIDE zonePos=0 cardId=HERO_F player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
             D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero T id=126 zone=SETASIDE zonePos=0 cardId=HERO_T player=11] tag=PLAYER_LEADERBOARD_PLACE value=2
             D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero E id=113 zone=SETASIDE zonePos=0 cardId=HERO_E player=11] tag=PLAYER_LEADERBOARD_PLACE value=3
-            """, TeammateInCombatFirst, CombatAgainstTeamOnTurn3)!;
+            """, TeammateInCombatFirst, CombatAgainstTeamOnTurn3, TheClientShowsHeroDEnter)!;
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_T", "HERO_E", "HERO_F"], game.Leaderboard.Select(h => h.Hero));
         Assert.Equal([true, true, false, false, true, true], game.Leaderboard.Select(h => h.IsOpponent));

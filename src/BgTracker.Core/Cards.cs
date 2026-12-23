@@ -60,7 +60,11 @@ public sealed partial class Cards
         foreach (var card in cards) card.Golden = byDbfId.GetValueOrDefault(card.GoldenDbfId);
     }
 
-    public static Cards Parse(Stream json) => new(JsonSerializer.Deserialize<Card[]>(json, JsonSerializerOptions.Web)!);
+    public static Cards Parse(Stream json)
+    {
+        try { return new(JsonSerializer.Deserialize<Card[]>(json, JsonSerializerOptions.Web) ?? []); }
+        catch (ArgumentException e) { throw new JsonException("Two cards share an ID.", e); }
+    }
 
     /// <summary>Where the cards.json is cached.</summary>
     public static string CachePath(string cacheDir) => Path.Combine(cacheDir, "latest.json");
@@ -79,7 +83,13 @@ public sealed partial class Cards
             using var cached = File.OpenRead(path);
             return Parse(cached);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return None; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return None; }
+        catch (JsonException)
+        {
+            // Damaged on disk: gone, so that the next load downloads it whole.
+            try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return None;
+        }
     }
 
     public Card? this[string id] => byId.GetValueOrDefault(id);

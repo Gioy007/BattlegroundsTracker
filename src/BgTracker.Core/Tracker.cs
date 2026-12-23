@@ -44,9 +44,9 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, currentEntity, ourHero;
-    int? ratingBefore;
     bool inGame, spectating, ratingBeforeRead;
     bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
+    readonly Dictionary<int, (int PlayerId, LastSeenBoard Board)> boardsToShow = []; // by the hero whose entrance the client has still to show
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
 
     // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it: see SeeClientLine.
@@ -83,7 +83,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
         // The Rating before a Game is read at its first live line: it doesn't change until the Game ends.
-        if (inGame && !ratingBeforeRead && now >= liveFrom) (ratingBefore, ratingBeforeRead) = (ReadMemory(r => r.ReadRating(Game!.Mode)), true);
+        if (inGame && !ratingBeforeRead && now >= liveFrom) (Game!.RatingBefore, ratingBeforeRead) = (ReadMemory(r => r.ReadRating(Game!.Mode)), true);
         ReadLobbyTribesFromMemory();
 
         if (source == "GameState.DebugPrintGame")
@@ -92,7 +92,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             {
                 inGame = text.StartsWith("GameType=GT_BATTLEGROUNDS");
                 if (inGame) Game = new(text.Contains("_DUO") ? Mode.Duos : Mode.Solo);
-                (ratingBefore, ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory) = (null, false, false, false);
+                (ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory) = (false, false, false);
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
                 playerNames[int.Parse(p.Groups[1].Value)] = p.Groups[2].Value;
@@ -113,7 +113,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
             gameHeader = newOddsEngine is null ? null : [];
-            shopCards.Clear(); counterTags.Clear(); combatOnScreen = false;
+            shopCards.Clear(); counterTags.Clear(); boardsToShow.Clear(); combatOnScreen = false;
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
@@ -185,6 +185,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 Get(Resolve(hero)).PlaceOnScreen = int.Parse(place);
                 UpdateLeaderboard();
                 break;
+            case (_, "HERO_ENTITY", var hero) when boardsToShow.Remove(int.Parse(hero), out var seen): ShowOpponentBoard(seen.PlayerId, seen.Board); break;
             case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
         }
     }
@@ -206,7 +207,15 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         var playerId = hero.Int("PLAYER_ID");
         // Bob, between opponents, has no PLAYER_ID.
         if (playerId == 0 || Game.LastSeenBoards.GetValueOrDefault(playerId)?.Turn == combat.Turn) return;
-        Game.lastSeenBoards[playerId] = new(hero.CardId, combat.Turn, Minions(dummy));
+        var board = new LastSeenBoard(hero.CardId, combat.Turn, Minions(dummy));
+        // The Combat opens with the first one; the Reserve board, and that it had to enter, wait for the client.
+        if (Game.LastSeenBoards.Values.Any(b => b.Turn == combat.Turn)) boardsToShow.TryAdd(dummy.Int("HERO_ENTITY"), (playerId, board));
+        else ShowOpponentBoard(playerId, board);
+    }
+
+    void ShowOpponentBoard(int playerId, LastSeenBoard board)
+    {
+        Game!.lastSeenBoards[playerId] = board;
         UpdateLeaderboard();
     }
 
@@ -254,7 +263,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
                     History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
-                        ratingBefore, ReadMemory(r => r.ReadRatingAfterGame()), Game.Board));
+                        Game.RatingBefore, ReadMemory(r => r.ReadRatingAfterGame()), Game.Board));
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).

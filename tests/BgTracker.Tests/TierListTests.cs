@@ -165,6 +165,14 @@ public class TierListTests
     }
 
     [Fact]
+    public void MemorysLobbyTribesCanHaveAberrations()
+    {
+        var tracker = Replay(new ScriptedMemory(lobbyTribes: () => [126, 14, 17, 20, 23]), default, Lobby("GT_BATTLEGROUNDS"), Pick);
+
+        Assert.Equal(["ABERRATION", "BEAST", "MECHANICAL", "MURLOC", "PIRATE"], tracker.Game!.LobbyTribes);
+    }
+
+    [Fact]
     public void TheLobbyTribesReadFromMemoryStayWhateverTheShopShows()
     {
         var tracker = Replay(MemoryTribes, default, Lobby("GT_BATTLEGROUNDS"), Pick, FirstShop, LaterShops);
@@ -184,7 +192,7 @@ public class TierListTests
     }
 
     // What the memory reader gives when Hearthstone isn't running or an update moved its data, when the game holds
-    // no Lobby tribes, or when an update brings a Tribe the tracker doesn't know (126, Aberration, isn't one yet).
+    // no Lobby tribes, or when an update brings a Tribe the tracker doesn't know.
     [Theory]
     [InlineData("broken")]
     [InlineData("missing")]
@@ -197,7 +205,7 @@ public class TierListTests
             "broken" => () => throw new ArgumentException("Field 'm_availableRacesInBattlegroundsExcludingAmalgam' does not exist."),
             "missing" => () => null,
             "empty" => () => [],
-            _ => () => [11, 14, 17, 20, 126],
+            _ => () => [11, 14, 17, 20, 999],
         });
 
         var tracker = Replay(memory, default, Lobby("GT_BATTLEGROUNDS"), Pick);

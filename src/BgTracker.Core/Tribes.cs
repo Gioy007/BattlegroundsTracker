@@ -21,7 +21,7 @@ static class Tribes
     public static readonly IReadOnlyDictionary<int, string> ByRaceId = new Dictionary<int, string>
     {
         [11] = "UNDEAD", [14] = "MURLOC", [15] = "DEMON", [17] = "MECHANICAL", [18] = "ELEMENTAL",
-        [20] = "BEAST", [23] = "PIRATE", [24] = "DRAGON", [43] = "QUILBOAR", [92] = "NAGA",
+        [20] = "BEAST", [23] = "PIRATE", [24] = "DRAGON", [43] = "QUILBOAR", [92] = "NAGA", [126] = "ABERRATION",
     };
 
     // A Tribe as the game shows it, such as Mech or Quilboar.
