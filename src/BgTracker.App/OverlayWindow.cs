@@ -42,11 +42,11 @@ sealed class OverlayWindow : Window
         ShowActivated = false;
         Opacity = 0;
 
-        FontFamily = Look.Font;
+        (FontFamily, FontStretch) = (Look.Font, FontStretches.Condensed);
         Pinned = new(TierList);
         Panels = [("Turn, APM and Rating", Turn), ("Counters", Counters), ("Combat odds", CombatOdds), ("Pinned cards", Pinned),
             ("Tier list", TierList), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
-        root.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) });
+        root.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center });
         foreach (var (name, _) in Panels) Show(name, true);
         Content = root;
         // As wide as the game's aspect ratio makes it at the baseline height, then scaled as a whole.

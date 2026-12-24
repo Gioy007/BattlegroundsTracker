@@ -83,7 +83,7 @@ public class RecruitTests
     {
         var tracker = Replay(FirstTurn());
 
-        Assert.Equal(expected, ShopPins.Offered(tracker.Game, tracker.Cards, pinned.ToHashSet()));
+        Assert.Equal(expected, string.Join(", ", ShopPins.Offered(tracker.Game, tracker.Cards, pinned.ToHashSet()).Select(o => o.Text)));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class RecruitTests
     {
         var tracker = Replay(FirstTurn(), Card(104, "BG27_005_G", player: 11, position: 4, attack: 2, health: 8));
 
-        Assert.Equal("Timecap'n Hooktail (4th)", ShopPins.Offered(tracker.Game, tracker.Cards, new HashSet<string> { "BG27_005" }));
+        Assert.Equal([("BG27_005_G", "Timecap'n Hooktail (4th)")], ShopPins.Offered(tracker.Game, tracker.Cards, new HashSet<string> { "BG27_005" }));
     }
 
     [Fact]

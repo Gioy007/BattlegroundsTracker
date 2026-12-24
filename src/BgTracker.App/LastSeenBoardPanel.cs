@@ -18,9 +18,6 @@ sealed class LastSeenBoardPanel : Border
 
     public LastSeenBoardPanel()
     {
-        Background = Look.Night;
-        CornerRadius = new CornerRadius(6);
-        Padding = new Thickness(14, 10, 14, 12);
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Top;
         Visibility = Visibility.Collapsed;
@@ -67,7 +64,10 @@ sealed class LastSeenBoardPanel : Border
             Visibility = Visibility.Collapsed;
             return;
         }
-        Child = BoardView.Of(cards.Name(hero.Hero), hero.Board is { } board ? $"seen on turn {board.Turn}{(board.Deity is { } deity ? $", Deity {deity}" : "")}" : "", hero.Board?.Minions, "No board seen yet", cards);
+        var note = Look.SideBySide(14,
+            hero.Board is { } board ? Look.SideBySide(6, Look.Symbol(Look.Eye, 17, Look.OnBright), Look.Text($"seen on turn {board.Turn}", 19, Look.OnBright)) : null,
+            hero.Board?.Deity is { } deity ? Look.SideBySide(6, Art.Slice(CardArt.Icon("Deity"), 38, 26, 7, 7), Look.Text($"Deity {deity}", 19, Look.OnBright)) : null);
+        Child = BoardView.Of(hero.Hero, cards.Name(hero.Hero), note, hero.Board?.Minions, "No board seen yet", cards);
 
         // Right of the portrait, in the coordinates of the overlay's content.
         var (left, top, width, _) = LeaderboardLayout.Portrait(index!.Value, client.ActualWidth, client.ActualHeight, mode);

@@ -12,7 +12,15 @@ namespace BgTracker;
 /// </summary>
 sealed class TierListPanel : StackPanel
 {
-    const double ColumnWidth = 214, RowHeight = 24, Top = 12, Bottom = 12;
+    const double ColumnWidth = 240, RowHeight = 26, Gap = 2, Top = 12, Bottom = 12;
+
+    // A group's heading has its own colour, so that you find it in a long list. All light enough for dark letters.
+    // shortcut: a Tribe new to a patch has the colour of the groups without one, add it when two headings look alike.
+    static readonly Dictionary<string, Brush> Hues = new()
+    {
+        ["Aberration"] = Look.Of(0xFFA9DB6B), ["Beast"] = Look.Of(0xFFFFB25E), ["Demon"] = Look.Of(0xFFFF9BC0), ["Dragon"] = Look.Of(0xFFFF9D8A), ["Elemental"] = Look.Of(0xFF8FD6FF),
+        ["Mech"] = Look.Of(0xFFFFE07A), ["Murloc"] = Look.Of(0xFF7FE0C3), ["Naga"] = Look.Of(0xFF7FB8FF), ["Pirate"] = Look.Of(0xFFE8C08A), ["Quilboar"] = Look.Of(0xFFF0A9A0), ["Undead"] = Look.Of(0xFFE59BFF),
+    };
 
     readonly StackPanel buttons = new(), main;
     readonly StackPanel columns = new() { Orientation = Orientation.Horizontal };
@@ -35,19 +43,14 @@ sealed class TierListPanel : StackPanel
 
     public TierListPanel()
     {
-        (Orientation, HorizontalAlignment, VerticalAlignment, Margin) = (Orientation.Horizontal, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, Top, 8, 0));
+        (Orientation, HorizontalAlignment, VerticalAlignment, Margin) = (Orientation.Horizontal, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, Top, 0, 0));
         Visibility = Visibility.Collapsed;
-        main = new StackPanel { Width = ColumnWidth, Children = { buttons } };
+        main = new StackPanel { Width = ColumnWidth, VerticalAlignment = VerticalAlignment.Top, Children = { buttons } };
         Children.Add(preview);
         Children.Add(columns);
-        Children.Add(Panel(main));
+        Children.Add(main);
         previewDelay.Tick += (_, _) => { previewDelay.Stop(); ShowPreview(); };
     }
-
-    static Border Panel(UIElement content) => new()
-    {
-        Child = content, Background = Look.Night, CornerRadius = new CornerRadius(6), Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Top,
-    };
 
     /// <summary>Called on the log follower's thread after each line: takes the Game on screen, its Lobby tribes and the card data when they change.</summary>
     /// <param name="cards">The card data to list: the log's, or before its first Game the latest.</param>
@@ -90,55 +93,64 @@ sealed class TierListPanel : StackPanel
         if (groups.Count == 0) main.Children.Add(Note("No cards here"));
         else if (game is { LobbyTribes: null }) main.Children.Add(Note("Every Tribe is listed until the lobby's are known"));
         main.Measure(new Size(ColumnWidth, double.PositiveInfinity));
-        var height = OverlayWindow.BaselineHeight - Top - Bottom - 12; // 12 is the panel's own padding
+        var height = OverlayWindow.BaselineHeight - Top - Bottom;
         var filled = TierListLayout.Columns(groups, (int)((height - main.DesiredSize.Height) / RowHeight), (int)(height / RowHeight));
         AddRows(main, filled[0]);
         foreach (var more in filled.Skip(1))
         {
-            var column = new StackPanel { Width = ColumnWidth };
+            var column = new StackPanel { Width = ColumnWidth, Margin = new Thickness(0, 0, 6, 0) };
             AddRows(column, more);
-            var panel = Panel(column);
-            panel.Margin = new Thickness(0, 0, 8, 0);
-            columns.Children.Insert(0, panel); // away from the margin, as the list goes on
+            columns.Children.Insert(0, column); // away from the margin, as the list goes on
         }
     }
 
     void FillButtons()
     {
         buttons.Children.Clear();
-        buttons.Width = ColumnWidth;
-        var tiers = new System.Windows.Controls.Primitives.UniformGrid { Columns = 7, Margin = new Thickness(-1.5, 0, -1.5, 5) };
+        var tiers = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var number in Enumerable.Range(1, 7))
         {
-            var button = Button($"{number}", 18, FontWeights.Bold, tier == number, () => tier = tier == number ? null : number, Look.Gold);
-            (button.Height, button.Margin) = (32, new Thickness(1.5, 0, 1.5, 0));
-            tiers.Children.Add(button);
+            var on = tier == number;
+            tiers.Children.Add(Button(new Cut(8, 8)
+            {
+                Width = 39, Height = 44, Margin = new Thickness(number == 1 ? 0 : -5.5, 0, 0, 0), Background = on ? Look.Gold : Look.Night,
+                Child = Look.Figure($"{number}", 31, on ? Look.OnBright : Look.Ink).Centered(),
+            }, () => tier = on ? null : number));
         }
         buttons.Children.Add(tiers);
 
-        var filters = new WrapPanel { Margin = new Thickness(0, 0, -4, 0) };
+        var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4, Margin = new Thickness(0, 4, -3, 0) };
         foreach (var name in cards.TierListGroups(game))
-            filters.Children.Add(Chip(name == Cards.TavernSpells ? "Spells" : name, group == name, () => group = group == name ? null : name));
-        filters.Children.Add(Chip(keyword ?? "Any keyword", keyword is not null, () => (keyword, pickingKeyword) = (null, keyword is null && !pickingKeyword)));
-        buttons.Children.Add(filters);
+        {
+            var on = group == name;
+            var label = new Border
+            {
+                Height = 18, VerticalAlignment = VerticalAlignment.Bottom, Background = on ? Look.Gold : Look.Deep,
+                Child = Look.Text(name == Cards.TavernSpells ? "Spells" : name, 15, on ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
+            };
+            var tile = new Grid { Height = 44, Margin = new Thickness(0, 0, 3, 3), Background = Look.Night, Children = { Art.Slice(CardArt.Icon(name), 57, 44, 0, 0), label } };
+            tiles.Children.Add(Button(tile, () => group = on ? null : name));
+        }
+        buttons.Children.Add(tiles);
+
+        buttons.Children.Add(Button(new Border
+        {
+            Height = 27, Background = keyword is null ? Look.Night : Look.Gold,
+            Child = Look.SideBySide(7, Look.Symbol(Look.Filter, 15, keyword is null ? Look.Gold : Look.OnBright),
+                Look.Text(keyword ?? "Keyword", 17, keyword is null ? Look.Ink : Look.OnBright, FontWeights.SemiBold)).Centered(),
+        }, () => (keyword, pickingKeyword) = (null, keyword is null && !pickingKeyword)));
         if (!pickingKeyword) return;
-        var keywords = new WrapPanel { Margin = new Thickness(0, 6, -4, 0) };
-        foreach (var name in Keywords.All) keywords.Children.Add(Chip(name, false, () => (keyword, pickingKeyword) = (name, false)));
+        var keywords = new WrapPanel { Margin = new Thickness(0, 3, -3, 0) };
+        foreach (var name in Keywords.All)
+            keywords.Children.Add(Button(new Border
+            {
+                Height = 27, Margin = new Thickness(0, 0, 3, 3), Padding = new Thickness(9, 0, 9, 0), Background = Look.Raised, Child = Look.Text(name, 17),
+            }, () => (keyword, pickingKeyword) = (name, false)));
         buttons.Children.Add(keywords);
     }
 
-    Border Chip(string text, bool on, Action pick)
+    FrameworkElement Button(FrameworkElement button, Action pick)
     {
-        var chip = Button(text, 13, on ? FontWeights.SemiBold : FontWeights.Normal, on, pick, Look.Ink);
-        (chip.Padding, chip.Margin) = (new Thickness(8, 4, 8, 4), new Thickness(0, 0, 3, 3));
-        return chip;
-    }
-
-    Border Button(string text, double size, FontWeight weight, bool on, Action pick, Brush color)
-    {
-        var label = Look.Text(text, size, on ? Look.OnBright : color, weight);
-        (label.HorizontalAlignment, label.VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Center);
-        var button = new Border { Child = label, Background = on ? Look.Gold : Look.Raised, CornerRadius = new CornerRadius(4) };
         button.MouseLeftButtonDown += (_, _) => { pick(); Fill(); };
         return button;
     }
@@ -147,36 +159,43 @@ sealed class TierListPanel : StackPanel
     {
         foreach (var group in groups)
         {
-            var name = Look.Text(group.Name, 13, pinned.Contains(group.Name) ? Look.Gold : Look.Muted, FontWeights.SemiBold);
-            (name.Margin, name.VerticalAlignment) = (new Thickness(8, 0, 0, 2), VerticalAlignment.Bottom);
-            var heading = new Border { Height = RowHeight, Background = Brushes.Transparent, Child = name };
+            // A group is a Tier when the list has no single one.
+            var name = Look.SideBySide(6, tier is null ? Look.Symbol(Look.Star, 13, Look.OnBright) : null, Look.Text(group.Name, 20, Look.OnBright, FontWeights.Bold),
+                pinned.Contains(group.Name) ? Look.Symbol(Look.Pin, 14, Look.OnBright) : null);
+            var heading = new Cut(0, 11)
+            {
+                Height = RowHeight - Gap, Margin = new Thickness(0, Gap, 0, 0), MinWidth = 124, Padding = new Thickness(9, 0, 22, 0), HorizontalAlignment = HorizontalAlignment.Left,
+                Background = Hues.GetValueOrDefault(group.Name, Look.Muted), Child = name,
+            };
             if (group.IsTribe) heading.MouseLeftButtonDown += (_, _) => Pin(group.Name);
             column.Children.Add(heading);
             foreach (var card in group.Cards) column.Children.Add(Row(card));
         }
     }
 
-    Border Row(Card card)
+    Grid Row(Card card)
     {
+        const double Height = RowHeight - Gap;
         var isPinned = pinned.Contains(card.Id);
-        var name = Look.Text(card.Name, 14, isPinned ? Look.Gold : Look.Ink);
-        (name.Margin, name.VerticalAlignment) = (new Thickness(8, 0, 44, 0), VerticalAlignment.Center);
-        // Readable over the card's picture.
-        name.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x10, 0x11, 0x22), ShadowDepth = 0, BlurRadius = 5, Opacity = 1 };
-        var stats = new Border
+        var (back, front) = isPinned ? (Look.Gold, Look.OnBright) : (Look.Deep, Look.Ink);
+        var picture = Art.Slice(card.Id, 150, Height, 11, 0);
+        picture.HorizontalAlignment = HorizontalAlignment.Right;
+        var pin = isPinned ? Look.Symbol(Look.Pin, 13, front) : new();
+        pin.Margin = new Thickness(0, 0, isPinned ? 5 : 0, 0);
+        var name = new Cut(0, 11)
         {
-            Background = Look.Deep, CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 1, 5, 2), Margin = new Thickness(0, 0, 3, 0),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-            Child = card.IsPoolSpell ? Look.Text($"{card.Cost}", 13, Look.Gold, FontWeights.SemiBold) : Look.Text($"{card.Attack}/{card.Health}", 13, weight: FontWeights.SemiBold),
+            Background = back, Padding = new Thickness(9, 0, 19, 0), MaxWidth = ColumnWidth - 40, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new DockPanel { Children = { pin, Look.Text(card.Name, 18, front) } }, // a panel that lets a long name end in an ellipsis
         };
-        var mark = new Border { Width = 2, HorizontalAlignment = HorizontalAlignment.Left, Background = isPinned ? Look.Gold : null };
-        var row = new Border
+        var stats = new Cut(9, 0)
         {
-            Height = RowHeight - 1, Margin = new Thickness(0, 1, 0, 0), Background = Look.Row,
-            Child = new Grid { Children = { Art.Strip(card.Id, 120, RowHeight - 1), name, stats, mark } },
+            Width = 54, Background = Look.Deep, Padding = new Thickness(8, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Right,
+            Child = (card.IsPoolSpell ? Look.SideBySide(4, Look.Text($"{card.Cost}", 20, Look.Gold, FontWeights.Bold), Look.Coin())
+                : (FrameworkElement)Look.Text($"{card.Attack}/{card.Health}", 20, weight: FontWeights.Bold)).Centered(),
         };
-        row.MouseEnter += (_, _) => { hovered = (card, row); row.Background = Look.Raised; previewDelay.Stop(); previewDelay.Start(); };
-        row.MouseLeave += (_, _) => { hovered = null; row.Background = Look.Row; ShowPreview(); };
+        var row = new Grid { Height = Height, Margin = new Thickness(0, Gap, 0, 0), Background = Look.Deep, Children = { picture, name, stats } };
+        row.MouseEnter += (_, _) => { hovered = (card, row); if (!isPinned) name.Background = Look.Raised; previewDelay.Stop(); previewDelay.Start(); };
+        row.MouseLeave += (_, _) => { hovered = null; name.Background = back; ShowPreview(); };
         row.MouseLeftButtonDown += (_, _) => Pin(card.Id);
         listed.Add((card, row));
         return row;
@@ -208,10 +227,10 @@ sealed class TierListPanel : StackPanel
         ShowPreview();
     }
 
-    static TextBlock Note(string text)
+    static Border Note(string text)
     {
-        var note = Look.Text(text, 13, Look.Muted);
-        (note.TextWrapping, note.Margin) = (TextWrapping.Wrap, new Thickness(2, 6, 2, 2));
-        return note;
+        var note = Look.Text(text, 17);
+        note.TextWrapping = TextWrapping.Wrap;
+        return new() { Margin = new Thickness(0, 3, 0, 1), Padding = new Thickness(9, 4, 9, 5), Background = Look.Night, Child = note };
     }
 }

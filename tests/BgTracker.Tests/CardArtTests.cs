@@ -36,6 +36,21 @@ public sealed class CardArtTests : IDisposable
     }
 
     [Fact]
+    public void EveryTierListGroupHasAnIcon() =>
+        Assert.All(CardsFixture().TierListGroups(null), group => Assert.NotNull(CardArt.Icon(group)));
+
+    [Theory]
+    [InlineData("Shop Beasts", "Beast")]
+    [InlineData("Undead", "Undead")]
+    [InlineData("Shop Naga", "Naga")]
+    [InlineData("Shop Mechs", "Mech")]
+    public void ACounterOfATribeHasTheTribesIcon(string counter, string tribe) =>
+        Assert.Equal(CardArt.Icon(tribe) ?? "none", CardArt.Icon(counter));
+
+    [Fact]
+    public void ANameWithoutAPictureHasNoIcon() => Assert.Null(CardArt.Icon("A Tribe of the next patch"));
+
+    [Fact]
     public void AGoldenCardHasAPictureOfItsOwn()
     {
         var hooktail = CardsFixture()["BG27_005"]!;

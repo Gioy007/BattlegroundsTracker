@@ -6,6 +6,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
     <!-- WFO0003 asks Windows Forms apps to set DPI awareness in code; WPF takes it from the manifest. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>

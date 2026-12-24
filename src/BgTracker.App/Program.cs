@@ -20,7 +20,7 @@ static class Program
         // The overlay has no window to close, so the tray icon is the way out.
         using var tray = new System.Windows.Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application, Text = "Battlegrounds Tracker", Visible = true, ContextMenuStrip = new(),
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Battlegrounds Tracker", Visible = true, ContextMenuStrip = new(),
         };
         var settings = Settings.Load(Settings.DefaultPath);
         foreach (var (name, _) in overlay.Panels)

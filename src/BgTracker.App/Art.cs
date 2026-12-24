@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace BgTracker;
@@ -16,27 +15,21 @@ static class Art
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
     static readonly SemaphoreSlim Downloads = new(8); // a first list wants fifty at once
-    static readonly Dictionary<string, Task<ImageSource?>> Portraits = [];
+    static readonly Dictionary<(string CardId, int Width), Task<ImageSource?>> Portraits = [];
     static readonly List<Task> Loading = [];
 
-    /// <summary>A card's or hero's picture in a rounded square.</summary>
-    public static Border Portrait(string cardId, double size)
+    /// <summary>A card's or hero's picture filling a box with slanted ends; an empty box when there is no card.</summary>
+    public static Cut Slice(string? cardId, double width, double height, double left, double right)
     {
-        var square = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 9), Background = Look.Raised };
-        ShowPortrait(cardId, new Rect(43 / 256.0, 34 / 256.0, 170 / 256.0, 170 / 256.0), brush => square.Background = brush);
-        return square;
-    }
-
-    /// <summary>A card's picture as a strip that fades in from the left, for the end of a row.</summary>
-    public static Rectangle Strip(string cardId, double width, double height)
-    {
-        var strip = new Rectangle
-        {
-            Width = width, Height = height, HorizontalAlignment = HorizontalAlignment.Right,
-            OpacityMask = new LinearGradientBrush(Colors.Transparent, Colors.Black, new Point(0, 0), new Point(0.6, 0)),
-        };
-        ShowPortrait(cardId, new Rect(34 / 256.0, 72 / 256.0, 188 / 256.0, 188 / 256.0 * height / width), brush => strip.Fill = brush);
-        return strip;
+        var slice = new Cut(left, right) { Width = width, Height = height, Background = Look.Raised };
+        if (cardId is null) return slice;
+        // As wide as the figure on it, and near its top, where faces are.
+        const double Side = 170 / 256.0;
+        var part = Side * height / width;
+        ShowPortrait(cardId, width > 80 && height > 40 ? 256 : 160, new Rect(43 / 256.0, 34 / 256.0 + (Side - part) * 0.3, Side, part), brush => slice.Background = brush);
+        // Small ones are shrunk several times over: the default scaling would leave them grainy.
+        RenderOptions.SetBitmapScalingMode(slice, BitmapScalingMode.HighQuality);
+        return slice;
     }
 
     /// <summary>The whole card, as the shop shows it.</summary>
@@ -49,11 +42,11 @@ static class Art
         return image;
     }
 
-    static void ShowPortrait(string cardId, Rect part, Action<Brush> show)
+    static void ShowPortrait(string cardId, int width, Rect part, Action<Brush> show)
     {
-        if (!Portraits.TryGetValue(cardId, out var reading) || reading is { IsCompletedSuccessfully: true, Result: null })
-            Portraits[cardId] = reading = Task.Run(() => Read(CardArt.Portrait(cardId), 160));
-        When(reading, picture => show(new ImageBrush(picture) { Viewbox = part }));
+        if (!Portraits.TryGetValue((cardId, width), out var reading) || reading is { IsCompletedSuccessfully: true, Result: null })
+            Portraits[(cardId, width)] = reading = Task.Run(() => Read(CardArt.Portrait(cardId), width));
+        When(reading, picture => show(new ImageBrush(picture) { Viewbox = part, Stretch = Stretch.UniformToFill }));
     }
 
     static void When(Task<ImageSource?> reading, Action<ImageSource> show)

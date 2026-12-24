@@ -5,12 +5,12 @@ namespace BgTracker;
 /// <summary>What the overlay says when the shop offers cards you pinned.</summary>
 public static class ShopPins
 {
-    /// <summary>The pinned cards the shop offers now and where, such as "Great Direwolf (2nd)"; empty when there are none.</summary>
+    /// <summary>The pinned cards the shop offers now: their card IDs, and what they are and where, such as "Great Direwolf (2nd)".</summary>
     /// <param name="pinned">Card IDs, and Tribes as the Tier list names them.</param>
-    public static string Offered(Game? game, Cards cards, IReadOnlySet<string> pinned) => string.Join(", ", (game?.Shop ?? [])
+    public static IReadOnlyList<(string Id, string Text)> Offered(Game? game, Cards cards, IReadOnlySet<string> pinned) => [.. (game?.Shop ?? [])
         .Select((id, i) => (Id: id, Place: i + 1))
         .Where(c => pinned.Any(p => p == c.Id || cards[p]?.Golden?.Id == c.Id) || cards[c.Id]?.Tribes.Any(t => pinned.Contains(Tribes.DisplayName(t))) == true)
-        .Select(c => $"{cards.Name(c.Id)} ({Ordinal.Of(c.Place)})"));
+        .Select(c => (c.Id, $"{cards.Name(c.Id)} ({Ordinal.Of(c.Place)})"))];
 }
 
 /// <summary>Places in words, such as 1st.</summary>

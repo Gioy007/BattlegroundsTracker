@@ -4,15 +4,14 @@ using System.Windows.Controls;
 namespace BgTracker;
 
 /// <summary>In a Game, at the top of the left margin: its turn and your APM, then your Rating, how it moved this Session and the Session's Placements in this Mode.</summary>
-sealed class TurnPanel : Border
+sealed class TurnPanel : StackPanel
 {
     const int Placements = 7; // what one line holds
     (Mode?, int?, int?, int?) shown; // what Follow last sent, on the follower's thread
 
     public TurnPanel()
     {
-        (Width, Background, CornerRadius, Padding) = (220, Look.Night, new CornerRadius(6), new Thickness(12, 9, 12, 11));
-        (HorizontalAlignment, VerticalAlignment, Margin) = (HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(8, 12, 0, 0));
+        (HorizontalAlignment, VerticalAlignment, Margin) = (HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(0, 12, 0, 0));
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
     }
@@ -35,27 +34,30 @@ sealed class TurnPanel : Border
 
     void Fill(Mode mode, int turn, int? apm, SavedGames games, (int? Start, int? Now) rating)
     {
-        var rows = new StackPanel { Children = { Look.Ends(Look.Text(turn == 0 ? mode.ToString() : $"Turn {turn}", 22, weight: FontWeights.Bold), Bottom(Look.Text(apm is null ? "" : $"{apm} APM", 14, Look.Muted))) } };
-        if (rating.Now is { } now)
-            rows.Children.Add(Look.Ends(Look.Text($"Rating {now}"), Look.Change(now == rating.Start ? null : now - rating.Start, 14)));
-        var played = games.Session.Where(g => g.Mode == mode).Take(Placements).Reverse().ToList();
-        if (played.Count > 0)
-        {
-            var places = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            foreach (var game in played)
+        Children.Clear();
+        var title = turn == 0 ? Look.Figure($"{mode}", 40, Look.OnBright)
+            : (FrameworkElement)Look.SideBySide(8, Look.Text("Turn", 28, Look.OnBright, FontWeights.Bold), Look.Figure($"{turn}", 56, Look.OnBright));
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Height = 58, Children = { new Cut(0, 16) { Width = 150, Background = Look.Gold, Padding = new Thickness(14, 0, 0, 0), Child = title } } };
+        if (apm is not null)
+            top.Children.Add(new Cut(16, 16)
             {
-                var place = Look.Placement(game);
-                place.Margin = new Thickness(0, 0, 4, 0);
-                places.Children.Add(place);
-            }
-            rows.Children.Add(places);
+                Width = 98, Margin = new Thickness(-12, 0, 0, 0), Background = Look.Night,
+                Child = Look.SideBySide(5, Look.Symbol(Look.Bolt, 14, Look.Gold), Look.Text($"{apm} APM", 19)).Centered(),
+            });
+        Children.Add(top);
+        if (rating.Now is { } now)
+            Children.Add(new Cut(0, 11)
+            {
+                Width = 222, Height = 38, Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(14, 0, 20, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
+                Child = Look.Ends(Look.SideBySide(8, Look.Symbol(Look.Trophy, 16, Look.Gold), Look.Text("Rating", 19), Look.Figure($"{now}", 27)), Look.Change(now == rating.Start ? null : now - rating.Start, 23)),
+            });
+        var places = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(0, 4, 0, 0) };
+        foreach (var game in games.Session.Where(g => g.Mode == mode).Take(Placements).Reverse())
+        {
+            var place = Look.Placement(game, places.Children.Count == 0 ? 0 : 8, 8, 22);
+            (place.Width, place.Margin) = (38, new Thickness(places.Children.Count == 0 ? 0 : -5, 0, 0, 0));
+            places.Children.Add(place);
         }
-        Child = rows;
-    }
-
-    static TextBlock Bottom(TextBlock text)
-    {
-        (text.VerticalAlignment, text.Margin) = (VerticalAlignment.Bottom, new Thickness(0, 0, 0, 3));
-        return text;
+        if (places.Children.Count > 0) Children.Add(places);
     }
 }
