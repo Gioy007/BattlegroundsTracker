@@ -1,0 +1,40 @@
+# Battlegrounds Tracker
+
+An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws over the game:
+
+- **Combat odds:** your chances to win, tie or lose each Solo Combat, and to knock out or be knocked out, once the Combat has started.
+- **Tier list:** the minions and Tavern spells of this Game, by Tier, Tribe and keyword. Pin the ones you look for, and the overlay says when the shop has them.
+- **Last-seen boards:** hover a portrait on the leaderboard to see the board that player had when you last met them.
+- **Counters:** the bonuses you have built up, such as those of your Tavern spells and your Tribes, and next turn's Gold.
+- **Turn, APM and Rating** during the Game, and between Games your **Session**: the Games of the last 12 hours with their Placement, Rating change and Final board.
+
+## Install
+
+1. Download [BattlegroundsTracker-Setup.exe](https://github.com/Gioy007/BattlegroundsTracker/releases/latest/download/BattlegroundsTracker-Setup.exe) and run it. It needs 64-bit Windows 10 or later and Hearthstone already installed, but no administrator rights.
+2. Windows may say that it protected your PC, because the installer has no paid signature. Choose **More info**, then **Run anyway**.
+3. Restart Hearthstone if it was open, and start **Battlegrounds Tracker** from the Start menu. The overlay shows up only over the game.
+
+The tracker has no window: right-click its star next to the clock to hide panels or to quit (**Exit**). To update, quit it and run the new installer. Your saved Games stay when you update or uninstall.
+
+## What it does on your PC
+
+- It reads the log that Hearthstone writes, and your Rating and the lobby's Tribes from the game's memory. It only reads: it never changes the game or plays for you.
+- The installer turns that log on in two settings files, `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` and `client.config` in Hearthstone's folder. They stay after you uninstall. You can untick this step if another deck tracker has already done it.
+- It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com). It sends nothing about you or your Games.
+- Your finished Games are saved in `%LOCALAPPDATA%\BattlegroundsTracker\games`.
+
+## Build it yourself
+
+You need the .NET 10 SDK, and Rust stable with the MSVC build tools:
+
+```
+dotnet run --project src/BgTracker.App
+```
+
+More in [docs/agents/running.md](docs/agents/running.md).
+
+## Licence
+
+GPL-3.0-or-later: see [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+This is a fan project. It is not made or endorsed by Blizzard Entertainment; Hearthstone and its card art belong to Blizzard.

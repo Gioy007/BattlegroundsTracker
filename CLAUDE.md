@@ -14,5 +14,5 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ## Pointers
 
-- Running the app or the console, or replaying real logs: `docs/agents/running.md`.
+- Running the app or the console, replaying real logs, or releasing: `docs/agents/running.md`.
 - Parsing Power.log, card data or game memory: `docs/power-log.md`.

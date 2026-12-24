@@ -11,6 +11,10 @@ static class Program
     {
         if (args is ["--render", .. var renderArgs]) { Environment.ExitCode = Render.Run(renderArgs); return; }
 
+        // Two trackers would draw their overlays over each other. The installer looks for this name too, before it replaces the files.
+        using var running = new Mutex(false, "BattlegroundsTracker", out var first);
+        if (!first) { MessageBox.Show("The tracker is already running: its star is next to the clock.", "Battlegrounds Tracker"); return; }
+
         string logsDir;
         try { logsDir = PowerLog.LogsDir(); }
         catch (InvalidOperationException e) { MessageBox.Show(e.Message, "Battlegrounds Tracker"); return; }

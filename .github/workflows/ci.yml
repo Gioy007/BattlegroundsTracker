@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -20,3 +23,69 @@ jobs:
         run: bash scripts/check-repo.sh
       - run: dotnet build
       - run: dotnet test --no-build
+
+  # The installer, tried as a player would use it, next to a made-up Hearthstone.
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - name: Build the installer
+        shell: bash
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+        run: bash scripts/package.sh "${TAG#v}"
+      - name: Install, start and uninstall the tracker
+        shell: pwsh
+        run: |
+          $hearthstone = "$env:RUNNER_TEMP\Hearthstone"
+          $app = "$env:LOCALAPPDATA\Programs\Battlegrounds Tracker"
+          $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          New-Item "$hearthstone\Logs" -ItemType Directory | Out-Null
+          New-Item 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone' -Force |
+            New-ItemProperty -Name InstallLocation -Value $hearthstone | Out-Null
+
+          $setup = Start-Process artifacts\BattlegroundsTracker-Setup.exe $silent -Wait -PassThru
+          if ($setup.ExitCode) { throw "Setup ended with $($setup.ExitCode)" }
+          $settings = Get-Content "$env:LOCALAPPDATA\Blizzard\Hearthstone\log.config", "$hearthstone\client.config"
+          $settings
+          if ($settings -notcontains 'Verbose=True' -or $settings -notcontains 'FileSizeLimit.Int=-1') { throw 'The game log is not set up' }
+
+          # The overlay's window has no title; an error box has one.
+          $tracker = Start-Process "$app\BgTracker.App.exe" -PassThru
+          Start-Sleep 10
+          $tracker.Refresh()
+          if ($tracker.HasExited -or $tracker.MainWindowTitle) { throw "The tracker did not start: exit code $($tracker.ExitCode), window '$($tracker.MainWindowTitle)'" }
+          Stop-Process $tracker.Id
+          $tracker.WaitForExit()
+
+          Start-Process "$app\unins000.exe" $silent -Wait
+          if (Test-Path "$app\BgTracker.App.exe") { throw 'The tracker is still installed' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: artifacts/BattlegroundsTracker-Setup.exe
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+      - name: Publish the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" BattlegroundsTracker-Setup.exe --repo "$GITHUB_REPOSITORY"
+          --title "Battlegrounds Tracker ${GITHUB_REF_NAME#v}" --generate-notes
+          --notes "Download **BattlegroundsTracker-Setup.exe** below and run it. [What to expect](https://github.com/$GITHUB_REPOSITORY#install)"

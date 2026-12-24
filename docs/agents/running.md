@@ -21,6 +21,12 @@ Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC buil
   - It uses only cached card data, never reads memory and never saves Games. Card pictures missing from the cache are downloaded.
   - Write the PNG outside the repo, because it can show real names.
 
+## Releasing
+
+Push a tag such as `v0.2.0` on `main`, with the user's go-ahead: CI builds the installer, tries it and publishes it as a GitHub release, which the README's download link then points to. The tag is the only place that holds the version.
+
+Every other push builds and tries the installer too (`scripts/package.sh`, `scripts/installer.iss`), and keeps it as the CI run's `installer` artifact. Leave the building to CI: this PC has no Inno Setup.
+
 ## The user's machine
 
 The tracker runs where the user plays Hearthstone, often while they are playing. Look at the overlay without touching their screen:
