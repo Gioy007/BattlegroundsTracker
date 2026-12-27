@@ -88,4 +88,4 @@ jobs:
         run: >
           gh release create "$GITHUB_REF_NAME" BattlegroundsTracker-Setup.exe --repo "$GITHUB_REPOSITORY"
           --title "Battlegrounds Tracker ${GITHUB_REF_NAME#v}" --generate-notes
-          --notes "Download **BattlegroundsTracker-Setup.exe** below and run it. [What to expect](https://github.com/$GITHUB_REPOSITORY#install)"
+          --notes "Download **BattlegroundsTracker-Setup.exe** below and run it. [What to expect](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#install)"
