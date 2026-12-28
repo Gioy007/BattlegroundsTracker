@@ -4,13 +4,16 @@ namespace BgTracker;
 public sealed class Pins
 {
     readonly HashSet<string> pinned = [];
-    readonly Dictionary<int, Comp> comps = []; // by their own number: a Comp is made anew each time the Comps are loaded
+    readonly List<Comp> comps = []; // told apart by their own number: a Comp is made anew each time the Comps are loaded
     Game? game;
 
     public event Action? Changed;
 
     public bool Contains(string what) => pinned.Contains(what);
-    public bool Contains(Comp comp) => comps.ContainsKey(comp.Id);
+    public bool Contains(Comp comp) => comps.Any(c => c.Id == comp.Id);
+
+    /// <summary>The pinned Comps, the last one pinned first.</summary>
+    public IReadOnlyList<Comp> Comps => [.. Enumerable.Reverse(comps)];
 
     /// <summary>Pins a card or a Tribe, or takes its pin off.</summary>
     public void Toggle(string what)
@@ -22,7 +25,7 @@ public sealed class Pins
     /// <summary>Pins a Comp, or takes its pin off.</summary>
     public void Toggle(Comp comp)
     {
-        if (!comps.Remove(comp.Id)) comps.Add(comp.Id, comp);
+        if (comps.RemoveAll(c => c.Id == comp.Id) == 0) comps.Add(comp);
         Changed?.Invoke();
     }
 
@@ -50,7 +53,7 @@ public sealed class Pins
 
     // Those of the pinned Comps' cards, with their Golden versions.
     HashSet<string> CardIds(Func<Comp, IReadOnlyList<Card>> which) =>
-        [.. comps.Values.SelectMany(which).SelectMany(c => c.Golden is { } golden ? [c.Id, golden.Id] : new[] { c.Id })];
+        [.. comps.SelectMany(which).SelectMany(c => c.Golden is { } golden ? [c.Id, golden.Id] : new[] { c.Id })];
 
     bool IsPinned(string id, Cards cards) => pinned.Any(p => p == id || cards[p]?.Golden?.Id == id)
         || cards[id]?.Tribes.Any(t => pinned.Contains(Tribes.DisplayName(t))) == true;

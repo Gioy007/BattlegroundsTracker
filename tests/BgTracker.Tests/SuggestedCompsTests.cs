@@ -55,7 +55,7 @@ public class SuggestedCompsTests
     // The lobby has Murlocs, Demons, Beasts, Undead and Pirates: no Mechs.
     static Game Play(params string[] excerpts) => new Tracker(CardsFixture, memory: new ScriptedMemory(lobbyTribes: () => [14, 15, 20, 11, 23])).Replay([Start, .. excerpts]).Game!;
 
-    static string Names(Game game) => string.Join(", ", Made.Suggested(game).Select(s => s.Comp.Name));
+    static string Names(Game game) => string.Join(", ", Made.Suggested(game, new Pins()).Select(s => s.Comp.Name));
 
     [Fact]
     public void TwoOfItsCardsOnYourBoardAndInYourHandSuggestAComp()
@@ -89,10 +89,30 @@ public class SuggestedCompsTests
     [Fact]
     public void ALineHasTheCoreCardsThenTheSupportCardsYouHaveThenTheOthersSevenInAll()
     {
-        var everything = Made.Suggested(Play(Card(90, Groundskeeper), Card(91, Murloc), Card(92, Ring, "HAND"))).Single(s => s.Comp.Name == "Everything");
+        var everything = Made.Suggested(Play(Card(90, Groundskeeper), Card(91, Murloc), Card(92, Ring, "HAND")), new Pins()).Single(s => s.Comp.Name == "Everything");
 
         Assert.Equal([(Groundskeeper, true), (Ring, true), (Murloc, true), (Mantid, false), (Conductor, false), (Hooktail, false), (Parrot, false)],
             everything.Line.Select(c => (c.Card.Id, c.Held)));
+    }
+
+    [Fact]
+    public void PinnedCompsComeFirstWhateverCardsYouHave()
+    {
+        var game = Play(Card(90, Hooktail), Card(91, Parrot), Card(92, Groundskeeper), Card(93, Mantid)); // Pirates 5, Anything 4, Everything 5
+        var pins = new Pins();
+        string Shown() => string.Join(", ", Made.Suggested(game, pins).Select(s => (s.Pinned ? "*" : "") + s.Comp.Name));
+        void Toggle(string name) => pins.Toggle(Made.All.Single(c => c.Name == name));
+
+        Assert.Equal("Everything, Pirates, Anything", Shown());
+        Toggle("Pirates");
+        Assert.Equal("*Pirates, Everything, Anything", Shown());
+        Toggle("Mechs"); // none of its Core cards
+        Assert.Equal("*Mechs, *Pirates, Everything", Shown());
+        Toggle("Pirates");
+        Assert.Equal("*Mechs, Everything, Pirates", Shown());
+
+        game = Play();
+        Assert.Equal("*Mechs", Shown());
     }
 
     [Fact]
@@ -127,6 +147,29 @@ public class SuggestedCompsTests
         Assert.False(turns.Wait(TimeSpan.FromSeconds(5)));
         Assert.True(turns.Wait(TimeSpan.FromSeconds(1)));
         Assert.Equal(5, turns.Front);
+    }
+
+    [Fact]
+    public void APinnedCompComesToTheFrontAndNothingTakesTurns()
+    {
+        var turns = new CompsInTurn();
+        turns.Follow([5, 6, 7]);
+        turns.Follow([6, 5, 7], pinned: 6);
+        Assert.Equal(6, turns.Front);
+        Assert.False(turns.Wait(TimeSpan.FromSeconds(60)));
+
+        // Another one can be looked at, until a new pin.
+        turns.Bring(7);
+        turns.Follow([6, 7, 5], pinned: 6);
+        Assert.Equal(7, turns.Front);
+        turns.Follow([5, 6, 7], pinned: 5);
+        Assert.Equal(5, turns.Front);
+
+        // Without a pin it stays for a turn, and the next one follows.
+        turns.Follow([5, 6, 7]);
+        Assert.Equal(5, turns.Front);
+        Assert.True(turns.Wait(TimeSpan.FromSeconds(6)));
+        Assert.Equal(6, turns.Front);
     }
 
     [Fact]

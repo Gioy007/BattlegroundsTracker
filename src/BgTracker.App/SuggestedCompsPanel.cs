@@ -9,6 +9,7 @@ namespace BgTracker;
 /// <summary>
 /// The Suggested Comps, in the bottom right corner while you buy: each a line of small cards under its tab, those you have in colour and the others dimmed.
 /// They lie on top of each other and take turns in front, but not while the mouse is over them; clicking a tab brings its Comp to the front.
+/// Clicking the cards pins the Comp, or takes its pin off. A pinned one stays in front.
 /// </summary>
 sealed class SuggestedCompsPanel : Grid
 {
@@ -28,12 +29,13 @@ sealed class SuggestedCompsPanel : Grid
     IReadOnlyList<SuggestedComp> suggested = [];
     int? drawn; // the Comp in front as last drawn
 
-    /// <param name="comps">Has the Comps.</param>
+    /// <param name="comps">Has the Comps and the pins.</param>
     public SuggestedCompsPanel(TierListPanel comps)
     {
         this.comps = comps;
         (Width, HorizontalAlignment, VerticalAlignment, Margin, ClipToBounds) = (PanelWidth, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 0, Bottom), true);
         comps.CompsLoaded += Update;
+        comps.Pins.Changed += Update;
         timer.Tick += (_, _) => { if (!IsMouseOver && turns.Wait(Tick)) Fill(slide: true); };
     }
 
@@ -49,10 +51,10 @@ sealed class SuggestedCompsPanel : Grid
 
     void Update()
     {
-        var next = game is null ? [] : comps.Comps?.Suggested(game) ?? [];
-        if (next.Count == suggested.Count && next.Zip(suggested).All(p => p.First.Comp == p.Second.Comp && p.First.Line.SequenceEqual(p.Second.Line))) return;
+        var next = game is null ? [] : comps.Comps?.Suggested(game, comps.Pins) ?? [];
+        if (next.Count == suggested.Count && next.Zip(suggested).All(p => p.First.Comp == p.Second.Comp && p.First.Pinned == p.Second.Pinned && p.First.Line.SequenceEqual(p.Second.Line))) return;
         suggested = next;
-        turns.Follow([.. suggested.Select(s => s.Comp.Id)]);
+        turns.Follow([.. suggested.Select(s => s.Comp.Id)], suggested.FirstOrDefault(s => s.Pinned)?.Comp.Id);
         timer.IsEnabled = suggested.Count > 1;
         Fill(slide: false);
     }
@@ -71,13 +73,17 @@ sealed class SuggestedCompsPanel : Grid
 
     StackPanel Sheet(SuggestedComp one, int index)
     {
-        var (comp, line) = one;
+        var (comp, pinned, line) = one;
         var (back, ink) = comp.Id == turns.Front ? (Look.Gold, Look.OnBright) : (Look.Raised, Look.Ink);
+        var heading = new DockPanel();
+        void Add(FrameworkElement part, Dock side) { DockPanel.SetDock(part, side); part.Margin = new Thickness(side == Dock.Right ? 6 : 0, 0, side == Dock.Left ? 6 : 0, 0); heading.Children.Add(part); }
+        Add(Look.Figure(comp.Grade, 16, ink), Dock.Left);
+        Add(Look.Text($"{line.Count(c => c.Held)}/{line.Count}", 14.5, ink, FontWeights.Bold), Dock.Right);
+        if (pinned) Add(Look.Symbol(Look.Pin, 12, ink), Dock.Right);
+        heading.Children.Add(Look.Text(comp.ShortName, 14.5, ink, FontWeights.SemiBold)); // in what is left, with an ellipsis when that is too little
         var tab = new Cut(0, 8)
         {
-            Width = TabWidth, Height = TabHeight, Margin = new Thickness(index * (TabWidth - 3), 0, 0, 0), Padding = new Thickness(8, 0, 12, 0), HorizontalAlignment = HorizontalAlignment.Left, Background = back,
-            Child = Look.Ends(Look.SideBySide(6, Look.Figure(comp.Grade, 16, ink), Look.Text(comp.ShortName, 14.5, ink, FontWeights.SemiBold)),
-                Look.Text($"{line.Count(c => c.Held)}/{line.Count}", 14.5, ink, FontWeights.Bold)),
+            Width = TabWidth, Height = TabHeight, Margin = new Thickness(index * (TabWidth - 3), 0, 0, 0), Padding = new Thickness(8, 0, 12, 0), HorizontalAlignment = HorizontalAlignment.Left, Background = back, Child = heading,
         };
         tab.MouseLeftButtonDown += (_, _) =>
         {
@@ -87,7 +93,9 @@ sealed class SuggestedCompsPanel : Grid
         };
         var cards = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (card, held) in line) cards.Children.Add(Tile(card, held, first: cards.Children.Count == 0));
-        return new() { Children = { tab, new Border { Background = Look.Night, Padding = new Thickness(Edge), Child = cards } } };
+        var row = new Border { Background = Look.Night, Padding = new Thickness(Edge), Child = cards };
+        row.MouseLeftButtonDown += (_, _) => comps.Pins.Toggle(comp);
+        return new() { Children = { tab, row } };
     }
 
     static Cut Tile(Card card, bool held, bool first)
