@@ -38,6 +38,8 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         public readonly Dictionary<string, string> Tags = [];
         public int PlaceOnScreen; // a hero's place on the leaderboard as the client shows it; 0 for none
         public string ZoneOnScreen = ""; // its zone as the client shows it; empty until it does
+        public string CardOnScreen = ""; // the card it is, its place in that zone, from 1, and the player it belongs to, as the client shows them
+        public int PositionOnScreen, ControllerOnScreen;
         public (int First, int Second) NumbersOnScreen; // the numbers a Counter's card holds, as the client shows them
         public string Tag(string tag) => Tags.GetValueOrDefault(tag, "");
         public int Int(string tag) => int.TryParse(Tags.GetValueOrDefault(tag), out var v) ? v : 0;
@@ -52,7 +54,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
 
     // GameState lines, and the options we send. PowerTaskList repeats GameState's data later, as the client animates it: see SeeClientLine.
-    [GeneratedRegex(@"^D (?<time>[\d:.]+) (?<source>GameState\.DebugPrintPower|GameState\.DebugPrintGame|GameState\.SendOption|PowerTaskList\.DebugPrintPower)\(\) - \s*(?<text>.*?)\s*$")]
+    [GeneratedRegex(@"^D (?<time>[\d:.]+) (?<source>GameState\.DebugPrintPower|GameState\.DebugPrintGame|GameState\.SendOption|GameState\.DebugPrintEntityChoices|GameState\.SendChoices|GameState\.DebugPrintEntitiesChosen|PowerTaskList\.DebugPrintPower)\(\) - \s*(?<text>.*?)\s*$")]
     private static partial Regex LineRx();
     [GeneratedRegex(@"^tag=(\S+) value=(\S*)$")] private static partial Regex TagRx();
     [GeneratedRegex(@"^TAG_CHANGE Entity=(.+?) tag=(\S+) value=(\S*)")] private static partial Regex TagChangeRx();
@@ -81,6 +83,11 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         var source = m.Groups["source"].Value;
         if (source == "GameState.SendOption") { CountAction(); return; }
         if (source == "PowerTaskList.DebugPrintPower") { SeeClientLine(text); return; }
+        if (source is "GameState.DebugPrintEntityChoices" or "GameState.SendChoices" or "GameState.DebugPrintEntitiesChosen")
+        {
+            Game?.Choosing = source == "GameState.DebugPrintEntityChoices";
+            return;
+        }
 
         // An entity's tags come one per line: count once a minion's Tribes have all arrived.
         if (tribesChanged && !text.StartsWith("tag=")) CountLobbyTribes();
@@ -126,7 +133,6 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             // The place a hero is created with, before the first Combat, tells nothing: only its changes wait for the client.
             if (t.Groups[1].Value == "PLAYER_LEADERBOARD_PLACE") Get(currentEntity).PlaceOnScreen = int.Parse(t.Groups[2].Value);
             SeeTribe(currentEntity, t.Groups[1].Value, t.Groups[2].Value);
-            if (t.Groups[1].Value is "ZONE" or "ZONE_POSITION" or "CONTROLLER" or "CARDTYPE") SeeShopCard(currentEntity);
         }
         else if (TagChangeRx().Match(text) is { Success: true } tc)
         {
@@ -137,7 +143,6 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             Get(id).Tags[tc.Groups[2].Value] = tc.Groups[3].Value;
             boardPending |= heroChange;
             SeeTribe(id, tc.Groups[2].Value, tc.Groups[3].Value);
-            if (tc.Groups[2].Value is "ZONE" or "ZONE_POSITION" or "CONTROLLER") SeeShopCard(id);
             if (inGame) OnTagChange(id, tc.Groups[2].Value, tc.Groups[3].Value);
         }
         else if (FullEntityRx().Match(text) is { Success: true } fe)
@@ -152,9 +157,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         }
         else if (HideEntityRx().Match(text) is { Success: true } he)
         {
-            var id = Resolve(he.Groups[1].Value);
-            Get(id).Tags[he.Groups[2].Value] = he.Groups[3].Value;
-            SeeShopCard(id);
+            Get(Resolve(he.Groups[1].Value)).Tags[he.Groups[2].Value] = he.Groups[3].Value;
         }
         else if (HeaderRx().Match(text) is { Success: true } h)
         {
@@ -174,9 +177,10 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     void SeeClientLine(string text)
     {
         // An entity's first tags come one per line, after the line that shows it.
-        if (FullEntityRx().Match(text) is { Success: true } shown) clientEntity = shown.Groups[1].Success ? int.Parse(shown.Groups[1].Value) : Resolve(shown.Groups[2].Value);
-        else if (ShowEntityRx().Match(text) is { Success: true } revealed) clientEntity = Resolve(revealed.Groups[1].Value);
-        else if (TagRx().Match(text) is { Success: true } first) SeeCounterCard(clientEntity, first.Groups[1].Value, first.Groups[2].Value);
+        if (FullEntityRx().Match(text) is { Success: true } shown)
+            SeeClientCard(shown.Groups[1].Success ? int.Parse(shown.Groups[1].Value) : Resolve(shown.Groups[2].Value), shown.Groups[3].Value);
+        else if (ShowEntityRx().Match(text) is { Success: true } revealed) SeeClientCard(Resolve(revealed.Groups[1].Value), revealed.Groups[2].Value);
+        else if (TagRx().Match(text) is { Success: true } first) SeeClientTag(clientEntity, first.Groups[1].Value, first.Groups[2].Value);
         if (TagChangeRx().Match(text) is not { Success: true } change) return;
         switch (change.Groups[1].Value, change.Groups[2].Value, change.Groups[3].Value)
         {
@@ -184,7 +188,8 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             case ("GameEntity", "TURN", var turn): Game?.Turn = BattlegroundsTurn(int.Parse(turn)); break;
             case ("GameEntity", "BACON_IN_COMBAT_PHASE", var phase):
                 combatOnScreen = phase == "1";
-                if (!combatOnScreen) StartRecruit();
+                if (combatOnScreen) EmptyShop();
+                else StartRecruit();
                 UpdateCounters();
                 break;
             case (var hero, "PLAYER_LEADERBOARD_PLACE", var place) when Game is not null:
@@ -196,8 +201,35 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 SeeBoardOwner(Get(int.Parse(hero)).Int("PLAYER_ID") is not 0 and var owner && owner == us.Int("BACON_DUO_TEAMMATE_PLAYER_ID"));
                 break;
             case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
-            case (var entity, var tag, var value): SeeCounterCard(Resolve(entity), tag, value); break;
+            case (var entity, var tag, var value): SeeClientTag(Resolve(entity), tag, value); break;
         }
+    }
+
+    // The client shows which card an entity is, or turns it into another.
+    void SeeClientCard(int id, string cardId)
+    {
+        clientEntity = id;
+        if (!entities.TryGetValue(id, out var card)) return;
+        card.CardOnScreen = cardId;
+        SeeShopCard(card);
+    }
+
+    // The client shows a tag of a card.
+    void SeeClientTag(int id, string tag, string value)
+    {
+        if (!entities.TryGetValue(id, out var card)) return;
+        var number = int.TryParse(value, out var parsed) ? parsed : 0;
+        switch (tag)
+        {
+            case "ZONE": card.ZoneOnScreen = value; break;
+            case "ZONE_POSITION": card.PositionOnScreen = number; break;
+            case "CONTROLLER": card.ControllerOnScreen = number; break;
+            case FirstNumber: card.NumbersOnScreen.First = number; break;
+            case SecondNumber: card.NumbersOnScreen.Second = number; break;
+            default: return;
+        }
+        if (tag is "ZONE" or "ZONE_POSITION" or "CONTROLLER") SeeShopCard(card);
+        if (tag is "ZONE" or FirstNumber or SecondNumber) SeeCounterCard(card, tag, number);
     }
 
     // The game's TURN counts recruit and combat phases separately.
@@ -263,7 +295,6 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
                 Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
                 if (Player(dummy: false) is { } us) Game.Board = Minions(us);
-                EmptyShop();
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {

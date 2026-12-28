@@ -3,28 +3,29 @@ using System.Windows.Controls;
 
 namespace BgTracker;
 
-/// <summary>Says when the shop offers a card you pinned in the Tier list, and where it is, at the top centre.</summary>
-sealed class PinnedPanel : StackPanel
+/// <summary>A gold frame around each Pinned card that the shop offers, drawn over the game's own cards.</summary>
+// shortcut: in Duos the frames stay up while you look at your teammate's shop, hide them once the tracker can tell whose board is on screen.
+sealed class PinnedPanel : Canvas
 {
-    IReadOnlyList<string>? shown; // what Follow last sent, on the follower's thread
+    (Game?, IReadOnlyList<string>?, bool?) shown; // what Follow last sent, on the follower's thread
     (Game? Game, Cards Cards) followed = (null, Cards.None);
-    readonly TierListPanel tierList;
+    readonly Pins pins;
 
-    public PinnedPanel(TierListPanel tierList)
+    public PinnedPanel(Pins pins)
     {
-        this.tierList = tierList;
-        (Orientation, HorizontalAlignment, Margin) = (Orientation.Horizontal, HorizontalAlignment.Center, new Thickness(0, 6, 0, 0));
-        Visibility = Visibility.Collapsed;
+        this.pins = pins;
         IsHitTestVisible = false;
-        tierList.PinsChanged += Update;
+        pins.Changed += Update;
+        SizeChanged += (_, _) => Update();
     }
 
-    /// <summary>Called on the log follower's thread after each line: takes the shop of the Game on screen when it changes.</summary>
+    /// <summary>Called on the log follower's thread after each line: takes the shop of the Game on screen when it changes, or a choice covers it.</summary>
     public void Follow(Tracker tracker)
     {
         var game = tracker.GameOnScreen;
-        if (game?.Shop == shown) return;
-        shown = game?.Shop;
+        var now = (game, game?.Shop, game?.Choosing);
+        if (now == shown) return;
+        shown = now;
         var cards = tracker.Cards;
         Dispatcher.InvokeAsync(() => { followed = (game, cards); Update(); });
     }
@@ -32,22 +33,18 @@ sealed class PinnedPanel : StackPanel
     void Update()
     {
         Children.Clear();
-        var offered = ShopPins.Offered(followed.Game, followed.Cards, tierList.Pinned);
-        Visibility = offered.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (offered.Count == 0) return;
-        foreach (var (id, _) in offered)
+        foreach (var place in pins.Framed(followed.Game, followed.Cards))
         {
-            var picture = Art.Slice(id, 66, 44, Children.Count == 0 ? 0 : 12, 12);
-            picture.Height = double.NaN; // as high as the text next to it, which may take two lines
-            if (Children.Count > 0) picture.Margin = new Thickness(-9, 0, 0, 0);
-            Children.Add(picture);
+            var (left, top, width, height) = ShopLayout.Card(place, followed.Game!.Shop.Count, ActualWidth, ActualHeight);
+            // Gold on a dark edge, to stand out from the light wood of the tavern.
+            var frame = new Border
+            {
+                Width = width, Height = height, BorderBrush = Look.Deep, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(20),
+                Child = new Border { BorderBrush = Look.Gold, BorderThickness = new Thickness(5), CornerRadius = new CornerRadius(18) },
+            };
+            SetLeft(frame, left);
+            SetTop(frame, top);
+            Children.Add(frame);
         }
-        var text = Look.Text($"In the shop: {string.Join(", ", offered.Select(o => o.Text))}", 21, Look.OnBright, FontWeights.Bold);
-        (text.TextWrapping, text.MaxWidth) = (TextWrapping.Wrap, 420);
-        Children.Add(new Cut(12, 12)
-        {
-            Margin = new Thickness(-9, 0, 0, 0), MinHeight = 44, Padding = new Thickness(22, 4, 24, 5), Background = Look.Gold,
-            Child = Look.SideBySide(9, Look.Symbol(Look.Pin, 17, Look.OnBright), text),
-        });
     }
 }

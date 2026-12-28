@@ -43,10 +43,9 @@ sealed class OverlayWindow : Window
         Opacity = 0;
 
         (FontFamily, FontStretch) = (Look.Font, FontStretches.Condensed);
-        Pinned = new(TierList);
+        Pinned = new(TierList.Pins);
         Panels = [("Turn, APM and Rating", Turn), ("Counters", Counters), ("Combat odds", CombatOdds), ("Pinned cards", Pinned),
             ("Tier list", TierList), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
-        root.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center });
         foreach (var (name, _) in Panels) Show(name, true);
         Content = root;
         // As wide as the game's aspect ratio makes it at the baseline height, then scaled as a whole.
@@ -83,10 +82,8 @@ sealed class OverlayWindow : Window
     public void Show(string name, bool shown)
     {
         var panel = Panels.First(p => p.Name == name).Panel;
-        // The ones at the top centre stack, so that neither covers the other.
-        var place = panel == CombatOdds || panel == Pinned ? ((StackPanel)root.Children[0]).Children : root.Children;
-        place.Remove(panel);
-        if (shown) place.Insert(panel == CombatOdds ? 0 : place.Count, panel);
+        root.Children.Remove(panel);
+        if (shown) root.Children.Insert(panel == Pinned ? 0 : root.Children.Count, panel); // the frames go under the other panels
     }
 
     // Waits for the game window, and for the new one when the game restarts.

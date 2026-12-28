@@ -55,8 +55,11 @@ public sealed class Game(Mode mode)
     /// <summary>Your minions in board order, as the latest Combat began; empty before the first.</summary>
     public IReadOnlyList<Minion> Board { get; internal set; } = [];
 
-    /// <summary>Card IDs of what the shop offers, left to right; empty in Combat. Replaced as a whole, so another thread can read it.</summary>
+    /// <summary>Card IDs of what the shop offers, left to right, as the client shows it; empty in Combat. Replaced as a whole, so another thread can read it.</summary>
     public IReadOnlyList<string> Shop { get; internal set; } = [];
+
+    /// <summary>Whether the game offers you a choice between cards, such as a Discover's, which it puts over the shop.</summary>
+    public bool Choosing { get; internal set; }
 
     /// <summary>The Counters that have something to tell, growing during a Combat by what lasts. Replaced as a whole, so another thread can read them.</summary>
     public IReadOnlyList<Counter> Counters { get; internal set; } = [];

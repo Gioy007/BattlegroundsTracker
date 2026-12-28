@@ -8,7 +8,7 @@ namespace BgTracker;
 /// <summary>
 /// The Tier list, in the right margin: buttons pick a Tier, a Tribe and a Keyword, and the cards the shop can offer open under them,
 /// in more columns towards the board when one is not enough. Resting on a card shows it whole with its Golden version; clicking it pins it,
-/// and clicking a Tribe's name pins the Tribe. It shows in a Game and between Games, never in Hearthstone's other modes.
+/// and clicking a Tribe's pin or its heading pins the Tribe. It shows in a Game and between Games, never in Hearthstone's other modes.
 /// </summary>
 sealed class TierListPanel : StackPanel
 {
@@ -26,7 +26,6 @@ sealed class TierListPanel : StackPanel
     readonly StackPanel columns = new() { Orientation = Orientation.Horizontal };
     readonly StackPanel preview = new() { Orientation = Orientation.Horizontal, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top };
     readonly DispatcherTimer previewDelay = new() { Interval = TimeSpan.FromSeconds(0.25) };
-    readonly HashSet<string> pinned = [];
     Game? game;
     Cards cards = Cards.None;
     int? tier;
@@ -36,10 +35,8 @@ sealed class TierListPanel : StackPanel
     (Card Card, FrameworkElement Row)? hovered;
     (Game?, IReadOnlyList<string>?, Cards, bool) shown; // what Follow last sent, on the follower's thread
 
-    /// <summary>The Pinned cards: card IDs, and Tribes as the Tier list names them. They last until the app closes.</summary>
-    public IReadOnlySet<string> Pinned => pinned;
-
-    public event Action? PinsChanged;
+    /// <summary>The Pinned cards, which you pin here.</summary>
+    public Pins Pins { get; } = new();
 
     public TierListPanel()
     {
@@ -49,6 +46,7 @@ sealed class TierListPanel : StackPanel
         Children.Add(preview);
         Children.Add(columns);
         Children.Add(main);
+        Pins.Changed += Fill;
         previewDelay.Tick += (_, _) => { previewDelay.Stop(); ShowPreview(); };
     }
 
@@ -66,6 +64,7 @@ sealed class TierListPanel : StackPanel
             if (this.game != game) (tier, group, keyword, pickingKeyword) = (null, null, null, false);
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            Pins.Follow(game);
             Fill();
         });
     }
@@ -129,6 +128,7 @@ sealed class TierListPanel : StackPanel
                 Child = Look.Text(name == Cards.TavernSpells ? "Spells" : name, 15, on ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
             };
             var tile = new Grid { Height = 44, Margin = new Thickness(0, 0, 3, 3), Background = Look.Night, Children = { Art.Slice(CardArt.Icon(name), 57, 44, 0, 0), label } };
+            if (Cards.IsTribe(name)) tile.Children.Add(TribePin(name));
             tiles.Children.Add(Button(tile, () => group = on ? null : name));
         }
         buttons.Children.Add(tiles);
@@ -155,19 +155,32 @@ sealed class TierListPanel : StackPanel
         return button;
     }
 
+    // The pin in the corner of a Tribe's button.
+    Border TribePin(string tribe)
+    {
+        var on = Pins.Contains(tribe);
+        var pin = new Border
+        {
+            Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            Background = on ? Look.Gold : Look.Deep, Child = Look.Symbol(on ? Look.Pin : Look.PinOff, 14, on ? Look.OnBright : Look.Ink).Centered(),
+        };
+        pin.MouseLeftButtonDown += (_, e) => { e.Handled = true; Pins.Toggle(tribe); }; // not a click on the button under it
+        return pin;
+    }
+
     void AddRows(StackPanel column, IEnumerable<TierGroup> groups)
     {
         foreach (var group in groups)
         {
             // A group is a Tier when the list has no single one.
             var name = Look.SideBySide(6, tier is null ? Look.Symbol(Look.Star, 13, Look.OnBright) : null, Look.Text(group.Name, 20, Look.OnBright, FontWeights.Bold),
-                pinned.Contains(group.Name) ? Look.Symbol(Look.Pin, 14, Look.OnBright) : null);
+                group.IsTribe ? Look.Symbol(Pins.Contains(group.Name) ? Look.Pin : Look.PinOff, 14, Look.OnBright) : null);
             var heading = new Cut(0, 11)
             {
                 Height = RowHeight - Gap, Margin = new Thickness(0, Gap, 0, 0), MinWidth = 124, Padding = new Thickness(9, 0, 22, 0), HorizontalAlignment = HorizontalAlignment.Left,
                 Background = Hues.GetValueOrDefault(group.Name, Look.Muted), Child = name,
             };
-            if (group.IsTribe) heading.MouseLeftButtonDown += (_, _) => Pin(group.Name);
+            if (group.IsTribe) heading.MouseLeftButtonDown += (_, _) => Pins.Toggle(group.Name);
             column.Children.Add(heading);
             foreach (var card in group.Cards) column.Children.Add(Row(card));
         }
@@ -176,7 +189,7 @@ sealed class TierListPanel : StackPanel
     Grid Row(Card card)
     {
         const double Height = RowHeight - Gap;
-        var isPinned = pinned.Contains(card.Id);
+        var isPinned = Pins.Contains(card.Id);
         var (back, front) = isPinned ? (Look.Gold, Look.OnBright) : (Look.Deep, Look.Ink);
         var picture = Art.Slice(card.Id, 150, Height, 11, 0);
         picture.HorizontalAlignment = HorizontalAlignment.Right;
@@ -196,16 +209,9 @@ sealed class TierListPanel : StackPanel
         var row = new Grid { Height = Height, Margin = new Thickness(0, Gap, 0, 0), Background = Look.Deep, Children = { picture, name, stats } };
         row.MouseEnter += (_, _) => { hovered = (card, row); if (!isPinned) name.Background = Look.Raised; previewDelay.Stop(); previewDelay.Start(); };
         row.MouseLeave += (_, _) => { hovered = null; name.Background = back; ShowPreview(); };
-        row.MouseLeftButtonDown += (_, _) => Pin(card.Id);
+        row.MouseLeftButtonDown += (_, _) => Pins.Toggle(card.Id);
         listed.Add((card, row));
         return row;
-    }
-
-    void Pin(string what)
-    {
-        if (!pinned.Remove(what)) pinned.Add(what);
-        Fill();
-        PinsChanged?.Invoke();
     }
 
     void ShowPreview()

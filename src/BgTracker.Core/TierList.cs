@@ -31,6 +31,9 @@ public sealed partial class Cards
     /// <summary>The Tribes a Game's shop can offer, then Neutral and Tavern spells, as the Tier list names them.</summary>
     public IReadOnlyList<string> TierListGroups(Game? game) => [.. Offered(game).Select(m => m.Group).Distinct().OrderBy(Order)];
 
+    /// <summary>Whether one of <see cref="TierListGroups"/> is a Tribe, which can be pinned.</summary>
+    public static bool IsTribe(string group) => group is not (TavernSpells or Tribes.Neutral);
+
     // Every card the shop can offer, by name, once for each group it belongs to.
     IEnumerable<(Card Card, string Group)> Offered(Game? game)
     {

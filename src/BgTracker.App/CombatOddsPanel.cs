@@ -15,7 +15,7 @@ sealed class CombatOddsPanel : Border
 
     public CombatOddsPanel()
     {
-        HorizontalAlignment = HorizontalAlignment.Center;
+        (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Top);
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
     }

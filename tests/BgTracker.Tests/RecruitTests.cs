@@ -28,7 +28,17 @@ public class RecruitTests
         {Card(90, "BG37_180", player: 3, position: 1, attack: 3, health: 1)}
         """;
 
-    static string Card(int id, string card, int player, int position, int attack = 0, int health = 0, string type = "MINION") => $"""
+    // A card as the game creates it, and as the client then shows it.
+    static string Card(int id, string card, int player, int position, int attack = 0, int health = 0, string type = "MINION") =>
+        LogCard(id, card, player, position, attack, health, type) + $"""
+
+        D 22:17:40.0 PowerTaskList.DebugPrintPower() -     FULL_ENTITY - Updating [entityName=Some Card id={id} zone=PLAY zonePos={position} cardId={card} player={player}] CardID={card}
+        D 22:17:40.0 PowerTaskList.DebugPrintPower() -         tag=CONTROLLER value={player}
+        D 22:17:40.0 PowerTaskList.DebugPrintPower() -         tag=ZONE value=PLAY
+        D 22:17:40.0 PowerTaskList.DebugPrintPower() -         tag=ZONE_POSITION value={position}
+        """;
+
+    static string LogCard(int id, string card, int player, int position, int attack = 0, int health = 0, string type = "MINION") => $"""
         D 22:17:40.0 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={id} CardID={card}
         D 22:17:40.0 GameState.DebugPrintPower() -         tag=CONTROLLER value={player}
         D 22:17:40.0 GameState.DebugPrintPower() -         tag=CARDTYPE value={type}
@@ -49,49 +59,97 @@ public class RecruitTests
     }
 
     [Fact]
-    public void ACardLeavesTheShopWhenYouBuyItAndTheShopIsEmptyInCombat()
+    public void ACardLeavesTheShopOnceTheClientShowsThatYouBoughtItAndTheShopIsEmptyInCombat()
     {
-        var tracker = Replay(FirstTurn(), """
+        const string Bought = """
             D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=101 tag=CONTROLLER value=3
             D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=101 tag=ZONE value=HAND
             D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=102 tag=ZONE_POSITION value=1
             D 22:17:50.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=103 tag=ZONE_POSITION value=2
-            """);
-        Assert.Equal(["BG27_000", "BG28_168"], tracker.Game!.Shop);
+            """;
+        var tracker = Replay(FirstTurn(), Bought);
+        Assert.Equal(["BG36_763", "BG27_000", "BG28_168"], tracker.Game!.Shop);
+
+        tracker.Replay(Bought.Replace("GameState", "PowerTaskList"));
+        Assert.Equal(["BG27_000", "BG28_168"], tracker.Game.Shop);
 
         // The dummy player also holds the opponent's minions.
-        tracker.Replay(Combat, Card(201, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
+        tracker.Replay(Combat, Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), Card(201, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
         Assert.Empty(tracker.Game.Shop);
+    }
+
+    [Fact]
+    public void AShopCardThatTurnsIntoAnotherChangesOnceTheClientShowsIt()
+    {
+        const string Changed = "D 22:17:50.0 GameState.DebugPrintPower() - CHANGE_ENTITY - Updating Entity=[entityName=Some Card id=102 zone=PLAY zonePos=2 cardId=BG27_000 player=11] CardID=BG37_011";
+        var tracker = Replay(FirstTurn(), Changed);
+        Assert.Equal(["BG36_763", "BG27_000", "BG28_168"], tracker.Game!.Shop);
+
+        tracker.Replay(Changed.Replace("GameState", "PowerTaskList"));
+        Assert.Equal(["BG36_763", "BG37_011", "BG28_168"], tracker.Game.Shop);
     }
 
     [Fact]
     public void TheNextShopWaitsForTheClientToHaveShownTheCombat()
     {
         // GameState leaves the Combat and fills the next shop about a second into the fight.
-        var tracker = Replay(FirstTurn(), Combat, Combat.Replace("value=1", "value=0"), Card(104, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
+        var tracker = Replay(FirstTurn(), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), LogCard(104, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
         Assert.Empty(tracker.Game!.Shop);
 
-        tracker.Replay(Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
-        Assert.Contains("BG37_863", tracker.Game.Shop);
+        tracker.Replay(Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0), Card(104, "BG37_863", player: 11, position: 1, attack: 4, health: 6));
+        Assert.Equal(["BG37_863"], tracker.Game.Shop);
+    }
+
+    static Pins Pinned(params string[] what)
+    {
+        var pins = new Pins();
+        foreach (var one in what) pins.Toggle(one);
+        return pins;
     }
 
     [Theory]
-    [InlineData("Treasure Parrot (1st), Shiny Ring (3rd)", "BG36_763", "BG28_168")]
-    [InlineData("Treasure Parrot (1st)", "Pirate")]
+    [InlineData("0, 2", "BG36_763", "BG28_168")]
+    [InlineData("0", "Pirate")]
     [InlineData("", "Murloc", "BG27_005")]
-    public void PinnedCardsAndTribesAreFoundInTheShop(string expected, params string[] pinned)
+    public void PinnedCardsAndTribesAreFramedInTheShop(string expected, params string[] pinned)
     {
         var tracker = Replay(FirstTurn());
 
-        Assert.Equal(expected, string.Join(", ", ShopPins.Offered(tracker.Game, tracker.Cards, pinned.ToHashSet()).Select(o => o.Text)));
+        Assert.Equal(expected, string.Join(", ", Pinned(pinned).Framed(tracker.Game, tracker.Cards)));
     }
 
     [Fact]
-    public void APinnedCardIsFoundInTheShopAsItsGoldenVersionToo()
+    public void APinnedCardIsFramedAsItsGoldenVersionToo()
     {
         var tracker = Replay(FirstTurn(), Card(104, "BG27_005_G", player: 11, position: 4, attack: 2, health: 8));
 
-        Assert.Equal([("BG27_005_G", "Timecap'n Hooktail (4th)")], ShopPins.Offered(tracker.Game, tracker.Cards, new HashSet<string> { "BG27_005" }));
+        Assert.Equal([3], Pinned("BG27_005").Framed(tracker.Game, tracker.Cards));
+    }
+
+    [Fact]
+    public void NothingIsFramedWhileTheGameOffersAChoiceOverTheShop()
+    {
+        var tracker = Replay(FirstTurn(), "D 22:17:50.0 GameState.DebugPrintEntityChoices() - id=2 Player=Me#1234 TaskList=1196 ChoiceType=GENERAL CountMin=1 CountMax=1");
+        Assert.Empty(Pinned("Pirate").Framed(tracker.Game, tracker.Cards));
+
+        tracker.Replay("D 22:17:55.0 GameState.SendChoices() - id=2 ChoiceType=GENERAL");
+        Assert.Equal([0], Pinned("Pirate").Framed(tracker.Game, tracker.Cards));
+    }
+
+    [Fact]
+    public void PinsEndWithTheirGame()
+    {
+        var pins = new Pins();
+        var (game, next) = (Replay(FirstTurn()).Game, Replay(FirstTurn()).Game);
+        pins.Follow(game);
+        pins.Toggle("Pirate");
+        pins.Toggle("BG28_168");
+        pins.Toggle("BG28_168");
+        pins.Follow(game);
+        Assert.Equal((true, false), (pins.Contains("Pirate"), pins.Contains("BG28_168")));
+
+        pins.Follow(next);
+        Assert.False(pins.Contains("Pirate"));
     }
 
     [Fact]

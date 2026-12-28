@@ -82,7 +82,9 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
 ## Shop, board and Counters
 
 - **Shop:** its minions and Tavern spells are in `ZONE=PLAY` under Bob's dummy player, with `ZONE_POSITION` counting from the left. In Combat the same dummy player holds the opponent's board, so only recruit turns count.
-  - GameState leaves the Combat about a second into it and fills the next shop, up to 81 s before the client has shown the Combat (173 of 191 real Combats). So the shop waits for PowerTaskList's `BACON_IN_COMBAT_PHASE=0`.
+  - GameState leaves the Combat about a second into it and fills the next shop, up to 81 s before the client has shown the Combat (173 of 191 real Combats). So the shop is read from PowerTaskList alone, from its `BACON_IN_COMBAT_PHASE=0` on.
+  - A card in the shop can turn into another: the client shows it with a `CHANGE_ENTITY`, and its place doesn't change.
+- **Choices**, such as a Discover's, cover the shop from `GameState.DebugPrintEntityChoices` until `GameState.SendChoices`. Each of the 129 in five saved logs has both.
 - **Counter tags:** the game keeps your running values on your Player entity.
   - `BACON_BLOODGEMBUFFATKVALUE` and `…HEALTHVALUE` are what your Blood Gems give on top of 1/1.
   - `TAVERN_SPELL_ATTACK_INCREASE` and `…HEALTH_INCREASE` are the bonus of your Tavern spells.
@@ -100,7 +102,7 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - A few bonuses end with the Combat, such as Frostwolf Fervor's on Tavern spells, and a value also falls when the minion behind it dies.
   - So what lasts is the highest value the client has shown, capped by GameState's latest. In 231 real Combats that was the value of the next recruit turn every time, enchantments included (Undead grew in 10 of them, Automatons in 12).
 - **Duos:** while the teammate's board fights, the client gives your Player their values.
-  - Yours go to 0, `HERO_ENTITY` becomes the teammate's hero, and then their values come, one `TAG_CHANGE` each. 
+  - Yours go to 0, `HERO_ENTITY` becomes the teammate's hero, and then their values come, one `TAG_CHANGE` each.
   - Theirs go to 0, with the very timestamp of the `HERO_ENTITY` that puts your hero back, so what they had just before is what they keep. A bonus that ends with the Combat is gone earlier. In 172 visits of a teammate's board, none came back with less than that.
   - The hero's `PLAYER_ID`, against your `BACON_DUO_TEAMMATE_PLAYER_ID`, tells whose board it is. The client showed the teammate's in 158 of 186 real Duos Combats.
 

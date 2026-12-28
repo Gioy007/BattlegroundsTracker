@@ -72,13 +72,8 @@ public sealed partial class Tracker
     }
 
     // A card that comes into play or leaves it can change a Counter too, also one that others are attached to.
-    void SeeCounterCard(int id, string tag, string value)
+    void SeeCounterCard(Entity card, string tag, int number)
     {
-        if (tag is not (FirstNumber or SecondNumber or "ZONE") || !entities.TryGetValue(id, out var card)) return;
-        var number = int.TryParse(value, out var parsed) ? parsed : 0;
-        if (tag == "ZONE") card.ZoneOnScreen = value;
-        else if (tag == FirstNumber) card.NumbersOnScreen.First = number;
-        else card.NumbersOnScreen.Second = number;
         if (!combatOnScreen && (tag == "ZONE" || CounterCards.Contains(card.CardId))) UpdateCounters();
         if (!combatOnScreen || !CounterCards.Contains(card.CardId) || Player(dummy: false) is not { } us || entities.GetValueOrDefault(card.Int("ATTACHED")) != us) return;
         Entity? InPlay(Func<Entity, string> zone) => entities.Values.LastOrDefault(e => e.CardId == card.CardId && zone(e) == "PLAY" && e.Tag("ATTACHED") == card.Tag("ATTACHED"));
