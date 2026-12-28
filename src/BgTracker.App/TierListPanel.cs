@@ -6,11 +6,11 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// The Tier list, in the right margin: buttons pick a Tier, a Tribe and a Keyword, and the cards the shop can offer open under them,
+/// The Tier list, in the right margin: buttons pick a Tier, a Tribe and a Keyword, or the Comps, and the cards the shop can offer open under them,
 /// in more columns towards the board when one is not enough. Resting on a card shows it whole with its Golden version; clicking it pins it,
 /// and clicking a Tribe's pin or its heading pins the Tribe. It shows in a Game and between Games, never in Hearthstone's other modes.
 /// </summary>
-sealed class TierListPanel : StackPanel
+sealed partial class TierListPanel : StackPanel
 {
     const double ColumnWidth = 240, RowHeight = 26, Gap = 2, Top = 12, Bottom = 12;
 
@@ -61,7 +61,7 @@ sealed class TierListPanel : StackPanel
         shown = now;
         Dispatcher.InvokeAsync(() =>
         {
-            if (this.game != game) (tier, group, keyword, pickingKeyword) = (null, null, null, false);
+            if (this.game != game) (tier, group, keyword, pickingKeyword, showingComps, openComp) = (null, null, null, false, false, null);
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Pins.Follow(game);
@@ -82,10 +82,12 @@ sealed class TierListPanel : StackPanel
         listed.Clear();
         // A Tribe picked before the Lobby tribes were known may not be one of them.
         if (group is not null && !cards.TierListGroups(game).Contains(group)) group = null;
+        if (tier is not null || group is not null || keyword is not null) showingComps = false;
         ShowPreview();
         FillButtons();
         columns.Children.Clear();
         while (main.Children.Count > 1) main.Children.RemoveAt(1);
+        if (showingComps) { FillComps(); return; }
         if (tier is null && group is null && keyword is null) return;
 
         var groups = cards.TierList(game, tier, group, keyword);
@@ -95,12 +97,15 @@ sealed class TierListPanel : StackPanel
         var height = OverlayWindow.BaselineHeight - Top - Bottom;
         var filled = TierListLayout.Columns(groups, (int)((height - main.DesiredSize.Height) / RowHeight), (int)(height / RowHeight));
         AddRows(main, filled[0]);
-        foreach (var more in filled.Skip(1))
-        {
-            var column = new StackPanel { Width = ColumnWidth, Margin = new Thickness(0, 0, 6, 0) };
-            AddRows(column, more);
-            columns.Children.Insert(0, column); // away from the margin, as the list goes on
-        }
+        foreach (var more in filled.Skip(1)) AddRows(AddColumn(ColumnWidth), more);
+    }
+
+    // Each further from the margin, as the list goes on.
+    StackPanel AddColumn(double width)
+    {
+        var column = new StackPanel { Width = width, Margin = new Thickness(0, 0, 6, 0) };
+        columns.Children.Insert(0, column);
+        return column;
     }
 
     void FillButtons()
@@ -117,6 +122,11 @@ sealed class TierListPanel : StackPanel
             }, () => tier = on ? null : number));
         }
         buttons.Children.Add(tiers);
+        buttons.Children.Add(Button(new Border
+        {
+            Height = 27, Margin = new Thickness(0, 4, 0, 0), Background = showingComps ? Look.Gold : Look.Night,
+            Child = Look.SideBySide(7, Look.Symbol(Look.Trophy, 15, showingComps ? Look.OnBright : Look.Gold), Look.Text("Comps", 17, showingComps ? Look.OnBright : Look.Ink, FontWeights.SemiBold)).Centered(),
+        }, () => (showingComps, openComp, tier, group, keyword, pickingKeyword) = (!showingComps, null, null, null, null, false)));
 
         var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4, Margin = new Thickness(0, 4, -3, 0) };
         foreach (var name in cards.TierListGroups(game))
@@ -172,19 +182,21 @@ sealed class TierListPanel : StackPanel
     {
         foreach (var group in groups)
         {
-            // A group is a Tier when the list has no single one.
-            var name = Look.SideBySide(6, tier is null ? Look.Symbol(Look.Star, 13, Look.OnBright) : null, Look.Text(group.Name, 20, Look.OnBright, FontWeights.Bold),
+            // A group is a Tier when the list has no single one, unless it is a Comp's.
+            var name = Look.SideBySide(6, tier is null && !showingComps ? Look.Symbol(Look.Star, 13, Look.OnBright) : null, Look.Text(group.Name, 20, Look.OnBright, FontWeights.Bold),
                 group.IsTribe ? Look.Symbol(Pins.Contains(group.Name) ? Look.Pin : Look.PinOff, 14, Look.OnBright) : null);
-            var heading = new Cut(0, 11)
-            {
-                Height = RowHeight - Gap, Margin = new Thickness(0, Gap, 0, 0), MinWidth = 124, Padding = new Thickness(9, 0, 22, 0), HorizontalAlignment = HorizontalAlignment.Left,
-                Background = Hues.GetValueOrDefault(group.Name, Look.Muted), Child = name,
-            };
+            var heading = Heading(name, Hues.GetValueOrDefault(group.Name, Look.Muted));
             if (group.IsTribe) heading.MouseLeftButtonDown += (_, _) => Pins.Toggle(group.Name);
             column.Children.Add(heading);
             foreach (var card in group.Cards) column.Children.Add(Row(card));
         }
     }
+
+    static Cut Heading(FrameworkElement name, Brush back) => new(0, 11)
+    {
+        Height = RowHeight - Gap, Margin = new Thickness(0, Gap, 0, 0), MinWidth = 124, Padding = new Thickness(9, 0, 22, 0), HorizontalAlignment = HorizontalAlignment.Left,
+        Background = back, Child = name,
+    };
 
     Grid Row(Card card)
     {
@@ -236,7 +248,7 @@ sealed class TierListPanel : StackPanel
     static Border Note(string text)
     {
         var note = Look.Text(text, 17);
-        note.TextWrapping = TextWrapping.Wrap;
+        (note.TextWrapping, note.TextTrimming) = (TextWrapping.Wrap, TextTrimming.None);
         return new() { Margin = new Thickness(0, 3, 0, 1), Padding = new Thickness(9, 4, 9, 5), Background = Look.Night, Child = note };
     }
 }

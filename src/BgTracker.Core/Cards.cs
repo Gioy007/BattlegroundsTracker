@@ -52,11 +52,12 @@ public sealed partial class Cards
     public static readonly Cards None = new([]);
 
     readonly Dictionary<string, Card> byId;
+    readonly Dictionary<int, Card> byDbfId;
 
     Cards(Card[] cards)
     {
         byId = cards.ToDictionary(c => c.Id);
-        var byDbfId = cards.ToDictionary(c => c.DbfId);
+        byDbfId = cards.ToDictionary(c => c.DbfId);
         foreach (var card in cards) card.Golden = byDbfId.GetValueOrDefault(card.GoldenDbfId);
     }
 
@@ -93,6 +94,9 @@ public sealed partial class Cards
     }
 
     public Card? this[string id] => byId.GetValueOrDefault(id);
+
+    // By the game's own number for the card.
+    internal Card? ByDbfId(int id) => byDbfId.GetValueOrDefault(id);
 
     internal IEnumerable<Card> All => byId.Values;
 

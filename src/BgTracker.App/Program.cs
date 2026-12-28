@@ -43,6 +43,7 @@ static class Program
 
         using var http = new HttpClient();
         Cards LoadCards() => Cards.Load(Cards.CacheDir, http);
+        overlay.TierList.LoadComps = cards => Comps.Load(Comps.CacheDir, cards, http);
         // shortcut: reads run on the log follower, so at a Game's end the Rating after holds it up to 15 s while the game receives it,
         // move that read off the follower if the overlay visibly lags after Games.
         var memory = new MemoryReader();
