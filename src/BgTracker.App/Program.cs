@@ -46,6 +46,14 @@ static class Program
             tray.ContextMenuStrip.Items.Add(item);
         }
         tray.ContextMenuStrip.Items.Add("-");
+        var start = new System.Windows.Forms.ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = settings.StartWithWindows, Enabled = Updater.Installed };
+        WindowsStart.Set(start.Checked);
+        start.CheckedChanged += (_, _) =>
+        {
+            WindowsStart.Set(start.Checked);
+            (settings = settings with { StartWithWindows = start.Checked }).Save(Settings.DefaultPath);
+        };
+        tray.ContextMenuStrip.Items.Add(start);
         tray.ContextMenuStrip.Items.Add($"Version {Updater.Running.ToString(3)}").Enabled = false;
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 

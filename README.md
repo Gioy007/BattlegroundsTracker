@@ -13,9 +13,9 @@ An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws
 
 1. Download [BattlegroundsTracker-Setup.exe](https://github.com/Gioy007/BattlegroundsTracker/releases/latest/download/BattlegroundsTracker-Setup.exe) and run it. It needs 64-bit Windows 10 or later and Hearthstone already installed, but no administrator rights.
 2. Windows may say that it protected your PC, because the installer has no paid signature. Choose **More info**, then **Run anyway**.
-3. Restart Hearthstone if it was open, and start **Battlegrounds Tracker** from the Start menu. The overlay shows up only over the game.
+3. Restart Hearthstone if it was open, and start **Battlegrounds Tracker** from the Start menu. From then on it starts with Windows. The overlay shows up only over the game.
 
-The tracker has no window: right-click its star next to the clock to hide panels, see its version or quit (**Exit**). It updates itself: it downloads each new release and installs it while no game is on, without asking. Your saved Games stay when you update or uninstall.
+The tracker has no window: right-click its star next to the clock to hide panels, keep it from starting with Windows, see its version or quit (**Exit**). It updates itself: it downloads each new release and installs it while no game is on, without asking. Your saved Games stay when you update or uninstall.
 
 ## What it does on your PC
 

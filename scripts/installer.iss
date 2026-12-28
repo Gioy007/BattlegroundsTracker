@@ -31,6 +31,10 @@ Source: "..\artifacts\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignorevers
 [Icons]
 Name: "{autoprograms}\Battlegrounds Tracker"; Filename: "{app}\BgTracker.App.exe"
 
+; The tracker makes this entry, when it is to start with Windows (WindowsStart.cs). Setup only sees that it goes with the tracker.
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Battlegrounds Tracker"; Flags: uninsdeletevalue
+
 [Run]
 Filename: "{app}\BgTracker.App.exe"; Description: "Start Battlegrounds Tracker"; Flags: nowait postinstall skipifsilent
 

@@ -74,11 +74,14 @@ jobs:
           # The overlay's window has no title; an error box has one.
           $tracker = Get-Process BgTracker.App -ErrorAction Ignore
           if (@($tracker).Count -ne 1 -or $tracker.MainWindowTitle) { throw "The tracker did not start: $(@($tracker).Count) running, window '$($tracker.MainWindowTitle)'" }
+          $start = { (Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).GetValue('Battlegrounds Tracker') }
+          if ((& $start) -ne "`"$app\BgTracker.App.exe`"") { throw "The tracker does not start with Windows: '$(& $start)'" }
           Stop-Process $tracker.Id
           $tracker.WaitForExit()
 
           Start-Process "$app\unins000.exe" $silent -Wait
           if (Test-Path "$app\BgTracker.App.exe") { throw 'The tracker is still installed' }
+          if (& $start) { throw 'The tracker would still start with Windows' }
       - uses: actions/upload-artifact@v7
         with:
           name: installer
