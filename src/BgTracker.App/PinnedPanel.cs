@@ -4,10 +4,9 @@ using System.Windows.Controls;
 namespace BgTracker;
 
 /// <summary>A gold frame around each Pinned card that the shop offers, drawn over the game's own cards.</summary>
-// shortcut: in Duos the frames stay up while you look at your teammate's shop, hide them once the tracker can tell whose board is on screen.
 sealed class PinnedPanel : Canvas
 {
-    (Game?, IReadOnlyList<string>?, bool?) shown; // what Follow last sent, on the follower's thread
+    (Game?, IReadOnlyList<string>?, bool?, bool?) shown; // what Follow last sent, on the follower's thread
     (Game? Game, Cards Cards) followed = (null, Cards.None);
     readonly Pins pins;
 
@@ -19,11 +18,11 @@ sealed class PinnedPanel : Canvas
         SizeChanged += (_, _) => Update();
     }
 
-    /// <summary>Called on the log follower's thread after each line: takes the shop of the Game on screen when it changes, or a choice covers it.</summary>
+    /// <summary>Called on the log follower's thread after each line: takes the shop of the Game on screen when it changes, comes on screen or leaves it.</summary>
     public void Follow(Tracker tracker)
     {
         var game = tracker.GameOnScreen;
-        var now = (game, game?.Shop, game?.Choosing);
+        var now = (game, game?.Shop, game?.Choosing, game?.TeammateOnScreen);
         if (now == shown) return;
         shown = now;
         var cards = tracker.Cards;

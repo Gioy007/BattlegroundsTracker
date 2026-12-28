@@ -362,5 +362,62 @@ public class RecruitTests
         Assert.Equal([new("Tavern spells", "+0/+4"), new("Undead", "+50/+0")], tracker.Game.TeammateCounters!);
     }
 
+    [Fact]
+    public void WhileYouLookAtYourTeammatesBoardItIsTheOneOnScreen()
+    {
+        bool? theirs = false;
+        var tracker = new Tracker(CardsFixture, memory: new ScriptedMemory(teammate: () => theirs)).Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), TeammatesHero);
+        var pins = Pinned("Pirate");
+        void Look(bool? now) { theirs = now; tracker.SeeBoardOnScreen(); }
+
+        Look(true);
+        Assert.Equal((true, null), (tracker.Game!.TeammateOnScreen, tracker.Game.TeammateCounters));
+        Assert.Empty(pins.Framed(tracker.Game, tracker.Cards));
+
+        // What the log says meanwhile is still about you.
+        tracker.Replay(Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 3));
+        Assert.Equal([new("Tavern spells", "+3/+0")], tracker.Game.Counters);
+
+        Look(false);
+        Assert.False(tracker.Game.TeammateOnScreen);
+        Assert.Equal([0], pins.Framed(tracker.Game, tracker.Cards));
+
+        // A Combat brings your own board back, whatever you were looking at.
+        Look(true);
+        tracker.Replay(Client("GameEntity", "TURN", 2), Combat, Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1));
+        tracker.SeeBoardOnScreen();
+        Assert.False(tracker.Game.TeammateOnScreen);
+
+        // Their Counters are those of the last Combat that showed them.
+        tracker.Replay(Client("Me#1234", "HERO_ENTITY", 200), Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 7), At("22:18:05.0", Client("Me#1234", "HERO_ENTITY", 20)),
+            Client("GameEntity", "TURN", 3), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        Look(true);
+        Assert.Equal([new("Blood Gem", "+8/+1")], tracker.Game.TeammateCounters!);
+        Assert.Equal((1, 2), (tracker.Game.TeammateCountersTurn, tracker.Game.Turn));
+    }
+
+    [Fact]
+    public void WhenMemoryDoesNotTellWhoseBoardIsOnScreenItIsYoursAndMemoryIsLeftAloneUntilTheNextTurn()
+    {
+        var reads = 0;
+        var memory = new ScriptedMemory(teammate: () => { reads++; throw new InvalidOperationException(); });
+        var tracker = new Tracker(CardsFixture, memory: memory).Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"));
+        tracker.SeeBoardOnScreen();
+        tracker.SeeBoardOnScreen();
+        Assert.Equal((false, 1), (tracker.Game!.TeammateOnScreen, reads));
+
+        tracker.Replay(Combat, Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        tracker.SeeBoardOnScreen();
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public void InSoloMemoryIsNotAskedWhoseBoardIsOnScreen()
+    {
+        var reads = 0;
+        new Tracker(CardsFixture, memory: new ScriptedMemory(teammate: () => { reads++; return true; })).Replay(FirstTurn()).SeeBoardOnScreen();
+        Assert.Equal(0, reads);
+    }
+
     static Tracker Replay(params string[] excerpts) => new Tracker(CardsFixture, launchStart: new(2026, 12, 13, 22, 0, 0)).Replay(excerpts);
 }

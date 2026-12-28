@@ -26,8 +26,8 @@ public sealed class Pins
         Changed?.Invoke();
     }
 
-    /// <summary>The places in the shop, 0 being the leftmost, of the cards to frame; none while something else covers the shop.</summary>
-    public IReadOnlyList<int> Framed(Game? game, Cards cards) => game is null or { Choosing: true } ? [] :
+    /// <summary>The places in the shop, 0 being the leftmost, of the cards to frame; none while a choice covers the shop or your teammate's is on screen.</summary>
+    public IReadOnlyList<int> Framed(Game? game, Cards cards) => game is null or { Choosing: true } or { TeammateOnScreen: true } ? [] :
         [.. game.Shop.Index().Where(c => IsPinned(c.Item, cards)).Select(c => c.Index)];
 
     bool IsPinned(string id, Cards cards) => pinned.Any(p => p == id || cards[p]?.Golden?.Id == id)

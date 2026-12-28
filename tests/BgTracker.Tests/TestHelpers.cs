@@ -30,11 +30,13 @@ static class TestHelpers
 /// Scripted memory readings: your Rating per Mode now, the one the game receives when a Game ends,
 /// and the Lobby tribes as the game holds them, a list of race IDs (TAG_RACE).
 /// </summary>
-sealed class ScriptedMemory(int? solo = null, int? duos = null, int? after = null, Func<IReadOnlyList<int>?>? lobbyTribes = null) : IMemoryReader
+sealed class ScriptedMemory(int? solo = null, int? duos = null, int? after = null, Func<IReadOnlyList<int>?>? lobbyTribes = null,
+    Func<bool?>? teammate = null) : IMemoryReader
 {
     public int? ReadRating(Mode mode) => mode == Mode.Duos ? duos : solo;
     public int? ReadRatingAfterGame() => after;
     public IReadOnlyList<int>? ReadLobbyTribes() => lobbyTribes?.Invoke();
+    public bool? ReadTeammateOnScreen() => teammate?.Invoke();
 }
 
 /// <summary>

@@ -49,6 +49,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, currentEntity, clientEntity, ourHero;
     bool inGame, spectating, ratingBeforeRead;
+    bool boardUnknown; // memory hasn't told whose board is on screen in this recruit turn
     bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
     readonly Dictionary<int, (int PlayerId, LastSeenBoard Board)> boardsToShow = []; // by the hero whose entrance the client has still to show
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
@@ -188,7 +189,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             case ("GameEntity", "TURN", var turn): Game?.Turn = BattlegroundsTurn(int.Parse(turn)); break;
             case ("GameEntity", "BACON_IN_COMBAT_PHASE", var phase):
                 combatOnScreen = phase == "1";
-                if (combatOnScreen) EmptyShop();
+                if (combatOnScreen) { EmptyShop(); Game?.LookingAtTeammate = false; }
                 else StartRecruit();
                 UpdateCounters();
                 break;
@@ -203,6 +204,17 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
             case (var entity, var tag, var value): SeeClientTag(Resolve(entity), tag, value); break;
         }
+    }
+
+    /// <summary>
+    /// Sees whose board is on screen in a Duos recruit turn. The log doesn't have it, so whoever feeds the tracker calls this now and then between lines.
+    /// </summary>
+    public void SeeBoardOnScreen()
+    {
+        if (Game is not { Mode: Mode.Duos } || recruitStart is null || boardUnknown || now < liveFrom) return;
+        var theirs = ReadMemory(r => r.ReadTeammateOnScreen());
+        boardUnknown = theirs is null; // a read that fails can take long: not again before the next turn
+        Game.LookingAtTeammate = theirs == true;
     }
 
     // The client shows which card an entity is, or turns it into another.

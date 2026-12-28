@@ -152,5 +152,6 @@ Recruit time runs from GameState `TURN=1`, or from PowerTaskList `BACON_IN_COMBA
 None of these reads has been confirmed against the live client yet. The paths follow Firestone's readers.
 
 - **Lobby tribes:** `GameState.s_instance.m_availableRacesInBattlegroundsExcludingAmalgam`, a `List<int>` of TAG_RACE ids. `Tribes.ByRaceId` names them.
+- **Whose board is on screen** in a Duos recruit turn: `TeammateBoardViewer.s_instance.m_viewingTeammate`, true while you look at your teammate's. The name comes from the class library of build 258741.
 - **Rating:** `NetCache` → `m_netCache.valueSlots`, in `<Rating>k__BackingField` and `<DuosRating>k__BackingField`.
 - **Rating after a Game:** `GameState.s_instance.m_gameEntity.<RatingChangeData>k__BackingField._NewRating`. The tracker tries up to 10 times, 1.5 s apart.

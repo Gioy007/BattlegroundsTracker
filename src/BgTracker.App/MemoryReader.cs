@@ -4,9 +4,10 @@ using HackF5.UnitySpy;
 namespace BgTracker;
 
 /// <summary>
-/// Reads your Rating and the Lobby tribes from Hearthstone's memory with Firestone's UnitySpy fork, strictly read-only (ADR 0002).
+/// Reads your Rating, the Lobby tribes and whose board is on screen from Hearthstone's memory with Firestone's UnitySpy fork, strictly read-only (ADR 0002).
 /// The object paths are those of Firestone's HearthstoneImage and BattlegroundsInfoReader (unity-spy-.net4.5, MIT, at 71d31783).
-/// Any failure throws, and the tracker core shows the Rating as unknown and takes the Lobby tribes from the log.
+/// The field that tells whose board is on screen is named as in the class library of the game's build 258741.
+/// Any failure throws: the tracker core then shows the Rating as unknown, takes the Lobby tribes from the log and the board on screen as yours.
 /// </summary>
 sealed class MemoryReader : IMemoryReader
 {
@@ -43,6 +44,8 @@ sealed class MemoryReader : IMemoryReader
         for (var i = 0; i < count; i++) tribes.Add(items[i]);
         return tribes;
     }
+
+    public bool? ReadTeammateOnScreen() => Image()["TeammateBoardViewer"]?["s_instance"]?["m_viewingTeammate"];
 
     // A service from the game's service locator, found by its type name.
     dynamic? Service(string name)

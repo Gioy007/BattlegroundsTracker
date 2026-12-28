@@ -70,8 +70,16 @@ public sealed class Game(Mode mode)
     /// </summary>
     public IReadOnlyList<Counter>? TeammateCounters { get; internal set; }
 
-    /// <summary>Whether the client shows your Duos teammate's board in a Combat, instead of yours.</summary>
-    public bool TeammateOnScreen { get; internal set; }
+    /// <summary>The turn of the Combat that <see cref="TeammateCounters"/> are from.</summary>
+    public int TeammateCountersTurn { get; internal set; }
+
+    /// <summary>Whether the client shows your Duos teammate's board instead of yours: it fights, or you are looking at it in a recruit turn.</summary>
+    public bool TeammateOnScreen => TeammateFights || LookingAtTeammate;
+
+    internal bool TeammateFights { get; set; }
+
+    /// <summary>Whether you are looking at your Duos teammate's board in a recruit turn.</summary>
+    public bool LookingAtTeammate { get; internal set; }
 
     /// <summary>Where we finished, read when the Game completes; null until then.</summary>
     public int? Placement { get; internal set; }

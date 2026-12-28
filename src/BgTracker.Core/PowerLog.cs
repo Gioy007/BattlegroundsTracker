@@ -51,8 +51,9 @@ public static class PowerLog
     /// Calls <paramref name="restart"/> with the log's path whenever it starts reading one from the beginning,
     /// so the caller can drop what it built from the previous one.
     /// Calls <paramref name="launchOver"/> once it has read a log whose launch is over: whatever game it was in, the client has left it.
+    /// Calls <paramref name="between"/> between lines, about ten times a second.
     /// </summary>
-    public static void Follow(string logsDir, Action<string> restart, Action<string> feed, Action? launchOver = null)
+    public static void Follow(string logsDir, Action<string> restart, Action<string> feed, Action? launchOver = null, Action? between = null)
     {
         string? path = null;
         StreamReader? reader = null;
@@ -80,6 +81,7 @@ public static class PowerLog
             }
             if (reader != null) Pump(reader, pending, feed);
             if (over && reading) { reading = false; launchOver?.Invoke(); }
+            between?.Invoke();
             Thread.Sleep(100);
         }
     }

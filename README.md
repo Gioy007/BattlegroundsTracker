@@ -5,7 +5,7 @@ An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws
 - **Combat odds:** your chances, or your team's, to win, tie or lose each Combat, and to knock out or be knocked out, once the Combat has started.
 - **Tier list:** the minions and Tavern spells of this Game, by Tier, Tribe and keyword. Pin the cards or the Tribes you look for, and the overlay frames them in the shop until the Game ends.
 - **Last-seen boards:** hover a portrait on the leaderboard to see the board that player had when you last met them.
-- **Counters:** the bonuses you have built up, such as those of your Tavern spells and your Tribes, growing live during a Combat, and next turn's Gold. In Duos, your teammate's while their board fights.
+- **Counters:** the bonuses you have built up, such as those of your Tavern spells and your Tribes, growing live during a Combat, and next turn's Gold. In Duos, your teammate's while their board is on screen.
 - **Turn, APM and Rating** during the Game, and between Games your **Session**: the Games of the last 12 hours with their Placement, Rating change and Final board.
 
 ## Install
@@ -18,7 +18,7 @@ The tracker has no window: right-click its star next to the clock to hide panels
 
 ## What it does on your PC
 
-- It reads the log that Hearthstone writes, and your Rating and the lobby's Tribes from the game's memory. It only reads: it never changes the game or plays for you.
+- It reads the log that Hearthstone writes, and your Rating, the lobby's Tribes and, in Duos, whose board you are looking at from the game's memory. It only reads: it never changes the game or plays for you.
 - The installer turns that log on in two settings files, `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` and `client.config` in Hearthstone's folder. They stay after you uninstall. You can untick this step if another deck tracker has already done it.
 - It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com). It sends nothing about you or your Games.
 - Your finished Games are saved in `%LOCALAPPDATA%\BattlegroundsTracker\games`.

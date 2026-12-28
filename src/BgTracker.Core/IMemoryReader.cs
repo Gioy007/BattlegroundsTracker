@@ -1,7 +1,7 @@
 namespace BgTracker;
 
 /// <summary>
-/// Reads your Rating and the Lobby tribes from the game's memory, read-only (ADR 0002).
+/// Reads your Rating, the Lobby tribes and whose board is on screen from the game's memory, read-only (ADR 0002).
 /// A read that fails (game not running, offsets changed by an update) gives null or throws: the value is then unknown.
 /// </summary>
 public interface IMemoryReader
@@ -14,6 +14,9 @@ public interface IMemoryReader
 
     /// <summary>The current Game's Lobby tribes, as the game's race IDs (TAG_RACE).</summary>
     IReadOnlyList<int>? ReadLobbyTribes();
+
+    /// <summary>Whether you are looking at your Duos teammate's board; null when the game doesn't tell.</summary>
+    bool? ReadTeammateOnScreen();
 
     // A memory reader breaks with game updates: its failure leaves the value unknown and never takes the tracker down.
     internal static T? TryRead<T>(IMemoryReader? memory, Func<IMemoryReader, T> read)

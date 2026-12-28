@@ -66,7 +66,7 @@ public sealed partial class Tracker
         var us = Player(dummy: false);
         if (us is null || Get(id) != us && !(Get(id).CardId == RefreshButton && Get(id).Int("CONTROLLER") == us.Int("PLAYER_ID"))) return;
         counterTags[tag] = int.TryParse(value, out var number) ? number : 0;
-        if (Game is { TeammateOnScreen: true }) SetTeammates(tag, number);
+        if (Game is { TeammateFights: true }) SetTeammates(tag, number);
         else if (combatOnScreen) Grow(tag, number, us.Int(tag));
         else UpdateCounters();
     }
@@ -77,7 +77,7 @@ public sealed partial class Tracker
         if (!combatOnScreen && (tag == "ZONE" || CounterCards.Contains(card.CardId))) UpdateCounters();
         if (!combatOnScreen || !CounterCards.Contains(card.CardId) || Player(dummy: false) is not { } us || entities.GetValueOrDefault(card.Int("ATTACHED")) != us) return;
         Entity? InPlay(Func<Entity, string> zone) => entities.Values.LastOrDefault(e => e.CardId == card.CardId && zone(e) == "PLAY" && e.Tag("ATTACHED") == card.Tag("ATTACHED"));
-        if (Game is { TeammateOnScreen: true })
+        if (Game is { TeammateFights: true })
         {
             var (first, second) = InPlay(e => e.ZoneOnScreen)?.NumbersOnScreen ?? default;
             SetTeammates(card.CardId + FirstNumber, first);
@@ -89,13 +89,13 @@ public sealed partial class Tracker
     // The client puts a hero on our side: ours, or our teammate's, whose values it then gives to our Player.
     void SeeBoardOwner(bool teammate)
     {
-        if (Game is null || teammate == Game.TeammateOnScreen) return;
+        if (Game is null || teammate == Game.TeammateFights) return;
         // Their values go in the very instant that their board leaves: they still have them.
         // shortcut: a bonus of theirs that ends with the Combat after their board has left stays until it enters again, read their values from
         // memory when a teammate's Counter is seen to be too high.
-        if (teammate) teammates = [];
+        if (teammate) (teammates, Game.TeammateCountersTurn) = ([], Game.Turn);
         else if (teammatesChanged == now) teammates = teammatesBefore;
-        Game.TeammateOnScreen = teammate;
+        Game.TeammateFights = teammate;
         ShowTeammates();
     }
 

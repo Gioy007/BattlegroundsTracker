@@ -53,13 +53,20 @@ static class Program
         {
             var tracker = new Tracker(); // replaced by the log's own tracker before its first line
             var show = Wire(overlay, LoadCards, memory);
+            var nextLook = 0L;
             // Shown at once: the next line may be a long way off, and what the overlay has up belongs to a launch that is over.
             void Replace(Tracker next) => show(tracker = next);
             PowerLog.Follow(logsDir, path => Replace(NewTracker(path)), line =>
             {
                 tracker.Feed(line);
                 show(tracker);
-            }, launchOver: () => Replace(new()));
+            }, launchOver: () => Replace(new()), between: () =>
+            {
+                if (Environment.TickCount64 < nextLook) return;
+                nextLook = Environment.TickCount64 + 300;
+                tracker.SeeBoardOnScreen();
+                show(tracker);
+            });
         }) { IsBackground = true, Name = "Power.log follower" }.Start();
 
         app.Run(overlay);
