@@ -37,9 +37,10 @@ jobs:
       - name: Build the installer
         shell: bash
         env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+          # main's build is older than every release, so below it updates itself to the latest one; another branch's is newer and stays.
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.ref_name == 'main' && 'v0.0.0' || 'v999.0.0' }}
         run: bash scripts/package.sh "${TAG#v}"
-      - name: Install, start and uninstall the tracker
+      - name: Install, update and uninstall the tracker
         shell: pwsh
         run: |
           $hearthstone = "$env:RUNNER_TEMP\Hearthstone"
@@ -55,11 +56,24 @@ jobs:
           $settings
           if ($settings -notcontains 'Verbose=True' -or $settings -notcontains 'FileSizeLimit.Int=-1') { throw 'The game log is not set up' }
 
+          if (Get-Process BgTracker.App -ErrorAction Ignore) { throw 'A silent install started the tracker' }
+
+          # As the tracker runs it for an update: Setup starts the tracker afterwards. Not -Wait, which would wait for the tracker too.
+          $setup = Start-Process artifacts\BattlegroundsTracker-Setup.exe ($silent + "`"/UPDATE=$app\BgTracker.App.exe`"") -PassThru
+          $setup.WaitForExit()
+          $version = { [version](Get-Item "$app\BgTracker.App.exe").VersionInfo.FileVersion }
+          if ((& $version).Major -or (& $version).Minor) { Start-Sleep 10 }
+          elseif (!(Invoke-RestMethod https://api.github.com/rate_limit).resources.core.remaining) { Write-Host '::warning::GitHub answers this runner no more: the update was not tried' }
+          else {
+            # Version 0.0.0: it downloads the latest release, installs it and starts it.
+            for ($i = 0; $i -lt 180 -and !((& $version).Minor -and (Get-Process BgTracker.App -ErrorAction Ignore)); $i++) { Start-Sleep 1 }
+            if (!(& $version).Minor) { throw 'The tracker did not update itself' }
+            "Updated itself to $(& $version) in $i s"
+            Start-Sleep 10
+          }
           # The overlay's window has no title; an error box has one.
-          $tracker = Start-Process "$app\BgTracker.App.exe" -PassThru
-          Start-Sleep 10
-          $tracker.Refresh()
-          if ($tracker.HasExited -or $tracker.MainWindowTitle) { throw "The tracker did not start: exit code $($tracker.ExitCode), window '$($tracker.MainWindowTitle)'" }
+          $tracker = Get-Process BgTracker.App -ErrorAction Ignore
+          if (@($tracker).Count -ne 1 -or $tracker.MainWindowTitle) { throw "The tracker did not start: $(@($tracker).Count) running, window '$($tracker.MainWindowTitle)'" }
           Stop-Process $tracker.Id
           $tracker.WaitForExit()
 

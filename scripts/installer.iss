@@ -13,7 +13,7 @@ DisableProgramGroupPage=yes
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; The name a running tracker holds (Program.cs): Setup asks the player to close it first.
+; The name a running tracker holds (Program.cs): Setup asks the player to close it first. For an update it has closed by itself.
 AppMutex=BattlegroundsTracker
 SetupIconFile=..\src\BgTracker.App\icon.ico
 UninstallDisplayIcon={app}\BgTracker.App.exe
@@ -35,6 +35,16 @@ Name: "{autoprograms}\Battlegrounds Tracker"; Filename: "{app}\BgTracker.App.exe
 Filename: "{app}\BgTracker.App.exe"; Description: "Start Battlegrounds Tracker"; Flags: nowait postinstall skipifsilent
 
 [Code]
+{ An update, which the tracker runs with /UPDATE=<its own path> as it closes, puts the tracker back up, whether it went well or not. }
+procedure DeinitializeSetup();
+var
+  Tracker: String;
+  Code: Integer;
+begin
+  Tracker := ExpandConstant('{param:UPDATE}');
+  if Tracker <> '' then Exec(Tracker, '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Settings, Game: String;

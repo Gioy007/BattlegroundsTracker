@@ -15,13 +15,13 @@ An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws
 2. Windows may say that it protected your PC, because the installer has no paid signature. Choose **More info**, then **Run anyway**.
 3. Restart Hearthstone if it was open, and start **Battlegrounds Tracker** from the Start menu. The overlay shows up only over the game.
 
-The tracker has no window: right-click its star next to the clock to hide panels or to quit (**Exit**). To update, quit it and run the new installer. Your saved Games stay when you update or uninstall.
+The tracker has no window: right-click its star next to the clock to hide panels, see its version or quit (**Exit**). It updates itself: it downloads each new release and installs it while no game is on, without asking. Your saved Games stay when you update or uninstall.
 
 ## What it does on your PC
 
 - It reads the log that Hearthstone writes, and your Rating, the lobby's Tribes and, in Duos, whose board you are looking at from the game's memory. It only reads: it never changes the game or plays for you.
 - The installer turns that log on in two settings files, `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` and `client.config` in Hearthstone's folder. They stay after you uninstall. You can untick this step if another deck tracker has already done it.
-- It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com) and, when you open the Comps, the guides from HSReplay, at most once a day. It sends nothing about you or your Games.
+- It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com) and, when you open the Comps, the guides from HSReplay, at most once a day. Once an hour it asks GitHub whether there is a new release of the tracker. It sends nothing about you or your Games.
 - Your finished Games are saved in `%LOCALAPPDATA%\BattlegroundsTracker\games`.
 
 ## Build it yourself

@@ -74,6 +74,10 @@ _Avoid_: Minion browser, card list, pool
 A plan for a strong board, usually around one **Tribe**: its **Core cards**, its **Support cards**, how to play it and when to commit to it.
 _Avoid_: Build, composition, strategy
 
+**Suggested Comp**:
+A **Comp** the overlay proposes during a recruit turn, because you already have at least two of its cards, one of them a **Core card**, on your board or in your hand.
+_Avoid_: Advice, recommended build, detected comp
+
 **Core card**:
 A card that a **Comp** is built around.
 _Avoid_: Key card

@@ -10,14 +10,21 @@ static class Program
     static void Main(string[] args)
     {
         if (args is ["--render", .. var renderArgs]) { Environment.ExitCode = Render.Run(renderArgs); return; }
+        // Once Run is over nothing of the tracker is left, not even the name Setup looks for.
+        var updater = new Updater();
+        if (Run(updater)) updater.Install();
+    }
 
+    /// <returns>True when the tracker closed for an update.</returns>
+    static bool Run(Updater updater)
+    {
         // Two trackers would draw their overlays over each other. The installer looks for this name too, before it replaces the files.
         using var running = new Mutex(false, "BattlegroundsTracker", out var first);
-        if (!first) { MessageBox.Show("The tracker is already running: its star is next to the clock.", "Battlegrounds Tracker"); return; }
+        if (!first) { MessageBox.Show("The tracker is already running: its star is next to the clock.", "Battlegrounds Tracker"); return false; }
 
         string logsDir;
         try { logsDir = PowerLog.LogsDir(); }
-        catch (InvalidOperationException e) { MessageBox.Show(e.Message, "Battlegrounds Tracker"); return; }
+        catch (InvalidOperationException e) { MessageBox.Show(e.Message, "Battlegrounds Tracker"); return false; }
 
         var app = new Application();
         var overlay = new OverlayWindow();
@@ -39,8 +46,11 @@ static class Program
             tray.ContextMenuStrip.Items.Add(item);
         }
         tray.ContextMenuStrip.Items.Add("-");
+        tray.ContextMenuStrip.Items.Add($"Version {Updater.Running.ToString(3)}").Enabled = false;
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
+        updater.Start();
+        var updating = false;
         using var http = new HttpClient();
         Cards LoadCards() => Cards.Load(Cards.CacheDir, http);
         overlay.TierList.LoadComps = cards => Comps.Load(Comps.CacheDir, cards, http);
@@ -63,6 +73,8 @@ static class Program
                 show(tracker);
             }, launchOver: () => Replace(new()), between: () =>
             {
+                // Here the log has been read to its end, so the tracker knows whether a game is on.
+                if (updater.Ready && !tracker.InAnyGame && !updating) { updating = true; app.Dispatcher.InvokeAsync(app.Shutdown); }
                 if (Environment.TickCount64 < nextLook) return;
                 nextLook = Environment.TickCount64 + 300;
                 tracker.SeeBoardOnScreen();
@@ -71,6 +83,7 @@ static class Program
         }) { IsBackground = true, Name = "Power.log follower" }.Start();
 
         app.Run(overlay);
+        return updating;
     }
 
     /// <summary>

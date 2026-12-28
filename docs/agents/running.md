@@ -25,6 +25,8 @@ Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC buil
 
 Push a tag such as `v0.2.0` on `main`, with the user's go-ahead: CI builds the installer, tries it and publishes it as a GitHub release, which the README's download link then points to. The tag is the only place that holds the version.
 
+Every installed tracker finds the new release within an hour and installs it as soon as no game is on (ADR 0005), the user's own included: a release is live on their PC without anything more. A copy run from the source folder never updates itself. After a release, CI on `main` proves the update: its build is version 0.0.0 and updates itself to the latest release.
+
 Every other push builds and tries the installer too (`scripts/package.sh`, `scripts/installer.iss`), and keeps it as the CI run's `installer` artifact. Leave the building to CI: this PC has no Inno Setup.
 
 ## The user's machine
@@ -41,4 +43,4 @@ The tracker runs where the user plays Hearthstone, often while they are playing.
 - **Logs:** `<install>\Logs\Hearthstone_<launch date>\Power.log`, one folder per game launch. When Hearthstone closes, Hearthstone Deck Tracker, if it runs, renames it `Power_old.log`. `PowerLog.LogsDir()` finds the install folder in the registry.
   - The logs hold real BattleTags. Commit only synthetic excerpts with placeholders such as `Me#1234`. `scripts/check-repo.sh` rejects anything that looks like a real one.
 - **`%LOCALAPPDATA%\BattlegroundsTracker\games\`:** the user's saved Games (ADR 0001). Only the app writes there; tests use a temporary folder.
-- **`%LOCALAPPDATA%\BattlegroundsTracker\cards\`:** the cached `cards.json`, as `latest.json`. Safe to read. `art\` next to it holds the card pictures, and `settings.json` the panels the user hid: leave that one alone.
+- **`%LOCALAPPDATA%\BattlegroundsTracker\cards\`:** the cached `cards.json`, as `latest.json`. Safe to read. `art\` next to it holds the card pictures, `updates\` the installer of an update until it runs, and `settings.json` the panels the user hid: leave that one alone.
