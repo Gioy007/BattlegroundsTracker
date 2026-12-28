@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace BgTracker;
 
-/// <summary>A gold frame around each Pinned card that the shop offers, drawn over the game's own cards.</summary>
+/// <summary>A gold frame around each Pinned card that the shop offers, drawn over the game's own cards; a thin one for a Comp's Support cards.</summary>
 sealed class PinnedPanel : Canvas
 {
     (Game?, IReadOnlyList<string>?, bool?, bool?) shown; // what Follow last sent, on the follower's thread
@@ -32,14 +32,14 @@ sealed class PinnedPanel : Canvas
     void Update()
     {
         Children.Clear();
-        foreach (var place in pins.Framed(followed.Game, followed.Cards))
+        foreach (var (place, full) in pins.Framed(followed.Game, followed.Cards))
         {
             var (left, top, width, height) = ShopLayout.Card(place, followed.Game!.Shop.Count, ActualWidth, ActualHeight);
             // Gold on a dark edge, to stand out from the light wood of the tavern.
             var frame = new Border
             {
                 Width = width, Height = height, BorderBrush = Look.Deep, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(20),
-                Child = new Border { BorderBrush = Look.Gold, BorderThickness = new Thickness(5), CornerRadius = new CornerRadius(18) },
+                Child = new Border { BorderBrush = Look.Gold, BorderThickness = new Thickness(full ? 5 : 2), CornerRadius = new CornerRadius(18) },
             };
             SetLeft(frame, left);
             SetTop(frame, top);

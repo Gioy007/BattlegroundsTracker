@@ -7,7 +7,7 @@ namespace BgTracker;
 // The Comps, which open in the place of the Tier list's cards: the list of those you can go for, or one with its cards and how to play it.
 sealed partial class TierListPanel
 {
-    const double CompHeight = 44, TextsWidth = 330;
+    const double CompHeight = 44;
 
     (Comps? Comps, Cards Cards, DateTime Asked)? loaded;
     bool showingComps;
@@ -18,6 +18,9 @@ sealed partial class TierListPanel
 
     /// <summary>The loading of the Comps under way.</summary>
     public Task LoadingComps { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The Comp whose cards are listed; null for none.</summary>
+    public Comp? OpenedComp => showingComps ? loaded?.Comps?.For(game).FirstOrDefault(c => c.Id == openComp) : null;
 
     /// <summary>Opens the Comps, as clicking their button does, and one of them by its place in the list if there is one there.</summary>
     public void OpenComps(int place)
@@ -52,15 +55,15 @@ sealed partial class TierListPanel
             return;
         }
 
+        if (OpenedComp is { } open) { FillComp(open); return; }
         var list = comps.For(game);
-        if (list.FirstOrDefault(c => c.Id == openComp) is { } open) { FillComp(open); return; }
         main.Measure(new Size(ColumnWidth, double.PositiveInfinity));
         var height = OverlayWindow.BaselineHeight - Top - Bottom;
         var first = (int)((height - main.DesiredSize.Height) / (CompHeight + Gap));
         foreach (var comp in list.Take(first)) main.Children.Add(CompRow(comp));
         foreach (var more in list.Skip(first).Chunk((int)(height / (CompHeight + Gap))))
         {
-            var column = AddColumn(ColumnWidth);
+            var column = AddColumn();
             foreach (var comp in more) column.Children.Add(CompRow(comp));
         }
     }
@@ -75,7 +78,10 @@ sealed partial class TierListPanel
             Margin = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center,
             Children = { Look.Text(ShortName(comp), 17, weight: FontWeights.SemiBold), Look.Text(About(comp), 15, Look.Muted) },
         };
-        return Button(new Border { Height = CompHeight, Margin = new Thickness(0, Gap, 0, 0), Background = Look.Deep, Child = new DockPanel { Children = { grade, picture, texts } } },
+        var pin = Pins.Contains(comp) ? Look.Symbol(Look.Pin, 14, Look.Gold) : new();
+        pin.Margin = new Thickness(0, 0, Pins.Contains(comp) ? 7 : 0, 0);
+        DockPanel.SetDock(pin, Dock.Right);
+        return Button(new Border { Height = CompHeight, Margin = new Thickness(0, Gap, 0, 0), Background = Look.Deep, Child = new DockPanel { Children = { grade, picture, pin, texts } } },
             () => openComp = comp.Id);
     }
 
@@ -83,14 +89,15 @@ sealed partial class TierListPanel
     {
         var name = Look.Text(comp.Name, 18, weight: FontWeights.Bold);
         (name.TextWrapping, name.TextTrimming) = (TextWrapping.Wrap, TextTrimming.None);
-        main.Children.Add(Button(new Border
+        var back = new DockPanel { Children = { Look.Symbol(Look.Back, 15, Look.Gold), new StackPanel { Margin = new Thickness(9, 5, 24, 6), Children = { name, Look.Text($"Grade {comp.Grade}, {About(comp)}", 15) } } } };
+        back.Margin = new Thickness(9, 0, 9, 0);
+        main.Children.Add(Button(new Grid
         {
-            Margin = new Thickness(0, 2, 0, 0), Padding = new Thickness(9, 5, 9, 6), Background = Look.Raised,
-            Child = new DockPanel { Children = { Look.Symbol(Look.Back, 15, Look.Gold), new StackPanel { Margin = new Thickness(9, 0, 0, 0), Children = { name, Look.Text($"Grade {comp.Grade}, {About(comp)}", 15) } } } },
+            Margin = new Thickness(0, 2, 0, 0), Background = Look.Raised, Children = { back, PinButton(Pins.Contains(comp), () => Pins.Toggle(comp)) },
         }, () => openComp = null));
         AddRows(main, new[] { new TierGroup("Core cards", comp.CoreCards), new TierGroup("Support cards", comp.SupportCards) }.Where(g => g.Cards.Count > 0));
 
-        var column = AddColumn(TextsWidth);
+        var column = AddColumn();
         foreach (var (heading, text) in new[] { ("How to play", comp.HowToPlay), ("When to commit", comp.WhenToCommit) })
         {
             if (text.Length == 0) continue;

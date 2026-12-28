@@ -8,7 +8,7 @@ namespace BgTracker;
 /// <summary>
 /// The Tier list, in the right margin: buttons pick a Tier, a Tribe and a Keyword, or the Comps, and the cards the shop can offer open under them,
 /// in more columns towards the board when one is not enough. Resting on a card shows it whole with its Golden version; clicking it pins it,
-/// and clicking a Tribe's pin or its heading pins the Tribe. It shows in a Game and between Games, never in Hearthstone's other modes.
+/// and clicking the pin of a Tribe or of an open Comp, or a Tribe's heading, pins that. It shows in a Game and between Games, never in Hearthstone's other modes.
 /// </summary>
 sealed partial class TierListPanel : StackPanel
 {
@@ -97,13 +97,13 @@ sealed partial class TierListPanel : StackPanel
         var height = OverlayWindow.BaselineHeight - Top - Bottom;
         var filled = TierListLayout.Columns(groups, (int)((height - main.DesiredSize.Height) / RowHeight), (int)(height / RowHeight));
         AddRows(main, filled[0]);
-        foreach (var more in filled.Skip(1)) AddRows(AddColumn(ColumnWidth), more);
+        foreach (var more in filled.Skip(1)) AddRows(AddColumn(), more);
     }
 
-    // Each further from the margin, as the list goes on.
-    StackPanel AddColumn(double width)
+    // Each further from the margin, as the list goes on. Two are clear of a shop of seven.
+    StackPanel AddColumn()
     {
-        var column = new StackPanel { Width = width, Margin = new Thickness(0, 0, 6, 0) };
+        var column = new StackPanel { Width = ColumnWidth, Margin = new Thickness(0, 0, 6, 0) };
         columns.Children.Insert(0, column);
         return column;
     }
@@ -138,7 +138,7 @@ sealed partial class TierListPanel : StackPanel
                 Child = Look.Text(name == Cards.TavernSpells ? "Spells" : name, 15, on ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
             };
             var tile = new Grid { Height = 44, Margin = new Thickness(0, 0, 3, 3), Background = Look.Night, Children = { Art.Slice(CardArt.Icon(name), 57, 44, 0, 0), label } };
-            if (Cards.IsTribe(name)) tile.Children.Add(TribePin(name));
+            if (Cards.IsTribe(name)) tile.Children.Add(PinButton(Pins.Contains(name), () => Pins.Toggle(name)));
             tiles.Children.Add(Button(tile, () => group = on ? null : name));
         }
         buttons.Children.Add(tiles);
@@ -165,16 +165,15 @@ sealed partial class TierListPanel : StackPanel
         return button;
     }
 
-    // The pin in the corner of a Tribe's button.
-    Border TribePin(string tribe)
+    // The pin in the corner of a Tribe's button or of a Comp.
+    static Border PinButton(bool on, Action toggle)
     {
-        var on = Pins.Contains(tribe);
         var pin = new Border
         {
             Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             Background = on ? Look.Gold : Look.Deep, Child = Look.Symbol(on ? Look.Pin : Look.PinOff, 14, on ? Look.OnBright : Look.Ink).Centered(),
         };
-        pin.MouseLeftButtonDown += (_, e) => { e.Handled = true; Pins.Toggle(tribe); }; // not a click on the button under it
+        pin.MouseLeftButtonDown += (_, e) => { e.Handled = true; toggle(); }; // not a click on the button under it
         return pin;
     }
 

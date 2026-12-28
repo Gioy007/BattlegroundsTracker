@@ -21,7 +21,7 @@ static class Render
           --tier T   Tier T's list open, 1 to 7
           --comps C  the Comps open, and Comp C of their list, from the top; without one there, the list
           --card C   the whole card of the list's row C, from the top
-          --pin P    the shop's card P pinned, from the left
+          --pin P    the shop's card P pinned, from the left; with --comps the open Comp too
           --board S  the Last-seen board of the leaderboard's portrait S, 1 to 8 from the top
           --game G   the Final board of the Session's Game G, 1 being the latest
         Between Games the Session panel shows, from the saved Games. Pictures missing from the cache are downloaded.
@@ -73,6 +73,7 @@ static class Render
                 overlay.TierList.LoadingComps.Wait();
                 overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
                 overlay.TierList.OpenComps(comp - 1);
+                if (options.ContainsKey("--pin") && overlay.TierList.OpenedComp is { } opened) overlay.TierList.Pins.Toggle(opened);
             }
             root.UpdateLayout();
             if (options.TryGetValue("--card", out var card)) overlay.TierList.Preview(card - 1);

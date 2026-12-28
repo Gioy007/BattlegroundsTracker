@@ -1,19 +1,28 @@
 namespace BgTracker;
 
-/// <summary>The Pinned cards: card IDs, and Tribes as the Tier list names them. Used on one thread only.</summary>
+/// <summary>The Pinned cards: card IDs, Tribes as the Tier list names them, and Comps. Used on one thread only.</summary>
 public sealed class Pins
 {
     readonly HashSet<string> pinned = [];
+    readonly Dictionary<int, Comp> comps = []; // by their own number: a Comp is made anew each time the Comps are loaded
     Game? game;
 
     public event Action? Changed;
 
     public bool Contains(string what) => pinned.Contains(what);
+    public bool Contains(Comp comp) => comps.ContainsKey(comp.Id);
 
     /// <summary>Pins a card or a Tribe, or takes its pin off.</summary>
     public void Toggle(string what)
     {
         if (!pinned.Remove(what)) pinned.Add(what);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Pins a Comp, or takes its pin off.</summary>
+    public void Toggle(Comp comp)
+    {
+        if (!comps.Remove(comp.Id)) comps.Add(comp.Id, comp);
         Changed?.Invoke();
     }
 
@@ -23,12 +32,25 @@ public sealed class Pins
         if (this.game == game) return;
         this.game = game;
         pinned.Clear();
+        comps.Clear();
         Changed?.Invoke();
     }
 
-    /// <summary>The places in the shop, 0 being the leftmost, of the cards to frame; none while a choice covers the shop or your teammate's is on screen.</summary>
-    public IReadOnlyList<int> Framed(Game? game, Cards cards) => game is null or { Choosing: true } or { TeammateOnScreen: true } ? [] :
-        [.. game.Shop.Index().Where(c => IsPinned(c.Item, cards)).Select(c => c.Index)];
+    /// <summary>
+    /// The places in the shop, 0 being the leftmost, of the cards to frame; none while a choice covers the shop or your teammate's is on screen.
+    /// The frame is full but for a card that is there only as a Support card.
+    /// </summary>
+    public IReadOnlyList<(int Place, bool Full)> Framed(Game? game, Cards cards)
+    {
+        if (game is null or { Choosing: true } or { TeammateOnScreen: true }) return [];
+        var (core, support) = (CardIds(c => c.CoreCards), CardIds(c => c.SupportCards));
+        return [.. game.Shop.Index().Select(c => (c.Index, c.Item, Full: core.Contains(c.Item) || IsPinned(c.Item, cards)))
+            .Where(c => c.Full || support.Contains(c.Item)).Select(c => (c.Index, c.Full))];
+    }
+
+    // Those of the pinned Comps' cards, with their Golden versions.
+    HashSet<string> CardIds(Func<Comp, IReadOnlyList<Card>> which) =>
+        [.. comps.Values.SelectMany(which).SelectMany(c => c.Golden is { } golden ? [c.Id, golden.Id] : new[] { c.Id })];
 
     bool IsPinned(string id, Cards cards) => pinned.Any(p => p == id || cards[p]?.Golden?.Id == id)
         || cards[id]?.Tribes.Any(t => pinned.Contains(Tribes.DisplayName(t))) == true;
