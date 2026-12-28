@@ -124,6 +124,7 @@ static class Program
             overlay.LastSeenBoards.Follow(tracker);
             overlay.CombatOdds.Follow(tracker);
             overlay.Pinned.Follow(tracker);
+            overlay.SuggestedComps.Follow(tracker);
             overlay.Counters.Follow(tracker);
             overlay.Turn.Follow(tracker, games, ratings);
             if (tracker.InAnyGame == inAnyGame) return;

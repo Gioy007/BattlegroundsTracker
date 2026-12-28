@@ -56,8 +56,11 @@ static class Render
             }
 
             var overlay = new OverlayWindow(findGame: false);
+            overlay.TierList.LoadComps = cards => Comps.Load(Comps.CacheDir, cards, http);
             Program.Wire(overlay, LoadCards, memory: null)(tracker);
-            // The panels take the tracker's state through the dispatcher: run what that queued.
+            // The panels take the tracker's state through the dispatcher: run what that queued, and what the Comps bring once they are loaded.
+            overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+            overlay.TierList.LoadingComps.Wait();
             overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
             // The overlay's content, on the 1080p baseline it is laid out for, over a grey that stands in for the game.
             var root = (Grid)overlay.Content;
@@ -68,8 +71,7 @@ static class Render
             if (options.TryGetValue("--tier", out var tier)) overlay.TierList.Open(tier);
             if (options.TryGetValue("--comps", out var comp))
             {
-                overlay.TierList.LoadComps = cards => Comps.Load(Comps.CacheDir, cards, http);
-                overlay.TierList.OpenComps(comp - 1);
+                overlay.TierList.OpenComps(comp - 1); // between Games they load only now
                 overlay.TierList.LoadingComps.Wait();
                 overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
                 overlay.TierList.OpenComps(comp - 1);

@@ -25,6 +25,7 @@ sealed class OverlayWindow : Window
     public TierListPanel TierList { get; } = new();
     public CombatOddsPanel CombatOdds { get; } = new();
     public PinnedPanel Pinned { get; }
+    public SuggestedCompsPanel SuggestedComps { get; }
     public LastSeenBoardPanel LastSeenBoards { get; } = new();
     public SessionPanel Session { get; } = new();
 
@@ -44,8 +45,9 @@ sealed class OverlayWindow : Window
 
         (FontFamily, FontStretch) = (Look.Font, FontStretches.Condensed);
         Pinned = new(TierList.Pins);
+        SuggestedComps = new(TierList);
         Panels = [("Turn, APM and Rating", Turn), ("Counters", Counters), ("Combat odds", CombatOdds), ("Pinned cards", Pinned),
-            ("Tier list", TierList), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
+            ("Tier list", TierList), ("Suggested Comps", SuggestedComps), ("Last-seen boards", LastSeenBoards), ("Session", Session)];
         foreach (var (name, _) in Panels) Show(name, true);
         Content = root;
         // As wide as the game's aspect ratio makes it at the baseline height, then scaled as a whole.

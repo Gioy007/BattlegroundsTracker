@@ -8,7 +8,11 @@ namespace BgTracker;
 /// <param name="Difficulty">How hard it is to play: from 1, easy, to 3, hard.</param>
 /// <param name="Tribe">The Tribe it is built around, as the Tier list names it; null for none.</param>
 public sealed record Comp(int Id, string Name, string Grade, int Difficulty, string? Tribe, IReadOnlyList<Card> CoreCards, IReadOnlyList<Card> SupportCards,
-    string HowToPlay, string WhenToCommit);
+    string HowToPlay, string WhenToCommit)
+{
+    /// <summary>The name without the Tribe it often begins with, as in "Mechs - Divine Shield".</summary>
+    public string ShortName => Tribe is { } tribe && Name.StartsWith(tribe) && Name.IndexOf(" - ") is > 0 and var dash ? Name[(dash + 3)..] : Name;
+}
 
 /// <summary>The Comps of HSReplay's comp guides.</summary>
 public sealed partial class Comps

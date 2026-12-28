@@ -123,7 +123,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
             gameHeader = newOddsEngine is null ? null : [];
-            shopCards.Clear(); counterTags.Clear(); lasting.Clear(); nextTurn.Clear(); boardsToShow.Clear(); combatOnScreen = false;
+            shopCards.Clear(); heldCards.Clear(); counterTags.Clear(); lasting.Clear(); nextTurn.Clear(); boardsToShow.Clear();
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
@@ -188,9 +188,9 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             case ("GameEntity", "STATE", "COMPLETE"): InAnyGame = false; break;
             case ("GameEntity", "TURN", var turn): Game?.Turn = BattlegroundsTurn(int.Parse(turn)); break;
             case ("GameEntity", "BACON_IN_COMBAT_PHASE", var phase):
-                combatOnScreen = phase == "1";
-                if (combatOnScreen) { EmptyShop(); Game?.LookingAtTeammate = false; }
-                else StartRecruit();
+                Game?.InCombat = phase == "1";
+                if (phase == "1") { EmptyShop(); Game?.LookingAtTeammate = false; }
+                else { StartRecruit(); UpdateHeld(); }
                 UpdateCounters();
                 break;
             case (var hero, "PLAYER_LEADERBOARD_PLACE", var place) when Game is not null:
@@ -224,6 +224,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         if (!entities.TryGetValue(id, out var card)) return;
         card.CardOnScreen = cardId;
         SeeShopCard(card);
+        SeeHeldCard(card);
     }
 
     // The client shows a tag of a card.
@@ -241,6 +242,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             default: return;
         }
         if (tag is "ZONE" or "ZONE_POSITION" or "CONTROLLER") SeeShopCard(card);
+        if (tag is "ZONE" or "CONTROLLER") SeeHeldCard(card);
         if (tag is "ZONE" or FirstNumber or SecondNumber) SeeCounterCard(card, tag, number);
     }
 

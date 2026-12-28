@@ -13,8 +13,13 @@ sealed partial class TierListPanel
     bool showingComps;
     int? openComp;
 
-    /// <summary>Loads the Comps, with a card data. Called off the UI thread, the first time that you open them.</summary>
+    /// <summary>Loads the Comps, with a card data. Called off the UI thread, when a Game starts or you open them.</summary>
     public Func<Cards, Comps?> LoadComps { get; set; } = _ => null;
+
+    /// <summary>The Comps; null until they are loaded, and when they can't be.</summary>
+    public Comps? Comps => loaded?.Comps;
+
+    public event Action? CompsLoaded;
 
     /// <summary>The loading of the Comps under way.</summary>
     public Task LoadingComps { get; private set; } = Task.CompletedTask;
@@ -37,18 +42,18 @@ sealed partial class TierListPanel
         var from = cards;
         LoadingComps = Task.Run(() => LoadComps(from)).ContinueWith(read =>
         {
-            Dispatcher.InvokeAsync(() => { loaded = (read.IsCompletedSuccessfully ? read.Result : null, from, DateTime.UtcNow); Fill(); });
+            Dispatcher.InvokeAsync(() => { loaded = (read.IsCompletedSuccessfully ? read.Result : null, from, DateTime.UtcNow); Fill(); CompsLoaded?.Invoke(); });
         }, TaskScheduler.Default);
     }
 
     void FillComps()
     {
         AskForComps();
-        var comps = loaded?.Comps;
+        var comps = Comps;
         var source = new StackPanel { Children = { Look.SideBySide(6, Look.Text("Open on HSReplay", 14.5, weight: FontWeights.SemiBold), Look.Symbol(Look.Outside, 11, Look.Gold)) } };
         if (comps is not null) source.Children.Add(Look.Text($"By {comps.Authors}, {comps.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}", 13, Look.Muted));
         main.Children.Add(Button(new Border { Margin = new Thickness(0, 3, 0, 1), Padding = new Thickness(7, 3, 7, 4), Background = Look.Night, Child = source },
-            () => Process.Start(new ProcessStartInfo(Comps.Page) { UseShellExecute = true })));
+            () => Process.Start(new ProcessStartInfo(BgTracker.Comps.Page) { UseShellExecute = true })));
         if (comps is null)
         {
             main.Children.Add(Note(loaded is null ? "Loading the Comps" : "The Comps can't be loaded today"));
@@ -58,10 +63,9 @@ sealed partial class TierListPanel
         if (OpenedComp is { } open) { FillComp(open); return; }
         var list = comps.For(game);
         main.Measure(new Size(ColumnWidth, double.PositiveInfinity));
-        var height = OverlayWindow.BaselineHeight - Top - Bottom;
-        var first = (int)((height - main.DesiredSize.Height) / (CompHeight + Gap));
+        var first = (int)((Room - main.DesiredSize.Height) / (CompHeight + Gap));
         foreach (var comp in list.Take(first)) main.Children.Add(CompRow(comp));
-        foreach (var more in list.Skip(first).Chunk((int)(height / (CompHeight + Gap))))
+        foreach (var more in list.Skip(first).Chunk((int)(Room / (CompHeight + Gap))))
         {
             var column = AddColumn();
             foreach (var comp in more) column.Children.Add(CompRow(comp));
@@ -76,7 +80,7 @@ sealed partial class TierListPanel
         var texts = new StackPanel
         {
             Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
-            Children = { Look.Text(ShortName(comp), 14, weight: FontWeights.SemiBold), Look.Text(About(comp), 12.5, Look.Muted) },
+            Children = { Look.Text(comp.ShortName, 14, weight: FontWeights.SemiBold), Look.Text(About(comp), 12.5, Look.Muted) },
         };
         var pin = Pins.Contains(comp) ? Look.Symbol(Look.Pin, 12, Look.Gold) : new();
         pin.Margin = new Thickness(0, 0, Pins.Contains(comp) ? 7 : 0, 0);
@@ -105,10 +109,6 @@ sealed partial class TierListPanel
             column.Children.Add(Note(text));
         }
     }
-
-    // Names often begin with the Tribe, as in "Mechs - Divine Shield", and the list has it on the line below.
-    static string ShortName(Comp comp) =>
-        comp.Tribe is { } tribe && comp.Name.StartsWith(tribe) && comp.Name.IndexOf(" - ") is > 0 and var dash ? comp.Name[(dash + 3)..] : comp.Name;
 
     // Such as "Pirate, easy".
     static string About(Comp comp) => $"{comp.Tribe ?? "No Tribe"}, {(comp.Difficulty <= 1 ? "easy" : comp.Difficulty == 2 ? "medium" : "hard")}";

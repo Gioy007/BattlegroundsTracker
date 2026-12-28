@@ -12,7 +12,7 @@ namespace BgTracker;
 /// </summary>
 sealed partial class TierListPanel : StackPanel
 {
-    const double ColumnWidth = 190, RowHeight = 21, Gap = 2, Top = 12, Bottom = 12;
+    const double ColumnWidth = 190, RowHeight = 21, Gap = 2, Top = 12;
 
     // A group's heading has its own colour, so that you find it in a long list. All light enough for dark letters.
     // shortcut: a Tribe new to a patch has the colour of the groups without one, add it when two headings look alike.
@@ -36,6 +36,9 @@ sealed partial class TierListPanel : StackPanel
     readonly List<(Card Card, FrameworkElement Row)> listed = [];
     (Card Card, FrameworkElement Row)? hovered;
     (Game?, IReadOnlyList<string>?, Cards, bool) shown; // what Follow last sent, on the follower's thread
+
+    // How high a column can be: in a Game it ends above the Suggested Comps.
+    double Room => OverlayWindow.BaselineHeight - Top - (game is null ? 12 : SuggestedCompsPanel.Above + 6);
 
     // What is open under the buttons to pick from.
     enum Menu { None, Tribes, Keywords }
@@ -70,6 +73,7 @@ sealed partial class TierListPanel : StackPanel
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Pins.Follow(game);
+            if (game is not null) AskForComps(); // for the Suggested Comps
             Fill();
         });
     }
@@ -102,8 +106,7 @@ sealed partial class TierListPanel : StackPanel
         if (groups.Count == 0) main.Children.Add(Note("No cards here"));
         else if (game is { LobbyTribes: null }) main.Children.Add(Note("Every Tribe is listed until the lobby's are known"));
         main.Measure(new Size(ColumnWidth, double.PositiveInfinity));
-        var height = OverlayWindow.BaselineHeight - Top - Bottom;
-        var filled = TierListLayout.Columns(groups, (int)((height - main.DesiredSize.Height) / RowHeight), (int)(height / RowHeight));
+        var filled = TierListLayout.Columns(groups, (int)((Room - main.DesiredSize.Height) / RowHeight), (int)(Room / RowHeight));
         AddRows(main, filled[0]);
         foreach (var more in filled.Skip(1)) AddRows(AddColumn(), more);
     }
@@ -244,7 +247,7 @@ sealed partial class TierListPanel : StackPanel
         if (card.Golden is { } golden) preview.Children.Add(Art.Whole(golden, golden: true));
         // Beside its row, as far as the screen allows; the pictures are 388 high.
         var y = row.TranslatePoint(new Point(0, 0), this).Y - 150;
-        preview.Margin = new Thickness(0, Math.Clamp(y, 0, OverlayWindow.BaselineHeight - Top - 400), 4, 0);
+        preview.Margin = new Thickness(0, Math.Clamp(y, 0, Room - 388), 4, 0);
     }
 
     /// <summary>Shows the listed card at an index whole, as resting on its row does.</summary>

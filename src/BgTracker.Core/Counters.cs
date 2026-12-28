@@ -45,7 +45,7 @@ public sealed partial class Tracker
     static readonly HashSet<string> CounterCards = [.. CounterEnchantments.Select(e => e.CardId), .. GoldMinions.Keys, MagnetizedAccordotron, Overconfidence];
 
     readonly Dictionary<string, int> counterTags = [];
-    bool combatOnScreen;
+    bool combatOnScreen => Game?.InCombat == true;
 
     // The values behind our Counters, by tag, or by card ID and tag. In a Combat they only grow: see Grow.
     readonly Dictionary<string, int> lasting = [];

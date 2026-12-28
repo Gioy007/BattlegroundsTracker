@@ -58,6 +58,15 @@ public sealed class Game(Mode mode)
     /// <summary>Card IDs of what the shop offers, left to right, as the client shows it; empty in Combat. Replaced as a whole, so another thread can read it.</summary>
     public IReadOnlyList<string> Shop { get; internal set; } = [];
 
+    /// <summary>
+    /// Card IDs of the minions and Tavern spells you have, on your board and in your hand, as the client shows them; as they were before it during a Combat.
+    /// Replaced as a whole, so another thread can read it.
+    /// </summary>
+    public IReadOnlyList<string> Held { get; internal set; } = [];
+
+    /// <summary>Whether the client is showing a Combat.</summary>
+    public bool InCombat { get; internal set; }
+
     /// <summary>Whether the game offers you a choice between cards, such as a Discover's, which it puts over the shop.</summary>
     public bool Choosing { get; internal set; }
 
