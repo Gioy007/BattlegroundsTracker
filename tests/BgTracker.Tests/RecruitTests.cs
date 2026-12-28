@@ -269,5 +269,40 @@ public class RecruitTests
         Assert.Equal([new("Tavern spells", "+4/+0")], tracker.Game.Counters);
     }
 
+    // Client lines a moment later: what a board loses as it leaves goes in the very instant that it leaves.
+    static string At(string time, params string[] lines) => string.Join('\n', lines).Replace("D 22:18:00.0 PowerTaskList", $"D {time} PowerTaskList");
+
+    [Fact]
+    public void WhileYourTeammatesBoardFightsTheirCountersShowUpAndGrow()
+    {
+        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), TeammatesHero, Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 3), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1));
+        Assert.False(tracker.Game!.TeammateOnScreen);
+        Assert.Null(tracker.Game.TeammateCounters);
+
+        tracker.Replay(Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 0), Client("Me#1234", "HERO_ENTITY", 200), Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 7),
+            Client("Me#1234", "BACON_PLAYER_EXTRA_GOLD_NEXT_TURN", 2), Enchantment(80, "BG25_011pe", attached: 8, 50));
+        Assert.True(tracker.Game.TeammateOnScreen);
+        Assert.Equal([new("Blood Gem", "+8/+1"), new("Undead", "+50/+0")], tracker.Game.TeammateCounters!);
+
+        tracker.Replay(At("22:18:05.0", Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 9)));
+        Assert.Equal([new("Blood Gem", "+10/+1"), new("Undead", "+50/+0")], tracker.Game.TeammateCounters!);
+        Assert.Equal([new("Tavern spells", "+3/+0")], tracker.Game.Counters);
+    }
+
+    [Fact]
+    public void YourTeammatesLastCountersStayAfterTheirBoardLeavesWithoutWhatEndedWithTheCombat()
+    {
+        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), TeammatesHero, Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), Client("Me#1234", "HERO_ENTITY", 200),
+            Client("Me#1234", "TAVERN_SPELL_HEALTH_INCREASE", 6), Enchantment(80, "BG25_011pe", attached: 8, 50),
+            At("22:18:05.0", Client("Me#1234", "TAVERN_SPELL_HEALTH_INCREASE", 4)),
+            At("22:18:05.1", Client("Me#1234", "TAVERN_SPELL_HEALTH_INCREASE", 0), Zone(80, "REMOVEDFROMGAME"), Client("Me#1234", "HERO_ENTITY", 20)));
+        Assert.False(tracker.Game!.TeammateOnScreen);
+        Assert.Equal([new("Tavern spells", "+0/+4"), new("Undead", "+50/+0")], tracker.Game.TeammateCounters!);
+
+        // A Combat that their board never enters tells nothing new.
+        tracker.Replay(Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        Assert.Equal([new("Tavern spells", "+0/+4"), new("Undead", "+50/+0")], tracker.Game.TeammateCounters!);
+    }
+
     static Tracker Replay(params string[] excerpts) => new Tracker(CardsFixture, launchStart: new(2026, 12, 13, 22, 0, 0)).Replay(excerpts);
 }

@@ -100,7 +100,8 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - A few bonuses end with the Combat, such as Frostwolf Fervor's on Tavern spells, and a value also falls when the minion behind it dies.
   - So what lasts is the highest value the client has shown, capped by GameState's latest. In 231 real Combats that was the value of the next recruit turn every time, enchantments included (Undead grew in 10 of them, Automatons in 12).
 - **Duos:** while the teammate's board fights, the client gives your Player their values.
-  - Yours go to 0, `HERO_ENTITY` becomes the teammate's hero, and then their values come, one `TAG_CHANGE` each. On the way back `HERO_ENTITY` comes first: their values are still there for the next few lines.
+  - Yours go to 0, `HERO_ENTITY` becomes the teammate's hero, and then their values come, one `TAG_CHANGE` each. 
+  - Theirs go to 0, with the very timestamp of the `HERO_ENTITY` that puts your hero back, so what they had just before is what they keep. A bonus that ends with the Combat is gone earlier. In 172 visits of a teammate's board, none came back with less than that.
   - The hero's `PLAYER_ID`, against your `BACON_DUO_TEAMMATE_PLAYER_ID`, tells whose board it is. The client showed the teammate's in 158 of 186 real Duos Combats.
 
 ## Lobby tribes

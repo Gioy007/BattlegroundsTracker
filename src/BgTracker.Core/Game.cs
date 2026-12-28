@@ -58,8 +58,17 @@ public sealed class Game(Mode mode)
     /// <summary>Card IDs of what the shop offers, left to right; empty in Combat. Replaced as a whole, so another thread can read it.</summary>
     public IReadOnlyList<string> Shop { get; internal set; } = [];
 
-    /// <summary>The Counters that have something to tell, as of the recruit turn on screen or the last one. Replaced as a whole, so another thread can read them.</summary>
+    /// <summary>The Counters that have something to tell, growing during a Combat by what lasts. Replaced as a whole, so another thread can read them.</summary>
     public IReadOnlyList<Counter> Counters { get; internal set; } = [];
+
+    /// <summary>
+    /// Your Duos teammate's Counters, without what their next turn gives: live while their board fights, then as it left; null until it has fought.
+    /// Replaced as a whole, so another thread can read them.
+    /// </summary>
+    public IReadOnlyList<Counter>? TeammateCounters { get; internal set; }
+
+    /// <summary>Whether the client shows your Duos teammate's board in a Combat, instead of yours.</summary>
+    public bool TeammateOnScreen { get; internal set; }
 
     /// <summary>Where we finished, read when the Game completes; null until then.</summary>
     public int? Placement { get; internal set; }

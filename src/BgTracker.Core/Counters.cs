@@ -45,10 +45,14 @@ public sealed partial class Tracker
     static readonly HashSet<string> CounterCards = [.. CounterEnchantments.Select(e => e.CardId), .. GoldMinions.Keys, MagnetizedAccordotron, Overconfidence];
 
     readonly Dictionary<string, int> counterTags = [];
-    bool combatOnScreen, teammateOnScreen;
+    bool combatOnScreen;
 
     // The values behind our Counters, by tag, or by card ID and tag. In a Combat they only grow: see Grow.
     readonly Dictionary<string, int> lasting = [];
+
+    // Our Duos teammate's, as the client gives them to our Player while their board fights, and as they were before their latest change.
+    Dictionary<string, int> teammates = [], teammatesBefore = [];
+    DateTime teammatesChanged;
 
     // The Counters of what your next turn gives, which stay as they stood in the recruit turn: the Combat can still change it.
     readonly List<Counter> nextTurn = [];
@@ -62,7 +66,8 @@ public sealed partial class Tracker
         var us = Player(dummy: false);
         if (us is null || Get(id) != us && !(Get(id).CardId == RefreshButton && Get(id).Int("CONTROLLER") == us.Int("PLAYER_ID"))) return;
         counterTags[tag] = int.TryParse(value, out var number) ? number : 0;
-        if (combatOnScreen) Grow(tag, number, us.Int(tag));
+        if (Game is { TeammateOnScreen: true }) SetTeammates(tag, number);
+        else if (combatOnScreen) Grow(tag, number, us.Int(tag));
         else UpdateCounters();
     }
 
@@ -75,9 +80,41 @@ public sealed partial class Tracker
         else if (tag == FirstNumber) card.NumbersOnScreen.First = number;
         else card.NumbersOnScreen.Second = number;
         if (!combatOnScreen && (tag == "ZONE" || CounterCards.Contains(card.CardId))) UpdateCounters();
-        else if (combatOnScreen && tag != "ZONE" && CounterCards.Contains(card.CardId) && Player(dummy: false) is { } us && entities.GetValueOrDefault(card.Int("ATTACHED")) == us)
-            Grow(card.CardId + tag, number,
-                entities.Values.LastOrDefault(e => e.CardId == card.CardId && e.Tag("ZONE") == "PLAY" && e.Tag("ATTACHED") == card.Tag("ATTACHED"))?.Int(tag) ?? 0);
+        if (!combatOnScreen || !CounterCards.Contains(card.CardId) || Player(dummy: false) is not { } us || entities.GetValueOrDefault(card.Int("ATTACHED")) != us) return;
+        Entity? InPlay(Func<Entity, string> zone) => entities.Values.LastOrDefault(e => e.CardId == card.CardId && zone(e) == "PLAY" && e.Tag("ATTACHED") == card.Tag("ATTACHED"));
+        if (Game is { TeammateOnScreen: true })
+        {
+            var (first, second) = InPlay(e => e.ZoneOnScreen)?.NumbersOnScreen ?? default;
+            SetTeammates(card.CardId + FirstNumber, first);
+            SetTeammates(card.CardId + SecondNumber, second);
+        }
+        else if (tag != "ZONE") Grow(card.CardId + tag, number, InPlay(e => e.Tag("ZONE"))?.Int(tag) ?? 0);
+    }
+
+    // The client puts a hero on our side: ours, or our teammate's, whose values it then gives to our Player.
+    void SeeBoardOwner(bool teammate)
+    {
+        if (Game is null || teammate == Game.TeammateOnScreen) return;
+        // Their values go in the very instant that their board leaves: they still have them.
+        // shortcut: a bonus of theirs that ends with the Combat after their board has left stays until it enters again, read their values from
+        // memory when a teammate's Counter is seen to be too high.
+        if (teammate) teammates = [];
+        else if (teammatesChanged == now) teammates = teammatesBefore;
+        Game.TeammateOnScreen = teammate;
+        ShowTeammates();
+    }
+
+    void SetTeammates(string key, int value)
+    {
+        if (teammatesChanged != now) (teammatesBefore, teammatesChanged) = (new(teammates), now);
+        teammates[key] = value;
+        ShowTeammates();
+    }
+
+    void ShowTeammates()
+    {
+        var counters = Bonuses(teammates);
+        if (Game?.TeammateCounters?.SequenceEqual(counters) != true) Game!.TeammateCounters = counters;
     }
 
     /// <summary>A player's Deity as "8/5"; null while it is at its starting size, 1/1, and in a lobby without one.</summary>
@@ -110,7 +147,7 @@ public sealed partial class Tracker
     void Grow(string key, int onScreen, int inLog)
     {
         var value = Math.Min(onScreen, inLog);
-        if (teammateOnScreen || value <= lasting.GetValueOrDefault(key)) return;
+        if (value <= lasting.GetValueOrDefault(key)) return;
         lasting[key] = value;
         ShowCounters();
     }
