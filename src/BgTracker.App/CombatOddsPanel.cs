@@ -5,8 +5,8 @@ namespace BgTracker;
 
 /// <summary>
 /// The Combat odds of the latest Combat, or why there are none, at the top centre: from the Combat's first estimate until the next one starts
-/// or the client has shown the Game's end. They read like a match's score between your hero and the opponent's; under it a bar splits the outcomes,
-/// with the knock-outs at its two ends.
+/// or the client has shown the Game's end. They read like a match's score between your hero and the opponent's, in Duos for the two teams;
+/// under it a bar splits the outcomes, with the knock-outs at its two ends.
 /// </summary>
 sealed class CombatOddsPanel : Border
 {
@@ -36,12 +36,11 @@ sealed class CombatOddsPanel : Border
 
     void Update()
     {
-        // The odds of Duos Combats stay in the console until they prove as good as Solo's.
-        var odds = game is { Mode: Mode.Solo } ? game.CombatOdds : null;
+        var odds = game?.CombatOdds;
         Child = odds switch
         {
             null => null,
-            CombatOdds.Odds known => Chart(known, game!.Hero, game.Combat?.Opponent),
+            CombatOdds.Odds known => Chart(known, game!),
             _ => new Cut(14, 14)
             {
                 Background = Look.Night, Padding = new Thickness(28, 8, 28, 9),
@@ -51,18 +50,18 @@ sealed class CombatOddsPanel : Border
         Visibility = odds is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    static StackPanel Chart(CombatOdds.Odds odds, string? hero, string? opponent)
+    static StackPanel Chart(CombatOdds.Odds odds, Game game)
     {
         const double Slant = 20;
         var overlap = new Thickness(4 - Slant, 0, 0, 0);
-        var theirs = Art.Slice(opponent, 112, 74, -Slant, 0);
+        var theirs = Art.Slice(game.Combat?.Opponent, 112, 74, -Slant, 0);
         theirs.Margin = overlap;
         var score = new StackPanel
         {
             Orientation = Orientation.Horizontal, Height = 74,
             Children =
             {
-                Art.Slice(hero, 96, 74, 0, Slant),
+                Art.Slice(game.Hero, 96, 74, 0, Slant),
                 new Cut(Slant, Slant)
                 {
                     Width = 176, Margin = overlap, Background = Look.Good,
@@ -100,12 +99,12 @@ sealed class CombatOddsPanel : Border
         var knocksOut = new Cut(0, 10)
         {
             Height = 30, Padding = new Thickness(12, 0, 22, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
-            Child = Look.SideBySide(7, Look.Symbol(Look.Skull, 16, Look.GoodStrong), Look.Text($"Knocks opponent out {odds.KnocksOut:0}%", 19)),
+            Child = Look.SideBySide(7, Look.Symbol(Look.Skull, 16, Look.GoodStrong), Look.Text(CombatOddsText.KnocksOut(odds, game.Mode), 19)),
         };
         var knockedOut = new Cut(10, 0)
         {
             Height = 30, Padding = new Thickness(22, 0, 12, 0), Background = Look.Night,
-            Child = Look.SideBySide(7, Look.Text($"Knocks you out {odds.KnockedOut:0}%", 19), Look.Symbol(Look.Skull, 16, Look.BadStrong)),
+            Child = Look.SideBySide(7, Look.Text(CombatOddsText.KnockedOut(odds, game.Mode), 19), Look.Symbol(Look.Skull, 16, Look.BadStrong)),
         };
         return new() { Width = 640, Children = { score, bar, Look.Ends(knocksOut, knockedOut) } };
     }

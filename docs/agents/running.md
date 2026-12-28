@@ -14,7 +14,7 @@ Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC buil
 - Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--card C] [--board S] [--game G]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
   - It shows the state after line N, or at the end of the log by default. The end of an earlier launch's log is between Games: give a line number to see its last Game.
   - Like the live overlay, it shows what the client has shown by that line: a Combat's end comes with its PowerTaskList lines.
-  - It runs the real combat odds engine, so in a Solo Game the latest Combat odds show from that Combat's first attack on.
+  - It runs the real combat odds engine, so the latest Combat odds show from that Combat's first attack on, in Duos a quarter of a second later.
   - `--tier T` opens Tier T's list, and `--card C` shows the whole picture of its card C, counted from 1 at the top.
   - `--board S` shows the Last-seen board of leaderboard portrait S, counted from 1 at the top.
   - Between Games it shows the Session panel; `--game G` shows the Final board of the Session's Game G, 1 being the latest.

@@ -2,7 +2,7 @@
 
 An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws over the game:
 
-- **Combat odds:** your chances to win, tie or lose each Solo Combat, and to knock out or be knocked out, once the Combat has started.
+- **Combat odds:** your chances, or your team's, to win, tie or lose each Combat, and to knock out or be knocked out, once the Combat has started.
 - **Tier list:** the minions and Tavern spells of this Game, by Tier, Tribe and keyword. Pin the ones you look for, and the overlay says when the shop has them.
 - **Last-seen boards:** hover a portrait on the leaderboard to see the board that player had when you last met them.
 - **Counters:** the bonuses you have built up, such as those of your Tavern spells and your Tribes, and next turn's Gold.
