@@ -2,34 +2,20 @@ using BgTracker;
 
 public class ShopLayoutTests
 {
-    // Where two other trackers find a shop of four on a client 1080 pixels high: 138 pixels apart, from 319 or 321 down to 492 or 503.
+    // Measured on the client, build 258741, in a window of 1922 by 1050: the Tier flags of three minions and a Tavern spell, 48 pixels wide, from 294 down to 341.
     [Theory]
-    [InlineData(0, 753)]
-    [InlineData(1, 891)]
+    [InlineData(0, 756)]
+    [InlineData(1, 893)]
     [InlineData(2, 1029)]
-    [InlineData(3, 1167)]
-    public void ACardIsFramedWhereOtherTrackersFindIt(int index, double centre)
+    [InlineData(3, 1165)]
+    public void AFlagHidesTheCardsOwnTierFlag(int index, double centre)
     {
-        var (left, top, width, height) = ShopLayout.Card(index, 4, 1920, 1080);
+        var (left, top, width, height) = ShopLayout.Flag(index, 4, 1922, 1050);
 
         Assert.InRange(left + width / 2, centre - 2, centre + 2);
-        Assert.InRange(top, 316, 321);
-        Assert.InRange(top + height, 492, 503);
-    }
-
-    // Measured on the client, build 258741, in a window of 1922 by 1050: three minions and a Tavern spell, whose bodies go from 323 down to 467.
-    [Theory]
-    [InlineData(0, 759)]
-    [InlineData(1, 894)]
-    [InlineData(2, 1029)]
-    [InlineData(3, 1163)]
-    public void ACardIsFramedWhereTheClientDrawsIt(int index, double centre)
-    {
-        var (left, top, width, height) = ShopLayout.Card(index, 4, 1922, 1050);
-
-        Assert.InRange(left + width / 2, centre - 2, centre + 2);
-        Assert.InRange(top + height / 2, 393, 397);
-        Assert.True(top < 323 && top + height > 467);
+        Assert.InRange(left, centre - 30, centre - 24);
+        Assert.InRange(top, 288, 294);
+        Assert.InRange(top + height, 341, 347);
     }
 
     [Theory]
@@ -39,11 +25,11 @@ public class ShopLayoutTests
     [InlineData(1440, 1080)]
     public void TheShopIsCentredWhateverTheWindow(double width, double height)
     {
-        var (left, _, cardWidth, _) = ShopLayout.Card(3, 7, width, height);
-        Assert.Equal(width / 2, left + cardWidth / 2, 3);
+        var (left, _, flagWidth, _) = ShopLayout.Flag(3, 7, width, height);
+        Assert.Equal(width / 2, left + flagWidth / 2, 3);
 
-        var (first, _, _, _) = ShopLayout.Card(0, 7, width, height);
-        var (last, _, _, _) = ShopLayout.Card(6, 7, width, height);
-        Assert.Equal(width / 2, (first + last + cardWidth) / 2, 3);
+        var (first, _, _, _) = ShopLayout.Flag(0, 7, width, height);
+        var (last, _, _, _) = ShopLayout.Flag(6, 7, width, height);
+        Assert.Equal(width / 2, (first + last + flagWidth) / 2, 3);
     }
 }

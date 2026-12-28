@@ -111,23 +111,23 @@ public class RecruitTests
     [InlineData("0, 2", "BG36_763", "BG28_168")]
     [InlineData("0", "Pirate")]
     [InlineData("", "Murloc", "BG27_005")]
-    public void PinnedCardsAndTribesAreFramedInTheShop(string expected, params string[] pinned)
+    public void PinnedCardsAndTribesAreFlaggedInTheShop(string expected, params string[] pinned)
     {
         var tracker = Replay(FirstTurn());
 
-        Assert.Equal(expected, string.Join(", ", Pinned(pinned).Framed(tracker.Game, tracker.Cards).Select(f => f.Place)));
+        Assert.Equal(expected, string.Join(", ", Pinned(pinned).Flagged(tracker.Game, tracker.Cards).Select(f => f.Place)));
     }
 
     [Fact]
-    public void APinnedCardIsFramedAsItsGoldenVersionToo()
+    public void APinnedCardIsFlaggedAsItsGoldenVersionToo()
     {
         var tracker = Replay(FirstTurn(), Card(104, "BG27_005_G", player: 11, position: 4, attack: 2, health: 8));
 
-        Assert.Equal([(3, true)], Pinned("BG27_005").Framed(tracker.Game, tracker.Cards));
+        Assert.Equal([(3, true)], Pinned("BG27_005").Flagged(tracker.Game, tracker.Cards));
     }
 
     [Fact]
-    public void APinnedCompFramesItsCoreCardsFullyAndItsSupportCardsLess()
+    public void APinnedCompFlagsItsCoreCardsFullyAndItsSupportCardsLess()
     {
         // The shop has Treasure Parrot, Iron Groundskeeper, Shiny Ring and a Golden Timecap'n Hooktail.
         var tracker = Replay(FirstTurn(), Card(104, "BG27_005_G", player: 11, position: 4, attack: 2, health: 8));
@@ -136,29 +136,29 @@ public class RecruitTests
         var pins = Pinned();
 
         pins.Toggle(first);
-        Assert.Equal([(0, true), (2, false), (3, false)], pins.Framed(tracker.Game, tracker.Cards));
+        Assert.Equal([(0, true), (2, false), (3, false)], pins.Flagged(tracker.Game, tracker.Cards));
 
         // The strongest reason counts, whichever comes first.
         pins.Toggle(second);
         pins.Toggle("BG27_005");
-        Assert.Equal([(0, true), (2, true), (3, true)], pins.Framed(tracker.Game, tracker.Cards));
+        Assert.Equal([(0, true), (2, true), (3, true)], pins.Flagged(tracker.Game, tracker.Cards));
 
         pins.Toggle(first);
         Assert.Equal((false, true), (pins.Contains(first), pins.Contains(second)));
-        Assert.Equal([(0, false), (2, true), (3, true)], pins.Framed(tracker.Game, tracker.Cards));
+        Assert.Equal([(0, false), (2, true), (3, true)], pins.Flagged(tracker.Game, tracker.Cards));
 
         pins.Follow(tracker.Game);
-        Assert.Empty(pins.Framed(tracker.Game, tracker.Cards));
+        Assert.Empty(pins.Flagged(tracker.Game, tracker.Cards));
     }
 
     [Fact]
-    public void NothingIsFramedWhileTheGameOffersAChoiceOverTheShop()
+    public void NothingIsFlaggedWhileTheGameOffersAChoiceOverTheShop()
     {
         var tracker = Replay(FirstTurn(), "D 22:17:50.0 GameState.DebugPrintEntityChoices() - id=2 Player=Me#1234 TaskList=1196 ChoiceType=GENERAL CountMin=1 CountMax=1");
-        Assert.Empty(Pinned("Pirate").Framed(tracker.Game, tracker.Cards));
+        Assert.Empty(Pinned("Pirate").Flagged(tracker.Game, tracker.Cards));
 
         tracker.Replay("D 22:17:55.0 GameState.SendChoices() - id=2 ChoiceType=GENERAL");
-        Assert.Equal([(0, true)], Pinned("Pirate").Framed(tracker.Game, tracker.Cards));
+        Assert.Equal([(0, true)], Pinned("Pirate").Flagged(tracker.Game, tracker.Cards));
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public class RecruitTests
 
         Look(true);
         Assert.Equal((true, null), (tracker.Game!.TeammateOnScreen, tracker.Game.TeammateCounters));
-        Assert.Empty(pins.Framed(tracker.Game, tracker.Cards));
+        Assert.Empty(pins.Flagged(tracker.Game, tracker.Cards));
 
         // What the log says meanwhile is still about you.
         tracker.Replay(Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 3));
@@ -405,7 +405,7 @@ public class RecruitTests
 
         Look(false);
         Assert.False(tracker.Game.TeammateOnScreen);
-        Assert.Equal([(0, true)], pins.Framed(tracker.Game, tracker.Cards));
+        Assert.Equal([(0, true)], pins.Flagged(tracker.Game, tracker.Cards));
 
         // A Combat brings your own board back, whatever you were looking at.
         Look(true);

@@ -83,7 +83,7 @@ sealed class OverlayWindow : Window
     {
         var panel = Panels.First(p => p.Name == name).Panel;
         root.Children.Remove(panel);
-        if (shown) root.Children.Insert(panel == Pinned ? 0 : root.Children.Count, panel); // the frames go under the other panels
+        if (shown) root.Children.Insert(panel == Pinned ? 0 : root.Children.Count, panel); // the flags go under the other panels
     }
 
     // Waits for the game window, and for the new one when the game restarts.
