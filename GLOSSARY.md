@@ -57,7 +57,7 @@ _Avoid_: Click, input, move
 _Avoid_: Speed, actions per minute of game
 
 **Counter**:
-A value your cards build up over a **Game**, such as the bonus of your Blood Gems or your free Refreshes, shown as it stood in the recruit turn.
+A value a player's cards build up over a **Game**, such as the bonus of their Blood Gems or their free Refreshes. It grows during a **Combat** too, but only by what lasts: a bonus that ends with the Combat is not part of it. In Duos your teammate has their own.
 _Avoid_: Buff tracker, stat, widget
 
 ## Minions
@@ -70,8 +70,24 @@ _Avoid_: Tavern, Bob's board, store
 The minions and **Tavern spells** the **Shop** can offer in a **Game**, picked by **Tier**, **Tribe** and **Keyword**.
 _Avoid_: Minion browser, card list, pool
 
+**Comp**:
+A plan for a strong board, usually around one **Tribe**: its **Core cards**, its **Support cards**, how to play it and when to commit to it.
+_Avoid_: Build, composition, strategy
+
+**Core card**:
+A card that a **Comp** is built around.
+_Avoid_: Key card
+
+**Support card**:
+A card that helps a **Comp** without being one of its **Core cards**.
+_Avoid_: Addon, enabler
+
+**Grade**:
+How strong a **Comp** is held to be, from S, the best, downwards.
+_Avoid_: Tier, rating, power level
+
 **Pinned card**:
-A card or **Tribe** you marked in the **Tier list**, so that the overlay tells you when the **Shop** offers it.
+A card you marked, on its own or through its **Tribe** or a **Comp**, so that the overlay frames it whenever the **Shop** offers it. Pins last until the **Game** ends.
 _Avoid_: Favourite, wish list
 
 **Tier**:

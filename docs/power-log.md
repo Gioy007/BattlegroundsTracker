@@ -96,7 +96,12 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
 - **Gold next turn:** the turn opens with `TEMP_RESOURCES` equal to `BACON_PLAYER_EXTRA_GOLD_NEXT_TURN`, plus what your Accord-o-Trons give, plus 3 for each Overconfidence after a win and 1 after a tie (all 19 turns with any of them in six logs).
   - A magnetized Accord-o-Tron is the enchantment `BG26_147e` on its host, its Gold in `TAG_SCRIPT_DATA_NUM_1`. Overconfidence is `BG28_884e` on your Player.
 - **Opponent's Deity:** an opponent's size is set on the dummy player right after their `HERO_ENTITY`, before the first attack, and goes back to 0 when they leave.
-- **Duos:** during a Combat the client gives your Player the teammate's values, 0 for those they don't have, and puts yours back at its end.
+- **Counters in a Combat:** the client changes these values as it shows the Combat, while GameState has the ones you are left with about a second into it.
+  - A few bonuses end with the Combat, such as Frostwolf Fervor's on Tavern spells, and a value also falls when the minion behind it dies.
+  - So what lasts is the highest value the client has shown, capped by GameState's latest. In 231 real Combats that was the value of the next recruit turn every time, enchantments included (Undead grew in 10 of them, Automatons in 12).
+- **Duos:** while the teammate's board fights, the client gives your Player their values.
+  - Yours go to 0, `HERO_ENTITY` becomes the teammate's hero, and then their values come, one `TAG_CHANGE` each. On the way back `HERO_ENTITY` comes first: their values are still there for the next few lines.
+  - The hero's `PLAYER_ID`, against your `BACON_DUO_TEAMMATE_PLAYER_ID`, tells whose board it is. The client showed the teammate's in 158 of 186 real Duos Combats.
 
 ## Lobby tribes
 

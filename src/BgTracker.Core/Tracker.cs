@@ -115,7 +115,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
             gameHeader = newOddsEngine is null ? null : [];
-            shopCards.Clear(); counterTags.Clear(); boardsToShow.Clear(); combatOnScreen = false;
+            shopCards.Clear(); counterTags.Clear(); lasting.Clear(); nextTurn.Clear(); boardsToShow.Clear(); combatOnScreen = teammateOnScreen = false;
         }
         // Spectator markers, as in "================== Start Spectator Game ==================".
         else if (text.Contains("Begin Spectating") || text.Contains("Start Spectator")) spectating = true;
@@ -192,6 +192,9 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 UpdateLeaderboard();
                 break;
             case (_, "HERO_ENTITY", var hero) when boardsToShow.Remove(int.Parse(hero), out var seen): ShowOpponentBoard(seen.PlayerId, seen.Board); break;
+            case (var player, "HERO_ENTITY", var hero) when Player(dummy: false) is { } us && Get(Resolve(player)) == us:
+                teammateOnScreen = Get(int.Parse(hero)).Int("PLAYER_ID") is not 0 and var owner && owner == us.Int("BACON_DUO_TEAMMATE_PLAYER_ID");
+                break;
             case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
             case (var entity, var tag, var value): SeeCounterCard(Resolve(entity), tag, value); break;
         }

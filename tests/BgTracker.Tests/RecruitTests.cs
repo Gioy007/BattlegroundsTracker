@@ -208,5 +208,66 @@ public class RecruitTests
         Assert.Equal([new("Tavern spells", "+2/+0")], tracker.Game.Counters);
     }
 
+    // GameState goes through the whole Combat at once: the values you are left with are there before the client shows any of it.
+    static string Log(string entity, string tag, int value) => $"D 22:18:31.0 GameState.DebugPrintPower() - TAG_CHANGE Entity={entity} tag={tag} value={value}";
+
+    [Fact]
+    public void ABonusGrowsInACombatAsTheClientShowsIt()
+    {
+        var tracker = Replay(FirstTurn(), Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 1), Enchantment(70, "BG25_011pe", attached: 8, 6),
+            Client("Me#1234", "BACON_PLAYER_EXTRA_GOLD_NEXT_TURN", 1), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1),
+            Log("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 3), Log("70", "TAG_SCRIPT_DATA_NUM_1", 8));
+        Assert.Equal([new("Blood Gem", "+2/+1"), new("Undead", "+6/+0"), new("Gold next turn", "+1")], tracker.Game!.Counters);
+
+        tracker.Replay(Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 2), Client(Shown(70, "BG25_011pe"), "TAG_SCRIPT_DATA_NUM_1", 8),
+            Client("Me#1234", "BACON_PLAYER_EXTRA_GOLD_NEXT_TURN", 2));
+        Assert.Equal([new("Blood Gem", "+3/+1"), new("Undead", "+8/+0"), new("Gold next turn", "+1")], tracker.Game.Counters);
+
+        tracker.Replay(Client("GameEntity", "BACON_IN_COMBAT_PHASE", 0));
+        Assert.Equal([new("Blood Gem", "+3/+1"), new("Undead", "+8/+0"), new("Gold next turn", "+2")], tracker.Game.Counters);
+    }
+
+    [Fact]
+    public void ABonusThatEndsWithTheCombatNeverShows()
+    {
+        var tracker = Replay(FirstTurn(), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 7), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1),
+            Log("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 8), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 10));
+
+        Assert.Equal([new("Tavern spells", "+8/+0")], tracker.Game!.Counters);
+    }
+
+    [Fact]
+    public void ACounterDoesNotFallDuringACombat()
+    {
+        var tracker = Replay(FirstTurn(), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 7), Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1),
+            Log("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 7), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 4));
+
+        Assert.Equal([new("Tavern spells", "+7/+0")], tracker.Game!.Counters);
+    }
+
+    // The teammate's hero, player 4's, that the client puts on our side for their board.
+    static readonly string TeammatesHero = Card(200, "TB_BaconShop_HERO_01", player: 3, position: 0, type: "HERO") + """
+
+        D 22:18:30.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=200 tag=PLAYER_ID value=4
+        D 22:18:30.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=Me#1234 tag=BACON_DUO_TEAMMATE_PLAYER_ID value=4
+        """;
+
+    [Fact]
+    public void YourCountersHoldStillWhileYourTeammatesBoardFights()
+    {
+        // As in the real logs: our values go to 0, the teammate's come after their hero, and stay a moment after ours is back.
+        var tracker = Replay(FirstTurn("GT_BATTLEGROUNDS_DUO"), TeammatesHero, Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 3),
+            Client("GameEntity", "BACON_IN_COMBAT_PHASE", 1), Log("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 5),
+            Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 0), Client("Me#1234", "HERO_ENTITY", 200), Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 9),
+            Enchantment(80, "BG25_011pe", attached: 8, 50));
+        Assert.Equal([new("Tavern spells", "+3/+0")], tracker.Game!.Counters);
+
+        tracker.Replay(Client("Me#1234", "HERO_ENTITY", 20), Zone(80, "REMOVEDFROMGAME"), Client("Me#1234", "BACON_BLOODGEMBUFFATKVALUE", 0));
+        Assert.Equal([new("Tavern spells", "+3/+0")], tracker.Game.Counters);
+
+        tracker.Replay(Client("Me#1234", "TAVERN_SPELL_ATTACK_INCREASE", 4));
+        Assert.Equal([new("Tavern spells", "+4/+0")], tracker.Game.Counters);
+    }
+
     static Tracker Replay(params string[] excerpts) => new Tracker(CardsFixture, launchStart: new(2026, 12, 13, 22, 0, 0)).Replay(excerpts);
 }
