@@ -35,27 +35,27 @@ sealed class TurnPanel : StackPanel
     void Fill(Mode mode, int turn, int? apm, SavedGames games, (int? Start, int? Now) rating)
     {
         Children.Clear();
-        var title = turn == 0 ? Look.Figure($"{mode}", 40, Look.OnBright)
-            : (FrameworkElement)Look.SideBySide(8, Look.Text("Turn", 28, Look.OnBright, FontWeights.Bold), Look.Figure($"{turn}", 56, Look.OnBright));
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Height = 58, Children = { new Cut(0, 16) { Width = 150, Background = Look.Gold, Padding = new Thickness(14, 0, 0, 0), Child = title } } };
+        var title = turn == 0 ? Look.Figure($"{mode}", 25, Look.OnBright)
+            : (FrameworkElement)Look.SideBySide(5, Look.Text("Turn", 18, Look.OnBright, FontWeights.Bold), Look.Figure($"{turn}", 34, Look.OnBright));
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Height = 36, Children = { new Cut(0, 10) { Width = 94, Background = Look.Gold, Padding = new Thickness(9, 0, 0, 0), Child = title } } };
         if (apm is not null)
-            top.Children.Add(new Cut(16, 16)
+            top.Children.Add(new Cut(10, 10)
             {
-                Width = 98, Margin = new Thickness(-12, 0, 0, 0), Background = Look.Night,
-                Child = Look.SideBySide(5, Look.Symbol(Look.Bolt, 14, Look.Gold), Look.Text($"{apm} APM", 19)).Centered(),
+                Width = 72, Margin = new Thickness(-7, 0, 0, 0), Background = Look.Night,
+                Child = Look.SideBySide(4, Look.Symbol(Look.Bolt, 11, Look.Gold), Look.Text($"{apm} APM", 14)).Centered(),
             });
         Children.Add(top);
         if (rating.Now is { } now)
-            Children.Add(new Cut(0, 11)
+            Children.Add(new Cut(0, 7)
             {
-                Width = 222, Height = 38, Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(14, 0, 20, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
-                Child = Look.Ends(Look.SideBySide(8, Look.Symbol(Look.Trophy, 16, Look.Gold), Look.Text("Rating", 19), Look.Figure($"{now}", 27)), Look.Change(now == rating.Start ? null : now - rating.Start, 23)),
+                Width = 150, Height = 25, Margin = new Thickness(0, 3, 0, 0), Padding = new Thickness(9, 0, 13, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
+                Child = Look.Ends(Look.SideBySide(5, Look.Symbol(Look.Trophy, 12, Look.Gold), Look.Text("Rating", 14), Look.Figure($"{now}", 19)), Look.Change(now == rating.Start ? null : now - rating.Start, 16)),
             });
-        var places = new StackPanel { Orientation = Orientation.Horizontal, Height = 30, Margin = new Thickness(0, 4, 0, 0) };
+        var places = new StackPanel { Orientation = Orientation.Horizontal, Height = 20, Margin = new Thickness(0, 3, 0, 0) };
         foreach (var game in games.Session.Where(g => g.Mode == mode).Take(Placements).Reverse())
         {
-            var place = Look.Placement(game, places.Children.Count == 0 ? 0 : 8, 8, 22);
-            (place.Width, place.Margin) = (38, new Thickness(places.Children.Count == 0 ? 0 : -5, 0, 0, 0));
+            var place = Look.Placement(game, places.Children.Count == 0 ? 0 : 5, 5, 15);
+            (place.Width, place.Margin) = (25, new Thickness(places.Children.Count == 0 ? 0 : -3, 0, 0, 0));
             places.Children.Add(place);
         }
         if (places.Children.Count > 0) Children.Add(places);

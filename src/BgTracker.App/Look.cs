@@ -20,8 +20,8 @@ static class Look
     // Windows' own symbols: its icon font, which Windows 10 has under the second name, and an older font for what that one lacks.
     static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets"), Emblems = new("Segoe UI Symbol");
 
-    public const string Bolt = "\uE945", Star = "\uE735", Pin = "\uE841", PinOff = "\uE718", Filter = "\uE71C", Eye = "\uE890", Past = "\uE81C", Warning = "\uE7BA", Outside = "\uE8A7", Back = "\uE72B",
-        Trophy = "\U0001F3C6", Skull = "\U0001F480";
+    public const string Bolt = "\uE945", Star = "\uE735", Pin = "\uE841", PinOff = "\uE718", Eye = "\uE890", Past = "\uE81C", Warning = "\uE7BA", Outside = "\uE8A7", Back = "\uE72B",
+        Up = "\uE70E", Down = "\uE70D", Trophy = "\U0001F3C6", Skull = "\U0001F480";
 
     public static SolidColorBrush Of(uint argb)
     {
@@ -53,7 +53,7 @@ static class Look
     public static TextBlock Symbol(Mode mode, double size, Brush color) => Symbol(mode == Mode.Duos ? "\uE716" : "\uE77B", size, color);
 
     /// <summary>A coin, after what a card costs: at this size a card's picture of one is a blot.</summary>
-    public static Ellipse Coin() => new() { Width = 10, Height = 10, Fill = Gold, Stroke = Of(0xFFB37A1E), StrokeThickness = 1.5 };
+    public static Ellipse Coin() => new() { Width = 8, Height = 8, Fill = Gold, Stroke = Of(0xFFB37A1E), StrokeThickness = 1.2 };
 
     /// <summary>Elements side by side with a gap between them, such as an icon and its name; null for one that isn't there.</summary>
     public static StackPanel SideBySide(double gap, params FrameworkElement?[] parts)

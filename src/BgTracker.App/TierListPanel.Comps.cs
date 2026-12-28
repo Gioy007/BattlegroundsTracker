@@ -7,7 +7,7 @@ namespace BgTracker;
 // The Comps, which open in the place of the Tier list's cards: the list of those you can go for, or one with its cards and how to play it.
 sealed partial class TierListPanel
 {
-    const double CompHeight = 44;
+    const double CompHeight = 34;
 
     (Comps? Comps, Cards Cards, DateTime Asked)? loaded;
     bool showingComps;
@@ -45,9 +45,9 @@ sealed partial class TierListPanel
     {
         AskForComps();
         var comps = loaded?.Comps;
-        var source = new StackPanel { Children = { Look.SideBySide(7, Look.Text("Open on HSReplay", 17, weight: FontWeights.SemiBold), Look.Symbol(Look.Outside, 13, Look.Gold)) } };
-        if (comps is not null) source.Children.Add(Look.Text($"By {comps.Authors}, {comps.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}", 15, Look.Muted));
-        main.Children.Add(Button(new Border { Margin = new Thickness(0, 3, 0, 1), Padding = new Thickness(9, 4, 9, 5), Background = Look.Night, Child = source },
+        var source = new StackPanel { Children = { Look.SideBySide(6, Look.Text("Open on HSReplay", 14.5, weight: FontWeights.SemiBold), Look.Symbol(Look.Outside, 11, Look.Gold)) } };
+        if (comps is not null) source.Children.Add(Look.Text($"By {comps.Authors}, {comps.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}", 13, Look.Muted));
+        main.Children.Add(Button(new Border { Margin = new Thickness(0, 3, 0, 1), Padding = new Thickness(7, 3, 7, 4), Background = Look.Night, Child = source },
             () => Process.Start(new ProcessStartInfo(Comps.Page) { UseShellExecute = true })));
         if (comps is null)
         {
@@ -70,15 +70,15 @@ sealed partial class TierListPanel
 
     FrameworkElement CompRow(Comp comp)
     {
-        var grade = new Cut(0, 9) { Width = 38, Background = Look.Gold, Child = Look.Figure(comp.Grade, 28, Look.OnBright).Centered() };
-        var picture = Art.Slice(comp.CoreCards.FirstOrDefault()?.Id, 58, CompHeight, 9, 9);
-        picture.Margin = new Thickness(-6, 0, 0, 0);
+        var grade = new Cut(0, 7) { Width = 28, Background = Look.Gold, Child = Look.Figure(comp.Grade, 20, Look.OnBright).Centered() };
+        var picture = Art.Slice(comp.CoreCards.FirstOrDefault()?.Id, 42, CompHeight, 7, 7);
+        picture.Margin = new Thickness(-4.5, 0, 0, 0);
         var texts = new StackPanel
         {
-            Margin = new Thickness(5, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center,
-            Children = { Look.Text(ShortName(comp), 17, weight: FontWeights.SemiBold), Look.Text(About(comp), 15, Look.Muted) },
+            Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
+            Children = { Look.Text(ShortName(comp), 14, weight: FontWeights.SemiBold), Look.Text(About(comp), 12.5, Look.Muted) },
         };
-        var pin = Pins.Contains(comp) ? Look.Symbol(Look.Pin, 14, Look.Gold) : new();
+        var pin = Pins.Contains(comp) ? Look.Symbol(Look.Pin, 12, Look.Gold) : new();
         pin.Margin = new Thickness(0, 0, Pins.Contains(comp) ? 7 : 0, 0);
         DockPanel.SetDock(pin, Dock.Right);
         return Button(new Border { Height = CompHeight, Margin = new Thickness(0, Gap, 0, 0), Background = Look.Deep, Child = new DockPanel { Children = { grade, picture, pin, texts } } },
@@ -87,10 +87,10 @@ sealed partial class TierListPanel
 
     void FillComp(Comp comp)
     {
-        var name = Look.Text(comp.Name, 18, weight: FontWeights.Bold);
+        var name = Look.Text(comp.Name, 14.5, weight: FontWeights.Bold);
         (name.TextWrapping, name.TextTrimming) = (TextWrapping.Wrap, TextTrimming.None);
-        var back = new DockPanel { Children = { Look.Symbol(Look.Back, 15, Look.Gold), new StackPanel { Margin = new Thickness(9, 5, 24, 6), Children = { name, Look.Text($"Grade {comp.Grade}, {About(comp)}", 15) } } } };
-        back.Margin = new Thickness(9, 0, 9, 0);
+        var back = new DockPanel { Children = { Look.Symbol(Look.Back, 12, Look.Gold), new StackPanel { Margin = new Thickness(7, 4, 18, 4), Children = { name, Look.Text($"Grade {comp.Grade}, {About(comp)}", 13) } } } };
+        back.Margin = new Thickness(7, 0, 7, 0);
         main.Children.Add(Button(new Grid
         {
             Margin = new Thickness(0, 2, 0, 0), Background = Look.Raised, Children = { back, PinButton(Pins.Contains(comp), () => Pins.Toggle(comp)) },
@@ -101,7 +101,7 @@ sealed partial class TierListPanel
         foreach (var (heading, text) in new[] { ("How to play", comp.HowToPlay), ("When to commit", comp.WhenToCommit) })
         {
             if (text.Length == 0) continue;
-            column.Children.Add(Heading(Look.Text(heading, 20, Look.OnBright, FontWeights.Bold), Look.Muted));
+            column.Children.Add(Heading(Look.Text(heading, 15.5, Look.OnBright, FontWeights.Bold), Look.Muted));
             column.Children.Add(Note(text));
         }
     }
