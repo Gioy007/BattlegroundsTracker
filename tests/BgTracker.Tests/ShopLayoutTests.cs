@@ -17,6 +17,21 @@ public class ShopLayoutTests
         Assert.InRange(top + height, 492, 503);
     }
 
+    // Measured on the client, build 258741, in a window of 1922 by 1050: three minions and a Tavern spell, whose bodies go from 323 down to 467.
+    [Theory]
+    [InlineData(0, 759)]
+    [InlineData(1, 894)]
+    [InlineData(2, 1029)]
+    [InlineData(3, 1163)]
+    public void ACardIsFramedWhereTheClientDrawsIt(int index, double centre)
+    {
+        var (left, top, width, height) = ShopLayout.Card(index, 4, 1922, 1050);
+
+        Assert.InRange(left + width / 2, centre - 2, centre + 2);
+        Assert.InRange(top + height / 2, 393, 397);
+        Assert.True(top < 323 && top + height > 467);
+    }
+
     [Theory]
     [InlineData(1920, 1080)]
     [InlineData(2560, 1440)]
