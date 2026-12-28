@@ -149,9 +149,11 @@ Recruit time runs from GameState `TURN=1`, or from PowerTaskList `BACON_IN_COMBA
 
 ## Memory (read-only, UnitySpy at 71d31783)
 
-None of these reads has been confirmed against the live client yet. The paths follow Firestone's readers.
+The paths follow Firestone's readers. The Rating, before and after a Game, and whose board is on screen are confirmed against the live client (build 258741, 28 Dec 2026). The Lobby tribes aren't yet.
 
 - **Lobby tribes:** `GameState.s_instance.m_availableRacesInBattlegroundsExcludingAmalgam`, a `List<int>` of TAG_RACE ids. `Tribes.ByRaceId` names them.
-- **Whose board is on screen** in a Duos recruit turn: `TeammateBoardViewer.s_instance.m_viewingTeammate`, true while you look at your teammate's. The name comes from the class library of build 258741.
+- **Whose board is on screen** in a Duos recruit turn: `TeammateBoardViewer.s_instance.m_viewingTeammate`, true while you look at your teammate's.
+  - In a real Duos Game it was true 20 times, for 0.2 to 29 seconds, and 17 of them began and ended within one recruit turn.
+  - The client sets it back to false itself, within 0.6 seconds of the recruit turn's end.
 - **Rating:** `NetCache` → `m_netCache.valueSlots`, in `<Rating>k__BackingField` and `<DuosRating>k__BackingField`.
 - **Rating after a Game:** `GameState.s_instance.m_gameEntity.<RatingChangeData>k__BackingField._NewRating`. The tracker tries up to 10 times, 1.5 s apart.
