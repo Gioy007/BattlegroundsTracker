@@ -9,6 +9,7 @@ namespace BgTracker;
 /// The Tier list, in the right margin: buttons pick a Tier, a Tribe and a Keyword, or the Comps, and the cards the shop can offer open under them,
 /// in more columns towards the board when one is not enough. Resting on a card shows it whole with its Golden version; clicking it pins it,
 /// and clicking the pin of a Tribe or of an open Comp, or a Tribe's heading, pins that. It shows in a Game and between Games, never in Hearthstone's other modes.
+/// What is open folds away during a Combat, and the buttons stay.
 /// </summary>
 sealed partial class TierListPanel : StackPanel
 {
@@ -31,17 +32,24 @@ sealed partial class TierListPanel : StackPanel
     int? tier;
     string? group, keyword;
     Menu open;
+    (int?, string?, string?, Menu, bool, int?) folded; // what was open when the Combat on screen started
     bool spellsOpen;
     int? spells; // how many Tavern spells the list has, when they fold under their heading
     readonly List<(Card Card, FrameworkElement Row)> listed = [];
     (Card Card, FrameworkElement Row)? hovered;
-    (Game?, IReadOnlyList<string>?, Cards, bool) shown; // what Follow last sent, on the follower's thread
+    (Game?, IReadOnlyList<string>?, Cards, bool, bool) shown; // what Follow last sent, on the follower's thread
 
     // How high a column can be: in a Game it ends above the Suggested Comps.
     double Room => OverlayWindow.BaselineHeight - Top - (game is null ? 12 : SuggestedCompsPanel.Above + 6);
 
     // What is open under the buttons to pick from.
     enum Menu { None, Tribes, Keywords }
+
+    (int?, string?, string?, Menu, bool, int?) Opened
+    {
+        get => (tier, group, keyword, open, showingComps, openComp);
+        set => (tier, group, keyword, open, showingComps, openComp) = value;
+    }
 
     /// <summary>The Pinned cards, which you pin here.</summary>
     public Pins Pins { get; } = new();
@@ -64,12 +72,16 @@ sealed partial class TierListPanel : StackPanel
     {
         var game = tracker.GameOnScreen;
         var visible = (game is not null || !tracker.InAnyGame) && cards != Cards.None;
-        var now = (game, game?.LobbyTribes, cards, visible);
+        var inCombat = game is { InCombat: true };
+        var now = (game, game?.LobbyTribes, cards, visible, inCombat);
         if (now == shown) return;
+        var turned = inCombat != shown.Item5;
         shown = now;
         Dispatcher.InvokeAsync(() =>
         {
-            if (this.game != game) (tier, group, keyword, open, spellsOpen, showingComps, openComp) = (null, null, null, Menu.None, false, false, null);
+            if (this.game != game) (Opened, folded, spellsOpen) = (default, default, false);
+            if (turned && inCombat) (folded, Opened) = (Opened, default);
+            else if (turned && Opened == default) Opened = folded; // unless you have opened something else during the Combat
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Pins.Follow(game);
@@ -92,6 +104,7 @@ sealed partial class TierListPanel : StackPanel
         // A Tribe picked before the Lobby tribes were known may not be one of them.
         if (group is not null && !cards.TierListGroups(game).Contains(group)) group = null;
         if (tier is not null || group is not null || keyword is not null) showingComps = false;
+        if (!showingComps) openComp = null;
         ShowPreview();
         FillButtons();
         columns.Children.Clear();
