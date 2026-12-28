@@ -54,6 +54,18 @@ static class Program
             (settings = settings with { StartWithWindows = start.Checked }).Save(Settings.DefaultPath);
         };
         tray.ContextMenuStrip.Items.Add(start);
+        // What a game update keeps the tracker from reading: only the menu says it, until a read works again, also after Hearthstone restarts.
+        var unreadable = tray.ContextMenuStrip.Items.Add("");
+        (unreadable.Enabled, unreadable.Available) = (false, false);
+        var (ratingWorks, lobbyTribesWork) = (true, true);
+        void SeeMemory(Tracker tracker)
+        {
+            var before = (ratingWorks, lobbyTribesWork);
+            (ratingWorks, lobbyTribesWork) = (tracker.RatingWorks ?? ratingWorks, tracker.LobbyTribesWork ?? lobbyTribesWork);
+            if ((ratingWorks, lobbyTribesWork) == before) return;
+            var what = string.Join(" and ", new[] { ratingWorks ? null : "your Rating", lobbyTribesWork ? null : "the Lobby tribes" }.OfType<string>());
+            app.Dispatcher.InvokeAsync(() => (unreadable.Text, unreadable.Available) = ($"Can't read {what} from the game", what.Length > 0));
+        }
         tray.ContextMenuStrip.Items.Add($"Version {Updater.Running.ToString(3)}").Enabled = false;
         tray.ContextMenuStrip.Items.Add("Exit", null, (_, _) => app.Shutdown());
 
@@ -79,6 +91,7 @@ static class Program
             {
                 tracker.Feed(line);
                 show(tracker);
+                SeeMemory(tracker);
             }, launchOver: () => Replace(new()), between: () =>
             {
                 // Here the log has been read to its end, so the tracker knows whether a game is on.

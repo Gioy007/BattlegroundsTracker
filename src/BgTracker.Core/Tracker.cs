@@ -28,6 +28,12 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     // scene changes in LoadingScreen.log when the turn panel stays up in the menus. No real log has it: PowerLog.Follow covers closing Hearthstone.
     public bool InAnyGame { get; private set; }
 
+    /// <summary>Whether the latest read of your new Rating as a Game ended worked; null before one tells. A game update can break it.</summary>
+    public bool? RatingWorks { get; private set; }
+
+    /// <summary>Whether the latest read of the Lobby tribes worked; null before one tells. A game update can break it.</summary>
+    public bool? LobbyTribesWork { get; private set; }
+
     /// <summary>The card data.</summary>
     public Cards Cards { get; private set; } = Cards.None;
     int build;
@@ -48,7 +54,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     readonly Dictionary<int, Entity> entities = [];
     readonly Dictionary<int, string> playerNames = []; // PlayerID -> name
     int gameEntity, currentEntity, clientEntity, ourHero;
-    bool inGame, spectating, ratingBeforeRead;
+    bool inGame, spectating, rated, ratingBeforeRead;
     bool boardUnknown; // memory hasn't told whose board is on screen in this recruit turn
     bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
     readonly Dictionary<int, (int PlayerId, LastSeenBoard Board)> boardsToShow = []; // by the hero whose entrance the client has still to show
@@ -102,6 +108,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             {
                 inGame = text.StartsWith("GameType=GT_BATTLEGROUNDS");
                 if (inGame) Game = new(text.Contains("_DUO") ? Mode.Duos : Mode.Solo);
+                rated = text is "GameType=GT_BATTLEGROUNDS" or "GameType=GT_BATTLEGROUNDS_DUO"; // not one against friends or the computer
                 (ratingBeforeRead, lobbyTribesRead, lobbyTribesFromMemory) = (false, false, false);
             }
             else if (PlayerNameRx().Match(text) is { Success: true } p)
@@ -252,6 +259,9 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     // Memory shows only the present, so it is read for live lines only, not for the log's past.
     T? ReadMemory<T>(Func<IMemoryReader, T> read) => now < liveFrom ? default : IMemoryReader.TryRead(memory, read);
 
+    // A read that fails in a Game of ours, seen live from its start, tells that memory can't be read: in any other it may just come too late.
+    bool MemoryShouldWork => memory is not null && !spectating && gameStart >= liveFrom;
+
     bool InCombat() => inGame && Get(gameEntity).Int("BACON_IN_COMBAT_PHASE") == 1;
 
     // Records the board of the opponent in the current Combat, once per Combat, as it entered: before Start of Combat effects and attacks.
@@ -309,6 +319,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
                 Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
                 if (Player(dummy: false) is { } us) Game.Board = Minions(us);
+                if (Game.Combat.Turn == 1) CheckLobbyTribes();
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {
@@ -317,8 +328,13 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 inGame = false;
                 // Saved only when seen from hero pick to end, and played by us.
                 if (gamesDir != null && !spectating && Game.Hero is { } hero && Get(gameEntity).Tag("GAME_SEED") is { Length: > 0 } seed)
+                {
+                    var ratingAfter = ReadMemory(r => r.ReadRatingAfterGame());
+                    if (ratingAfter is not null) RatingWorks = true;
+                    else if (rated && MemoryShouldWork) RatingWorks = false;
                     History.Save(gamesDir, new(seed, Game.Mode, gameStart, now, build, hero, Game.Placement.Value, Game.Tier, Game.Triples, Game.Apm,
-                        Game.RatingBefore, ReadMemory(r => r.ReadRatingAfterGame()), Game.Board));
+                        Game.RatingBefore, ratingAfter, Game.Board));
+                }
             }
         }
         // The first HERO_ENTITY change is the pick; later ones are temporary combat copies (e.g. the Duos teammate).

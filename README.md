@@ -20,7 +20,7 @@ The tracker has no window: right-click its star next to the clock to hide panels
 
 ## What it does on your PC
 
-- It reads the log that Hearthstone writes, and your Rating, the lobby's Tribes and, in Duos, whose board you are looking at from the game's memory. It only reads: it never changes the game or plays for you.
+- It reads the log that Hearthstone writes, and your Rating, the lobby's Tribes and, in Duos, whose board you are looking at from the game's memory. It only reads: it never changes the game or plays for you. When a Hearthstone update keeps it from reading your Rating or the Tribes, the star's menu says so.
 - The installer turns that log on in two settings files, `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` and `client.config` in Hearthstone's folder. They stay after you uninstall. You can untick this step if another deck tracker has already done it.
 - It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com) and, when a Game starts or you open the Comps, the guides from HSReplay, at most once a day. Once an hour it asks GitHub whether there is a new release of the tracker. It sends nothing about you or your Games.
 - Your finished Games are saved in `%LOCALAPPDATA%\BattlegroundsTracker\games`.
