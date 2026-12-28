@@ -7,8 +7,14 @@ public class CombatOddsTextTests
     [InlineData(Mode.Duos, "Knocks your team out 8%   Knocks opponents out 12%")]
     public void OddsShowAsWholePercentages(Mode mode, string knockOuts)
     {
-        Assert.Equal($"Win 60%   Tie 10%   Loss 30%\n{knockOuts}",
-            CombatOddsText.Of(new CombatOdds.Odds(Win: 60.33, Tie: 9.87, Loss: 29.8, KnocksOut: 12.4, KnockedOut: 7.6, Simulations: 10_000), mode));
+        Assert.Equal($"Win 60%   Tie 10%   Loss 30%, up to 15 damage\n{knockOuts}",
+            CombatOddsText.Of(new CombatOdds.Odds(Win: 60.33, Tie: 9.87, Loss: 29.8, KnocksOut: 12.4, KnockedOut: 7.6, Simulations: 10_000, WorstLoss: 15), mode));
+    }
+
+    [Fact]
+    public void WithoutALossThereIsNoDamage()
+    {
+        Assert.StartsWith("Win 100%   Tie 0%   Loss 0%\n", CombatOddsText.Of(new CombatOdds.Odds(Win: 100, Tie: 0, Loss: 0, KnocksOut: 0, KnockedOut: 0, Simulations: 1)));
     }
 
     [Fact]

@@ -220,6 +220,12 @@ static class CombatOddsLog
         D 22:18:46.5 GameState.DebugPrintPower() -     TAG_CHANGE Entity=Me#1234 tag=HERO_ENTITY value=83
         """;
 
+    /// <summary>The most damage a Combat can do to a hero; 0 for no cap, as the Lobby has it.</summary>
+    public static string DamageCap(int cap) => cap == 0 ? "" : $"""
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_COMBAT_DAMAGE_CAP value={cap}
+        D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_COMBAT_DAMAGE_CAP_ENABLED value=1
+        """;
+
     /// <summary>The first attack of a Combat, by minion 21 unless told otherwise.</summary>
     public static string FirstAttack(int turn = 1, int attacker = 21) => $"""
         D 22:{17 + turn}:46.5 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity={attacker} EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1

@@ -64,6 +64,8 @@ struct Estimate {
     knocks_out: u32,
     /// Losses that knock us out.
     knocked_out: u32,
+    /// The most damage that one of the losses does; 0 without any.
+    worst_loss: u16,
     /// The Combat drew no randomness, so its single simulation is certain.
     exact: bool,
     /// What cinder can't model in the Combat.
@@ -346,6 +348,7 @@ fn estimate_combat<E: Display + Send>(
         losses: simulation.losses,
         knocks_out: simulation.lethal,
         knocked_out: simulation.death,
+        worst_loss: simulation.worst_loss_damage.map_or(0, i16::unsigned_abs),
         exact: simulation.exact,
         unsupported: combats
             .iter()

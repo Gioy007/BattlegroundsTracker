@@ -171,17 +171,19 @@ public class CinderEngineDuosTests
     }
 
     [Theory]
-    [InlineData(23, true)]
-    [InlineData(24, false)]
-    public void AReserveBoardThatNeverEntersAddsTheDamageOfTheMinionsThatFit(int health, bool knockedOut)
+    [InlineData(23, 0, 23)]
+    [InlineData(24, 0, 23)]
+    [InlineData(23, 15, 15)] // the game's cap on damage
+    public void AReserveBoardThatNeverEntersAddsTheDamageOfTheMinionsThatFit(int health, int cap, int damage)
     {
         // Six minions survive, so only the leftmost of the Reserve board's three has room.
         // 23 damage: the hero's Tier 2, the six of Tier 3, and one more of Tier 3. The other two are of Tier 6.
         var estimate = EstimateOf(health, DuosCombatStart([Plain(1, 1)], [], [.. Enumerable.Repeat(Plain(10, 10), 6)],
-            [Plain(1, 1), new("BG22_402", 1, 1), new("BG22_402", 1, 1)]), FirstAttack(attacker: 301));
+            [Plain(1, 1), new("BG22_402", 1, 1), new("BG22_402", 1, 1)]), DamageCap(cap), FirstAttack(attacker: 301));
 
         Assert.Equal(estimate.Completed, estimate.Losses);
-        Assert.Equal(knockedOut ? estimate.Completed : 0, estimate.KnockedOut);
+        Assert.Equal(damage, estimate.WorstLoss);
+        Assert.Equal(damage >= health ? estimate.Completed : 0, estimate.KnockedOut);
     }
 
     [Fact]

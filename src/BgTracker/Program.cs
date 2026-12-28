@@ -88,8 +88,8 @@ void CheckOdds(string[] logs)
     {
         null => "unknown",
         { Damage: 0 } => "tie",
-        { Damage: > 0 } => "win" + (result.LoserKnockedOut ? ", opponent knocked out" : ""),
-        _ => "loss" + (result.LoserKnockedOut ? ", you are knocked out" : ""),
+        { Damage: > 0 } => $"win, {result.Damage} damage" + (result.LoserKnockedOut ? ", opponent knocked out" : ""),
+        _ => $"loss, {-result.Damage} damage" + (result.LoserKnockedOut ? ", you are knocked out" : ""),
     };
 
     static void PrintScore(string outcome, OddsScore score)

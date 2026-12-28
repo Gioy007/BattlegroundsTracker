@@ -6,7 +6,7 @@ namespace BgTracker;
 /// <summary>
 /// The Combat odds of the latest Combat, or why there are none, at the top centre: from the Combat's first estimate until the next one starts
 /// or the client has shown the Game's end. They read like a match's score between your hero and the opponent's, in Duos for the two teams;
-/// under it a bar splits the outcomes, with the knock-outs at its two ends.
+/// under it a bar splits the outcomes, with the knock-outs at its two ends, and on the side of the loss the most damage it can do.
 /// </summary>
 sealed class CombatOddsPanel : Border
 {
@@ -96,6 +96,7 @@ sealed class CombatOddsPanel : Border
         }
 
         // The skulls have the colours of the bar's two ends, and stand under the side that knocks out; none without a chance of it.
+        var (loses, dies) = (odds.Loss >= 0.5, odds.KnockedOut >= 0.5);
         var knocksOut = new Cut(0, 6)
         {
             Height = 20, Padding = new Thickness(8, 0, 14, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
@@ -105,8 +106,9 @@ sealed class CombatOddsPanel : Border
         var knockedOut = new Cut(6, 0)
         {
             Height = 20, Padding = new Thickness(14, 0, 8, 0), Background = Look.Night,
-            Visibility = odds.KnockedOut < 0.5 ? Visibility.Hidden : Visibility.Visible,
-            Child = Look.SideBySide(5, Look.Text($"{odds.KnockedOut:0}%", 14, weight: FontWeights.SemiBold), Look.Symbol(Look.Skull, 12, Look.BadStrong)),
+            Visibility = loses ? Visibility.Visible : Visibility.Hidden,
+            Child = Look.SideBySide(10, Look.Text($"Up to {odds.WorstLoss} damage", 14),
+                dies ? Look.SideBySide(5, Look.Text($"{odds.KnockedOut:0}%", 14, weight: FontWeights.SemiBold), Look.Symbol(Look.Skull, 12, Look.BadStrong)) : null),
         };
         return new() { Width = 360, Children = { score, bar, Look.Ends(knocksOut, knockedOut) } };
     }

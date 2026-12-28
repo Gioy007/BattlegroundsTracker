@@ -2,7 +2,7 @@
 
 An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws over the game:
 
-- **Combat odds:** your chances, or your team's, to win, tie or lose each Combat, and to knock out or be knocked out, once the Combat has started.
+- **Combat odds:** your chances, or your team's, to win, tie or lose each Combat, and to knock out or be knocked out, and the most damage a loss can do, once the Combat has started.
 - **Tier list:** the minions and Tavern spells of this Game, by Tier, Tribe and keyword. Pin the cards, the Tribes or the Comps you look for, and the overlay puts a flag with a pin on them in the shop until the Game ends. An open list folds away during a Combat and comes back with the shop.
 - **Comps:** those you can go for in this lobby, with their Core cards, their Support cards, how to play them and when to commit. They are [HSReplay's comp guides](https://hsreplay.net/battlegrounds/comps/).
 - **Suggested Comps:** while you buy, up to three Comps that the cards on your board and in your hand are closest to, taking turns in the bottom right corner. The cards you have are in colour, the ones to look for are dimmed. Click one to pin it.

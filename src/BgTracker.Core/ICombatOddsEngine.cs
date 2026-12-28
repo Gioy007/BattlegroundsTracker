@@ -27,8 +27,9 @@ public interface ICombatOddsEngine
 /// <param name="Exact">The Combat involves no randomness: its single simulation is certain.</param>
 /// <param name="Unsupported">What the engine can't model in the Combat.</param>
 /// <param name="Absent">Cards the engine's card data doesn't have.</param>
+/// <param name="WorstLoss">The most damage that one of the losses does, to you or in Duos to your team; 0 without any.</param>
 public sealed record CombatEstimate(int Completed, int Wins, int Ties, int Losses, int KnocksOut, int KnockedOut, bool Exact,
-    IReadOnlyList<BlamedCard> Unsupported, IReadOnlyList<BlamedCard> Absent);
+    IReadOnlyList<BlamedCard> Unsupported, IReadOnlyList<BlamedCard> Absent, int WorstLoss = 0);
 
 /// <summary>A card that keeps a Combat from being simulated right.</summary>
 /// <param name="Name">Its card ID when it has no name; an enchantment without one goes by the minion that carries it or the card that made it.</param>
