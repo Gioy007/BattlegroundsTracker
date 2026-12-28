@@ -1946,6 +1946,9 @@ impl Board {
                             }
                         }
                     }
+                    Some(OnRebornEffect::BuffSelf { attack, health }) => {
+                        self.grant_stats(index, i32::from(attack), i32::from(health), templates);
+                    }
                     None => {}
                 }
             }
@@ -2264,6 +2267,17 @@ impl Board {
                     return Some(false);
                 }
                 let mut unit = self.side_pool[usize::from(self.saved_slots[idx])];
+                unit.queue_attacks(1, issued);
+                Some(self.insert(self.len(), unit, pools).is_some())
+            }
+            SpaceSummon::LockAndLoadUnknown => {
+                // shortcut: any minion of the Tavern up to the player's Tier, and as it is there. Weigh them, when these odds prove off.
+                let Some(unit) =
+                    pick_pool_unit(pools.shop, |unit| unit.tier() <= self.tier, random)
+                else {
+                    return Some(false);
+                };
+                let mut unit = self.prepare_pool_unit(unit, pools.templates);
                 unit.queue_attacks(1, issued);
                 Some(self.insert(self.len(), unit, pools).is_some())
             }
@@ -3355,10 +3369,19 @@ impl Board {
                 {
                     for o_idx in 0..opposing.len() {
                         if !opposing.slots[o_idx].is_dead()
-                            && let Some(OnFriendlyKillEffect::BuffSelfHealth { health }) =
+                            && let Some(effect) =
                                 opposing.slots[o_idx].tpl(templates).on_friendly_kill
                         {
-                            opposing.grant_stats(o_idx, 0, i32::from(health), templates);
+                            let (attack, health) = match effect {
+                                OnFriendlyKillEffect::BuffSelfHealth { health } => (0, health),
+                                OnFriendlyKillEffect::BuffSelfAttack { attack } => (attack, 0),
+                            };
+                            opposing.grant_stats(
+                                o_idx,
+                                i32::from(attack),
+                                i32::from(health),
+                                templates,
+                            );
                         }
                     }
                 }
@@ -4713,6 +4736,17 @@ impl Board {
                     i32::from(health).saturating_add(extra_hp),
                     templates,
                 );
+            }
+            FriendlyDeathrattle::BuffLeftmostMinion { attack, health } => {
+                let mut minions = self.slots[..self.len()].iter();
+                if let Some(leftmost) = minions.position(|unit| !unit.is_dead()) {
+                    self.grant_stats(
+                        leftmost,
+                        i32::from(attack),
+                        i32::from(health),
+                        templates,
+                    );
+                }
             }
             FriendlyDeathrattle::FlourishingFrostling => {
                 let token = self.make_flourishing_frostling();
@@ -6087,6 +6121,9 @@ impl Combat {
                     .iter()
                     .flatten()
                     .any(|s| matches!(s, CombatSecret::Effigy))
+                || board
+                    .space_queue
+                    .contains(&Some(SpaceSummon::LockAndLoadUnknown))
                 || board.slots[..board.len()]
                     .iter()
                     .chain(&board.side_pool[..usize::from(board.side_pool_len)])
@@ -8237,11 +8274,17 @@ fn execute_unit_soc_rule(
                 templates,
             );
         }
-        StartOfCombatRule::DamageHighestHealthEnemyByAttack { multiplier } => {
-            let dmg = friendly.slots[index]
-                .attack
-                .max(0)
-                .saturating_mul(i32::from(multiplier.get()));
+        StartOfCombatRule::DamageHighestHealthEnemyByAttack { .. }
+        | StartOfCombatRule::DamageHighestHealthEnemy { .. } => {
+            let dmg = match rule {
+                StartOfCombatRule::DamageHighestHealthEnemyByAttack { multiplier } => friendly
+                    .slots[index]
+                    .attack
+                    .max(0)
+                    .saturating_mul(i32::from(multiplier.get())),
+                StartOfCombatRule::DamageHighestHealthEnemy { damage } => i32::from(damage),
+                _ => 0,
+            };
             let source_serial = friendly.slots[index].serial;
             if dmg > 0 {
                 let mut best_hp = i32::MIN;
@@ -9726,6 +9769,10 @@ fn trigger_rally(
         }
         RallyEffect::GainAttack { attack } => {
             attackers.grant_stats(attacker, i32::from(attack), 0, templates);
+        }
+        RallyEffect::GainTierAttack { multiplier } => {
+            let gain = i32::from(attackers.tier) * i32::from(multiplier.get());
+            attackers.grant_stats(attacker, gain, 0, templates);
         }
         RallyEffect::GainDivineShield => {
             attackers.grant_bonus_keyword(attacker, Keyword::DivineShield, templates, random);

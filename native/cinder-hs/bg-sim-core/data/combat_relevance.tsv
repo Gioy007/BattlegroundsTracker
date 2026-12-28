@@ -2363,7 +2363,7 @@ BG31_HERO_801pth3	BATTLEGROUND_SPELL	no_combat_effect	Fortified Bunker	Tavern sp
 BG31_HERO_801pthe	ENCHANTMENT	no_combat_effect	Fortified Bunker	recruit-only text
 BG31_HERO_801pti	BATTLEGROUND_SPELL	no_combat_effect	Missile Pod	Tavern spell cast in the Recruit phase
 BG31_HERO_801pti2	BATTLEGROUND_SPELL	no_combat_effect	Missile Pod	Tavern spell cast in the Recruit phase
-BG31_HERO_801ptie	ENCHANTMENT	no_combat_effect	Missile Pod Active	no rules text
+BG31_HERO_801ptie	ENCHANTMENT	combat	Missile Pod Active	yamato cannon triggers twice.
 BG31_HERO_801ptj	BATTLEGROUND_SPELL	no_combat_effect	Ultra-Capacitor	Tavern spell cast in the Recruit phase
 BG31_HERO_801ptj2	BATTLEGROUND_SPELL	no_combat_effect	Ultra-Capacitor	Tavern spell cast in the Recruit phase
 BG31_HERO_801ptje	ENCHANTMENT	combat	Ultra-Capacitor	reborn with full health and enchantments.
@@ -4441,6 +4441,7 @@ BG37_181	MINION	combat	Timewarped Mecherel	after another friendly minion loses d
 BG37_181_G	MINION	combat	Timewarped Mecherel	after another friendly minion loses divine shield, gain divine shield.
 BG37_182	MINION	combat	Defense Mechanism	taunt whenever this is attacked, give a different friendly minion divine shield.
 BG37_182_G	MINION	combat	Defense Mechanism	taunt whenever this is attacked, give 2 different friendly minions divine shield.
+BG37_230e	ENCHANTMENT	no_combat_effect	Ruthless Pursuer ench	recruit-only text
 BG37_231	MINION	no_combat_effect	Crooked Banker	recruit-only text (Activate)
 BG37_231_G	MINION	no_combat_effect	Crooked Banker	recruit-only text (Activate)
 BG37_231e	ENCHANTMENT	no_combat_effect	Crooked Banker ench	recruit-only text

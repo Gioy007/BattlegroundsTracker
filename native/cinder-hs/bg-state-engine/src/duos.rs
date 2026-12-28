@@ -110,11 +110,21 @@ impl LogReader {
             return None;
         };
         let fronts_as_entered = heroes(attacked) != heroes(entered);
-        Some(DuosBoards {
+        let mut boards = DuosBoards {
             fronts: if fronts_as_entered { entered } else { attacked }.clone(),
             fronts_as_entered,
             reserves: [ours.clone(), theirs.clone()],
-        })
+        };
+        let tracker = &self.tracker;
+        for combat in std::iter::once(&mut boards.fronts).chain(&mut boards.reserves) {
+            // What the log has told since then of the cards it hid, as cinder does in Solo.
+            let later = &tracker.combat_lookahead;
+            later.backfill_combat(combat, tracker.game_entity, &tracker.seats);
+        }
+        for reserve in &mut boards.reserves {
+            forget_unknown_cards_in_hand(reserve);
+        }
+        Some(boards)
     }
 
     /// Takes the boards that have just entered: both Front boards, then each Reserve board as it takes over.
@@ -321,6 +331,20 @@ fn alone(mut combat: Combat, side: CombatSide) -> Combat {
     enemy_board.clear();
     *enemy_snapshot = SideSnapshot::default();
     before_start_of_combat(combat)
+}
+
+/// The copies of a hand tell its cards. What is left unknown came during the Combat, such as Grave Narrator's gifts.
+// shortcut: they are left out. It matters only to an effect that would choose one of them without having done so in the log, which shows
+// what is summoned from a hand. Draw random minions for them, when these odds prove off.
+fn forget_unknown_cards_in_hand(combat: &mut Combat) {
+    let start = combat.start.as_mut().map(Arc::make_mut);
+    let snapshots = [combat.snapshot.as_mut(), start.and_then(|start| start.snapshot.as_mut())];
+    for snapshot in snapshots.into_iter().flatten() {
+        let snapshot = Arc::make_mut(snapshot);
+        for side in [&mut snapshot.friendly, &mut snapshot.opposing] {
+            side.hand.retain(|card| card.card_id.is_some());
+        }
+    }
 }
 
 fn before_start_of_combat(mut combat: Combat) -> Combat {

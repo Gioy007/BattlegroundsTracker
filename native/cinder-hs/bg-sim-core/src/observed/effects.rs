@@ -710,6 +710,34 @@ fn decode_card_rules(
                 ench_tavern_spell_aura.0 = ench_tavern_spell_aura.0.saturating_add(atk);
                 ench_tavern_spell_aura.1 = ench_tavern_spell_aura.1.saturating_add(hp);
             }
+            // BattlegroundsTracker: a Battlecruiser's upgrades add up in the enchantment's script number.
+            Some(id @ ("BG31_HERO_801ptce" | "BG31_HERO_801ptde" | "BG31_HERO_801ptee")) => {
+                let amount = effect
+                    .script_num(1)
+                    .map_or(0, |v| u16::try_from(v.max(0)).unwrap_or(u16::MAX));
+                match id {
+                    "BG31_HERO_801ptce" => {
+                        extra_start_of_combat_rule =
+                            Some(crate::StartOfCombatRule::DamageHighestHealthEnemy {
+                                damage: amount,
+                            });
+                    }
+                    "BG31_HERO_801ptde" => {
+                        extra_rally = Some(crate::RallyEffect::BuffOtherMinions {
+                            attack: amount,
+                            health: 0,
+                        });
+                    }
+                    _ => extra_deathrattles.push(crate::Deathrattle {
+                        count: 0,
+                        friendly_effect: Some(crate::FriendlyDeathrattle::BuffLeftmostMinion {
+                            attack: amount,
+                            health: amount,
+                        }),
+                        ..crate::Deathrattle::default()
+                    }),
+                }
+            }
             Some(eid) => {
                 if let Some(doubler) = crate::rules::combat_stat_doubler(eid) {
                     ench_combat_stat_doubler = Some(doubler);
@@ -1455,6 +1483,15 @@ pub(super) fn board_minions_with_mode<'a>(
                             || rules.sanlayn_scribe.is_some()
                             || rules.is_automaton
                             || rules.start_of_combat_rule.is_some() =>
+                    {
+                        continue;
+                    }
+                    // BattlegroundsTracker: a magnetized Transport Reactor leaves the tag of its own stats.
+                    "AURA"
+                        if !card.is_some_and(|card| card.mechanics.contains(tag))
+                            && has_card(enchantments, "BGDUO31_211e")
+                                + has_card(enchantments, "BGDUO31_211_Ge")
+                                > 0 =>
                     {
                         continue;
                     }

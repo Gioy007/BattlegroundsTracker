@@ -93,6 +93,10 @@ pub(crate) fn is_implemented(card_id: &str) -> bool {
             | "BG36_MidGameEffect_000t81e"
             // Devouring Hunger Recruit stat-consumption buff.
             | "DMF_004t5e"
+            // BattlegroundsTracker: a Battlecruiser's upgrades (`decode_card_rules`).
+            | "BG31_HERO_801ptce"
+            | "BG31_HERO_801ptde"
+            | "BG31_HERO_801ptee"
     )
 }
 

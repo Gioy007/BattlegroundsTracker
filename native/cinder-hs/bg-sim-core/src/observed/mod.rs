@@ -282,6 +282,7 @@ fn logged_phylactery_slot(
 fn logged_tentacular(
     state: &bg_state_engine::SideSnapshot,
     board_size: usize,
+    start_mode: StartMode,
 ) -> Result<Option<NonZeroI32>, &'static str> {
     let mut powers = state
         .hero_powers
@@ -309,19 +310,25 @@ fn logged_tentacular(
             .is_some_and(|id| id.starts_with("BG23_HERO_201pt"))
             && minion.tag_i64("CREATOR") == Some(i64::from(power.entity_id))
     });
-    match power.tag_i64("TAG_SCRIPT_DATA_NUM_2") {
-        Some(0) if has_tentacle => Ok(None),
-        Some(0) => Err("The summon is marked spent but no Tentacle is linked to this power"),
-        Some(1) if has_tentacle => {
-            Err("The log marks the power as ready and also shows its Tentacle")
-        }
-        Some(1) if board_size == crate::MAX_BOARD_SIZE => power
+    let size = || {
+        power
             .tag_i64("TAG_SCRIPT_DATA_NUM_1")
             .and_then(|value| i32::try_from(value).ok())
             .filter(|&value| value > 0)
             .and_then(NonZeroI32::new)
             .map(Some)
-            .ok_or("The summoned Tentacle's size is missing from the log"),
+            .ok_or("The summoned Tentacle's size is missing from the log")
+    };
+    match power.tag_i64("TAG_SCRIPT_DATA_NUM_2") {
+        // BattlegroundsTracker: real logs don't have the tag. The Tentacle comes as soon as there is space.
+        None if has_tentacle => Ok(None),
+        None if start_mode == StartMode::PreCombat || board_size == crate::MAX_BOARD_SIZE => size(),
+        Some(0) if has_tentacle => Ok(None),
+        Some(0) => Err("The summon is marked spent but no Tentacle is linked to this power"),
+        Some(1) if has_tentacle => {
+            Err("The log marks the power as ready and also shows its Tentacle")
+        }
+        Some(1) if board_size == crate::MAX_BOARD_SIZE => size(),
         Some(1) => Err("The power is still ready despite a free slot at the first logged attack"),
         _ => Err("The power's summon readiness is missing from the log"),
     }
@@ -331,6 +338,7 @@ fn apply_logged_tentacular(
     state: &bg_state_engine::SideSnapshot,
     side: CombatSide,
     warband: &mut Warband,
+    start_mode: StartMode,
     unsupported: &mut Vec<UnsupportedEffect>,
 ) {
     let is_tentacular = |effect: &UnsupportedEffect| {
@@ -338,7 +346,7 @@ fn apply_logged_tentacular(
             && effect.source == EffectSource::HeroPower
             && effect.card_id.as_deref() == Some(TENTACULAR)
     };
-    match logged_tentacular(state, warband.minions.len()) {
+    match logged_tentacular(state, warband.minions.len(), start_mode) {
         Ok(stats) => {
             warband.effects.tentacular = stats;
             unsupported.retain(|effect| !is_tentacular(effect));
@@ -751,30 +759,11 @@ fn apply_logged_lock_and_load(
             unsupported.retain(|effect| !is_lock_and_load(effect));
             continue;
         }
-        let detail = match start_mode {
-            StartMode::PreCombat => {
-                "Pre-combat Lock and Load stored minion entity is missing from the snapshot"
-            }
-            StartMode::FirstAttackSnapshot => {
-                "Stored Lock and Load minion entity is missing from the first-attack snapshot"
-            }
-        };
-        if let Some(warning) = unsupported
-            .iter_mut()
-            .find(|effect| is_lock_and_load(effect))
-        {
-            warning.detail = detail.into();
-        } else {
-            unsupported.push(UnsupportedEffect {
-                side: Some(side),
-                source: EffectSource::HeroPower,
-                card_id: Some(LOCK_AND_LOAD.into()),
-                name: "Lock and Load".into(),
-                carrier: None,
-                detail: detail.into(),
-                count: 1,
-            });
+        // BattlegroundsTracker: upstream gives up on the odds. Without a target, the power hasn't taken a minion yet.
+        if target_id.is_some() {
+            warband.space_queue.push(SpaceSummon::LockAndLoadUnknown);
         }
+        unsupported.retain(|effect| !is_lock_and_load(effect));
     }
 }
 
@@ -852,7 +841,7 @@ fn apply_side_snapshot_common(
     start_mode: StartMode,
     unsupported: &mut Vec<UnsupportedEffect>,
 ) {
-    apply_logged_tentacular(state, side, warband, unsupported);
+    apply_logged_tentacular(state, side, warband, start_mode, unsupported);
     apply_logged_broodmother(state, side, unsupported);
     apply_logged_putricide_creations(state, cards, side, start_mode, unsupported);
     apply_logged_cunning_deathrattles(state, cards, side, unsupported);

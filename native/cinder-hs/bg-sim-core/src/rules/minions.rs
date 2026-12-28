@@ -228,6 +228,8 @@ pub(crate) fn rally(card_id: &str) -> Option<RallyEffect> {
         }
         "BG37_Giant_230" => RallyEffect::GainLockbox,
         "BG37_Giant_304" => RallyEffect::NoOp,
+        // BattlegroundsTracker: Hydralisk.
+        "BG31_HERO_811t4" => RallyEffect::GainTierAttack { multiplier: copies },
         _ => return None,
     })
 }
@@ -1048,6 +1050,11 @@ pub(crate) fn trigger_after_combat_only(card_id: &str) -> bool {
             | "BG37_Giant_823_G"
             | "BGFYM_000"
             | "BGFYM_000_G"
+            // BattlegroundsTracker: Hydralisk morphs each turn, and minions are consumed (Timewarped Shivarra) only in the Tavern.
+            | "BG31_HERO_811t4"
+            | "BG31_HERO_811t4_G"
+            | "BG34_Giant_311"
+            | "BG34_Giant_311_G"
     )
 }
 
@@ -1071,6 +1078,11 @@ pub(crate) fn on_reborn(card_id: &str) -> Option<OnRebornEffect> {
         "BG34_Giant_024" => OnRebornEffect::BuffWarband {
             attack: 2 * u16::from(mult.get()),
             health: 2 * u16::from(mult.get()),
+        },
+        // BattlegroundsTracker: Jelly Belly.
+        "BG25_005" => OnRebornEffect::BuffSelf {
+            attack: 2 * u16::from(mult.get()),
+            health: 3 * u16::from(mult.get()),
         },
         _ => return None,
     })
@@ -1313,8 +1325,13 @@ pub(crate) fn on_take_damage(card_id: &str) -> Option<OnTakeDamageEffect> {
     })
 }
 
-pub(crate) fn on_friendly_kill(_card_id: &str) -> Option<OnFriendlyKillEffect> {
-    None
+pub(crate) fn on_friendly_kill(card_id: &str) -> Option<OnFriendlyKillEffect> {
+    // BattlegroundsTracker: Mutalisk.
+    match card_id {
+        "BG31_HERO_811t6" => Some(OnFriendlyKillEffect::BuffSelfAttack { attack: 3 }),
+        "BG31_HERO_811t6_G" => Some(OnFriendlyKillEffect::BuffSelfAttack { attack: 6 }),
+        _ => None,
+    }
 }
 
 pub(crate) fn on_self_kill(card_id: &str) -> Option<OnSelfKillEffect> {

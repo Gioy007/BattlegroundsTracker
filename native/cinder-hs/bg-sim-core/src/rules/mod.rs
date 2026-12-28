@@ -53,6 +53,20 @@ pub(crate) fn start_of_combat_rule_with_tags(
             other_only: true,
         });
     }
+    // BattlegroundsTracker: Fire-forged Evoker's script numbers are what it gives, with the improvements so far.
+    if matches!(card_id, "BG32_822" | "BG32_822_G") {
+        let base = if card_id.ends_with("_G") { 4 } else { 2 };
+        let stat = |raw: Option<i64>| {
+            raw.filter(|&v| v > 0)
+                .map_or(base, |v| u16::try_from(v).unwrap_or(u16::MAX))
+        };
+        return Some(StartOfCombatRule::BuffTribe {
+            tribe: Tribe::Dragon,
+            attack: stat(script_num_1),
+            health: stat(script_num_2),
+            other_only: false,
+        });
+    }
     if matches!(card_id, "BG34_Giant_675" | "BG34_Giant_675_G") {
         let stat = |raw: Option<i64>| {
             raw.filter(|&v| v > 0)

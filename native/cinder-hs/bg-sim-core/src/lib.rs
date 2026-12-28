@@ -839,6 +839,8 @@ pub enum OnRebornEffect {
     BarrierBanshee { attack: u16, health: u16 },
     Arfus { multiplier: NonZeroU8 },
     BuffWarband { attack: u16, health: u16 },
+    /// BattlegroundsTracker: Jelly Belly.
+    BuffSelf { attack: u16, health: u16 },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1033,6 +1035,8 @@ pub enum OnTakeDamageEffect {
 pub enum OnFriendlyKillEffect {
     /// Icesnarl the Mighty: after a friendly minion kills an enemy, gain +health.
     BuffSelfHealth { health: u16 },
+    /// BattlegroundsTracker: Mutalisk.
+    BuffSelfAttack { attack: u16 },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1253,6 +1257,10 @@ pub enum StartOfCombatRule {
     DamageHighestHealthEnemyByAttack {
         multiplier: NonZeroU8,
     },
+    /// BattlegroundsTracker: a Battlecruiser's Yamato Cannon.
+    DamageHighestHealthEnemy {
+        damage: u16,
+    },
     /// Timewarped Stone Drake: gain logged sold-minion stats (+attack/+health).
     BuffSelf {
         attack: u16,
@@ -1318,6 +1326,8 @@ pub enum SpaceSummon {
     DiremuckMurloc,
     HighestStatCopy { by_health: bool },
     LockAndLoadSaved { saved_idx: u8 },
+    /// BattlegroundsTracker: the log doesn't tell which minion of the Tavern it holds.
+    LockAndLoadUnknown,
     SavedExactCopy { saved_idx: u8 },
     AncestralAutomaton { bonus: (i32, i32) },
     PrototypeAutomaton { builder_serial: u16 },
@@ -1474,6 +1484,10 @@ pub enum RallyEffect {
     },
     GainAttack {
         attack: u16,
+    },
+    /// BattlegroundsTracker: Hydralisk gains its player's Tier.
+    GainTierAttack {
+        multiplier: NonZeroU8,
     },
     BuffOtherMinions {
         attack: u16,
@@ -1911,6 +1925,11 @@ pub enum FriendlyDeathrattle {
     },
     /// Exceptional Caretaker: give all other friendly minions +attack/+health.
     BuffOtherMinions {
+        attack: u16,
+        health: u16,
+    },
+    /// BattlegroundsTracker: a Battlecruiser's Caduceus Reactor.
+    BuffLeftmostMinion {
         attack: u16,
         health: u16,
     },

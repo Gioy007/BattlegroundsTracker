@@ -64,6 +64,16 @@ static class CombatOddsLog
         D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE_POSITION value={position}
         """;
 
+    /// <summary>An enchantment on a card, entering the Combat on turn 1 after it. The amount is that of its effect.</summary>
+    public static string Enchantment(int id, int on, bool ours, string card, int amount = 0) => $"""
+        D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={id} CardID={card}
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value={(ours ? 3 : 11)}
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=ENCHANTMENT
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATTACHED value={on}
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_1 value={amount}
+        D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+        """;
+
     /// <summary>
     /// A secret of the opponent's entering the Combat on turn 1. As in the real logs, it is created with its card ID,
     /// then hidden before it moves to the opponent's side.
@@ -80,11 +90,15 @@ static class CombatOddsLog
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={id} tag=ZONE value=SECRET
         """;
 
-    /// <summary>A minion of a player's board in a Duos Combat: its card, Attack and Health.</summary>
-    public sealed record DuosMinion(string Card, int Attack, int Health);
+    /// <summary>A minion of a player's board in a Duos Combat: its card, Attack and Health, and any other tags, such as "TAUNT value=1".</summary>
+    public sealed record DuosMinion(string Card, int Attack, int Health, params string[] Tags)
+    {
+        /// <summary>An enchantment on it, with the amount of its effect.</summary>
+        public (string Card, int Amount)? Enchantment { get; init; }
+    }
 
-    /// <summary>A card of a player's in a Duos Combat that is not on the board, with the zone it goes to when it enters. An enchantment is attached to the card before it.</summary>
-    public sealed record DuosCard(int Id, string Card, string Type, string Zone);
+    /// <summary>A card of a player's in a Duos Combat that is not on the board, with the zone it goes to when it enters. An enchantment is attached to the card before it. Other tags are as a minion's.</summary>
+    public sealed record DuosCard(int Id, string Card, string Type, string Zone, params string[] Tags);
 
     /// <summary>
     /// A Duos Combat on turn 1 up to its first attack, laid out as docs/power-log.md tells: the other three boards are copied, then both
@@ -150,6 +164,7 @@ static class CombatOddsLog
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value={c.Type}
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value={(c.Type == "ENCHANTMENT" ? "PLAY" : "SETASIDE")}
             D 22:18:46.2 GameState.DebugPrintPower() -         tag={(c.Type == "ENCHANTMENT" ? $"ATTACHED value={c.Id - 1}" : $"SECRET value={(c.Zone == "SECRET" && c.Card != "BG_OldGod" ? 1 : 0)}")}
+            {Tags(c.Tags)}
             """))}
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=1453 value=1
         {string.Join('\n', minions.Select((m, i) => $"""
@@ -159,6 +174,7 @@ static class CombatOddsLog
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=ATK value={m.Attack}
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=HEALTH value={m.Health}
             D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=SETASIDE
+            {TagsAndEnchantment(m, player * 100 + i + 1, ours: true)}
             """))}
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=1453 value=0
         """;
@@ -174,8 +190,18 @@ static class CombatOddsLog
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={player}50 tag=PLAYER_ID value={player}
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={(player == 4 ? "Me#1234" : "The Innkeeper")} tag=HERO_ENTITY value={player}50
         D 22:18:46.2 GameState.DebugPrintPower() -     TAG_CHANGE Entity={player}50 tag=BACON_COMBAT_PHASE_HERO value=1
-        {string.Join('\n', minions.Select((m, i) => Minion(player * 100 + 51 + i, ours: player == 4, m.Card, m.Attack, m.Health, i + 1)))}
+        {string.Join('\n', minions.Select((m, i) => $"""
+            {Minion(player * 100 + 51 + i, ours: player == 4, m.Card, m.Attack, m.Health, i + 1)}
+            {TagsAndEnchantment(m, player * 100 + 51 + i, ours: player == 4)}
+            """))}
         """;
+
+    static string TagsAndEnchantment(DuosMinion minion, int id, bool ours) => $"""
+        {Tags(minion.Tags)}
+        {(minion.Enchantment is var (card, amount) ? Enchantment(id * 10, id, ours, card, amount) : "")}
+        """;
+
+    static string Tags(string[] tags) => string.Join('\n', tags.Select(tag => $"D 22:18:46.2 GameState.DebugPrintPower() -         tag={tag}"));
 
     // The copies of a player's other cards enter themselves. On the opponents' side the log hides them, and shows again only those in play.
     // An enchantment on a card in hand is hidden too, but stays ours to control.

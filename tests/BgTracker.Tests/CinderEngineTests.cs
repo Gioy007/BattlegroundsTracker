@@ -58,6 +58,24 @@ public class CinderEngineTests
         Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
     }
 
+    [Fact]
+    public async Task TentacularDoesntSummonAnotherTentacle()
+    {
+        // Our 2/2 Tentacle falls to the 4/4 and leaves it with 2 Health, which a second one would take.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG23_HERO_201pt", attack: 2, health: 2),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=CREATOR value=41",
+            Minion(31, ours: false, "BG27_000", attack: 4, health: 4), """
+            D 22:18:46.2 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=41 CardID=BG23_HERO_201p
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CONTROLLER value=3
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=CARDTYPE value=HERO_POWER
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_1 value=2
+            D 22:18:46.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
+            """), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Loss);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -118,6 +136,88 @@ public class CinderEngineTests
 
         var known = Assert.IsType<CombatOdds.Odds>(odds);
         Assert.Equal((0, 0), (known.Win, known.Tie));
+    }
+
+    [Fact]
+    public async Task HydraliskGainsItsPlayersTierInAttackBeforeItStrikes()
+    {
+        // On Tier 2 our 2/2 strikes as a 4/2 and kills the 1/4. With 2 Attack it would need a second strike, and tie.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_811t4", attack: 2, health: 2),
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 4)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Win);
+    }
+
+    [Fact]
+    public async Task MutaliskGainsAttackWhenAFriendlyMinionKills()
+    {
+        // Our 5/1 trades with the Taunt, so the 2/2 Mutalisk meets the 1/5 as a 5/2 and wins. As a 2/2 it would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 5, health: 1, position: 1),
+            Minion(22, ours: true, "BG31_HERO_811t6", attack: 2, health: 2, position: 2),
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 1, position: 1),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAUNT value=1",
+            Minion(32, ours: false, "BG27_000", attack: 1, health: 5, position: 2)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Win);
+    }
+
+    [Fact]
+    public async Task JellyBellyGrowsWhenAFriendlyMinionIsReborn()
+    {
+        // The 100/7 kills whatever it meets, and takes 1 from our 1/1, 2 from it Reborn, and 4 from Jelly Belly: a tie.
+        // Without its +2 Attack we would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 1, health: 1, position: 1),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=REBORN value=1",
+            Minion(22, ours: true, "BG25_005", attack: 2, health: 3, position: 2),
+            Minion(31, ours: false, "BG27_000", attack: 100, health: 7)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task AdvancedBallisticsGivesTheOtherMinionsItsAmountOfAttack()
+    {
+        // The 100/7 takes 1 from the Battlecruiser, then 6 from the 1/1 it gave +5 Attack to: a tie. Without it we would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_801pt", attack: 1, health: 1, position: 1),
+            Enchantment(23, on: 21, ours: true, "BG31_HERO_801ptde", amount: 5),
+            Minion(22, ours: true, "BG27_000", attack: 1, health: 1, position: 2),
+            Minion(31, ours: false, "BG27_000", attack: 100, health: 7)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task CaduceusReactorGivesTheLeftmostMinionItsAmount()
+    {
+        // The 6/7 takes 1 from the Battlecruiser and 1 from the Taunt, then trades with the leftmost 1/1, now a 6/6: a tie.
+        // If the Taunt had got the +5/+5 instead, it would have killed the 6/7 and left us the 1/1; without it we would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_801pt", attack: 1, health: 1, position: 1),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=DEATHRATTLE value=1",
+            Enchantment(24, on: 21, ours: true, "BG31_HERO_801ptee", amount: 5),
+            Minion(22, ours: true, "BG27_000", attack: 1, health: 1, position: 2),
+            Minion(23, ours: true, "BG27_000", attack: 1, health: 1, position: 3),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAUNT value=1",
+            Minion(31, ours: false, "BG27_000", attack: 6, health: 7)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task CardsThatOnlyActInTheTavernDontRuleTheOddsOut()
+    {
+        // Minions are consumed only in the Tavern, and Ruthless Pursuer only makes a card in hand cheaper.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG34_Giant_311", attack: 4, health: 4),
+            Minion(22, ours: true, "BG27_000", attack: 1, health: 1).Replace("value=PLAY", "value=HAND"),
+            Enchantment(23, on: 22, ours: true, "BG37_230e"),
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 1)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Win);
     }
 
     // Our 4/4 against a 1/1.

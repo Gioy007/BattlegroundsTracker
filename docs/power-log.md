@@ -1,6 +1,6 @@
 # Power.log and memory: verified facts
 
-These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 Dec 2026, mostly where they differ from what research or intuition suggests. The code says what the tracker parses; this file says why. Add to it whenever a real log teaches you something.
+These are facts the real logs proved, from build 258741, Solo and Duos, 13–28 Dec 2026, mostly where they differ from what research or intuition suggests. The code says what the tracker parses; this file says why. Add to it whenever a real log teaches you something.
 
 ## Lines
 
@@ -49,9 +49,15 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–22 
 - **Secrets:** an opponent's secret is created with its card ID, then hidden with `HIDE_ENTITY` and moved to `ZONE=SECRET` with `SECRET=1`. It gets a `SHOW_ENTITY` only when it triggers.
   - The real logs up to 22 Dec 2026 hold three, in two Combats of one Duos Game. Each reveal gave the card ID logged at the start.
   - Deities (`BG_OldGod`), quests and some Tavern spells also sit in `ZONE=SECRET`, with `SECRET=0`. They are shown again right after the `HIDE_ENTITY`, so they are never hidden from the tracker. `BACON_EVOLUTION_CARD_ID` tells which Deity it is.
-- **Invisible enchantments:** a card can carry an enchantment that cards.json doesn't have, or marks `ENCHANTMENT_INVISIBLE` and gives an internal name such as "Ruthless Pursuer ench". cinder can't model it, so the odds of that Combat are unsupported.
+- **Invisible enchantments:** a card can carry an enchantment that cards.json doesn't have, or marks `ENCHANTMENT_INVISIBLE` and gives an internal name such as "Ruthless Pursuer ench". Unless cinder is told that it does nothing in a Combat, the odds of that Combat are unsupported.
   - Players never see it, so the odds name the minion that carries it, or else the card that made it, from its `CREATOR_DBID`.
-  - In both real cases it was `BG37_230e`, made by Ruthless Pursuer. It sat on a Tavern spell played in the recruit turn, and left `ZONE=PLAY` only after the Combat's first attack.
+  - In both real cases it was `BG37_230e`, made by Ruthless Pursuer. It sat on a Tavern spell played in the recruit turn, and left `ZONE=PLAY` only after the Combat's first attack. It only makes the card cost (1).
+- **Effects that grow:** the amount to use is in the script tags, with all improvements so far.
+  - Fire-forged Evoker (`BG32_822`) gives Attack `TAG_SCRIPT_DATA_NUM_1` and Health `_2` to every Dragon, itself included.
+  - A Battlecruiser's upgrades are enchantments on it, with the amount in `TAG_SCRIPT_DATA_NUM_1`: Yamato Cannon `BG31_HERO_801ptce`, Advanced Ballistics `…ptde`, and Caduceus Reactor `…ptee`, whose Deathrattle goes to the leftmost minion.
+  - Tentacular (`BG23_HERO_201p`) has the size of its Tentacle in `TAG_SCRIPT_DATA_NUM_1`, and no `_2`. The Tentacle's `CREATOR` is the hero power.
+- **Tags left by a magnetized minion:** Transport Reactor (enchantments `BGDUO31_211e` and `BGDUO31_211_Ge`) leaves `AURA=1` on its host, though it gives only stats.
+- **Lock and Load** (`BG22_HERO_000p_Alt`): the minion it took is the entity in `TAG_SCRIPT_DATA_ENT_1`, and `TAG_SCRIPT_DATA_NUM_1=1` until it fires. In Duos the log doesn't show a teammate's or an opponent's until it fires, as an entity with the power as its `CREATOR` and `COPIED_FROM_ENTITY_ID` that entity.
 
 ## Duos Combat
 
@@ -66,6 +72,7 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - The hero and the minions enter as new entities; the hero powers, trinkets and hand of the copy enter themselves. When our teammate's board is on the field, our hero and minions are set aside.
   - A board can enter with other stats than its copy had, 42 times out of 395.
   - An enchantment on a card in another player's hand stays ours to control.
+  - Grave Narrator (`BGDUO_112`) gives its teammate cards during the Combat. They have no card ID until something summons them, such as Sneed's New Shredder.
 - **Timing:** everything after the first attack is logged at the same instant, the last Reserve board and the result included.
 - **Rules:**
   - A Reserve board gets its Start of Combat when it enters. The survivors keep their Health, effects and attack order. In every pair the side with more minions attacks first.

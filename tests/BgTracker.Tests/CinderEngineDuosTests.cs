@@ -48,6 +48,116 @@ public class CinderEngineDuosTests
     }
 
     [Fact]
+    public void FireforgedEvokerGivesDragonsWhatItsTagsTell()
+    {
+        // Our 1/1 leaves the 4/4 with 3 Health. The Evoker, a Dragon itself, meets it as a 10/10 and wins. With the +2/+2 it starts from, it would tie.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [new("BG32_822", 1, 1, "TAG_SCRIPT_DATA_NUM_1 value=9", "TAG_SCRIPT_DATA_NUM_2 value=9")],
+            [Plain(4, 4)], []), FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Wins);
+    }
+
+    [Fact]
+    public void YamatoCannonDamagesTheEnemyMinionWithTheMostHealth()
+    {
+        // The 4/9 has 8 Health when the Battlecruiser enters, and 3 after the Cannon's 5 damage: the 4/5 wins. Without it they would tie.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [new("BG31_HERO_801pt", 4, 5) { Enchantment = ("BG31_HERO_801ptce", 5) }],
+            [Plain(4, 9)], []), FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Wins);
+    }
+
+    [Fact]
+    public void AMagnetizedTransportReactorsAuraIsOnlyStats()
+    {
+        // As in the real logs, the Reactor leaves its AURA tag on the minion.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [new("BG37_018", 9, 9, "AURA value=1") { Enchantment = ("BGDUO31_211e", 3) }],
+            [Plain(4, 4)], []), FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Wins);
+    }
+
+    [Fact]
+    public void TentacularSummonsItsTentacleWhenTheReserveBoardEnters()
+    {
+        // The 9/9 Tentacle beats what is left of the 4/9. The 1/1 alone would lose.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [Plain(1, 1)], [Plain(4, 9)], [], owner: 4,
+            otherCards: new DuosCard(410, "BG23_HERO_201p", "HERO_POWER", "PLAY", "TAG_SCRIPT_DATA_NUM_1 value=9")), FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Wins);
+    }
+
+    // The hero power of our teammate, whose Reserve board is a 1/1. It took minion 999, which the log doesn't show.
+    static readonly DuosCard LockAndLoad = new(410, "BG22_HERO_000p_Alt", "HERO_POWER", "PLAY", "TAG_SCRIPT_DATA_NUM_1 value=1", "TAG_SCRIPT_DATA_ENT_1 value=999");
+
+    [Fact]
+    public void LockAndLoadFiresARandomMinionOfTheTavernWhileTheLogDoesntTellWhich()
+    {
+        // The 1/2 is left with 1 Health, which any minion fired at it takes: our 1/1 is left. Without the shot the 1/1s would tie.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [Plain(1, 1)], [Plain(1, 2)], [], owner: 4, otherCards: LockAndLoad), FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Wins);
+    }
+
+    [Fact]
+    public void LockAndLoadFiresNothingBeforeItHasTakenAMinion()
+    {
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [Plain(1, 1)], [Plain(1, 2)], [], owner: 4, otherCards: LockAndLoad with { Tags = [] }),
+            FirstAttack(attacker: 301));
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Ties);
+    }
+
+    [Fact]
+    public void LockAndLoadFiresTheMinionThatTheLogShowsLater()
+    {
+        // No minion of the Tavern on Tier 2 could beat the 9/50, as the 100/100 does.
+        var estimate = EstimateOf(DuosCombatStart([Plain(1, 1)], [Plain(1, 1)], [Plain(9, 50)], [], owner: 4, otherCards: LockAndLoad), FirstAttack(attacker: 301),
+            Minion(998, ours: true, "BG27_000", attack: 100, health: 100), """
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=CREATOR value=410
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=COPIED_FROM_ENTITY_ID value=999
+            D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_END
+            """);
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(estimate.Completed, estimate.Wins);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SneedsNewShredderSummonsFromAHandThatGotHiddenCardsDuringTheCombat(bool summoned)
+    {
+        // The 1/1 and the Shredder leave our 10/7 at 4 Health. A 6/3 with Divine Shield from the hand then beats it.
+        // The log shows a hidden card only once it is summoned; the others had no more Health than that one.
+        var estimate = EstimateOf(DuosCombatStart([Plain(10, 7)], [], [Plain(1, 1)], [new("BG21_HERO_030t", 2, 1, "DEATHRATTLE value=1")]), FirstAttack(attacker: 301),
+            HiddenCardInHand(691), HiddenCardInHand(692), ReserveEnters(6, [new("BG21_HERO_030t", 2, 1, "DEATHRATTLE value=1")], dead: 551),
+            summoned ? """
+            D 22:18:46.5 GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=692 CardID=BG27_000
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=CARDTYPE value=MINION
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=ATK value=6
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=HEALTH value=3
+            D 22:18:46.5 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+            D 22:18:46.5 GameState.DebugPrintPower() - BLOCK_END
+            """ : "");
+
+        Assert.Empty(estimate.Unsupported);
+        Assert.Equal(summoned ? estimate.Completed : 0, estimate.Losses);
+    }
+
+    static string HiddenCardInHand(int id) => $"""
+        D 22:18:46.5 GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID={id} CardID=
+        D 22:18:46.5 GameState.DebugPrintPower() -         tag=CONTROLLER value=11
+        D 22:18:46.5 GameState.DebugPrintPower() -         tag=ZONE value=HAND
+        """;
+
+    [Fact]
     public void AReserveBoardCountsAsItEnteredOnceItHas()
     {
         // The Combat so far made our teammate's 1/1 a 10/10.
