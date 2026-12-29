@@ -34,7 +34,7 @@ sealed class SuggestedCompsPanel : Grid
     {
         this.comps = comps;
         (Width, HorizontalAlignment, VerticalAlignment, Margin, ClipToBounds) = (PanelWidth, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, 0, Bottom), true);
-        comps.CompsLoaded += Update;
+        comps.GuidesLoaded += Update;
         comps.Pins.Changed += Update;
         timer.Tick += (_, _) => { if (!IsMouseOver && turns.Wait(Tick)) Fill(slide: true); };
     }

@@ -5,6 +5,14 @@ namespace BgTracker;
 /// <summary>A file of a website kept on disk.</summary>
 static class CachedFile
 {
+    /// <summary>What a file of a website holds, kept up to date as <see cref="Get"/> says; null when there is none, not even an old one.</summary>
+    /// <param name="parse">Throws a <see cref="System.Text.Json.JsonException"/> for a file that isn't right.</param>
+    public static T? Read<T>(string url, string path, TimeSpan maxAge, HttpClient http, Func<Stream, T> parse) where T : class
+    {
+        try { return Get(url, path, maxAge, http, json => parse(new MemoryStream(json))) is { } file ? parse(new MemoryStream(File.ReadAllBytes(file))) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
+    }
+
     /// <summary>
     /// The path of the file, up to date: once it is older than <paramref name="maxAge"/> the website is asked whether it changed.
     /// The one on disk stays when that can't be told; null when there is none.

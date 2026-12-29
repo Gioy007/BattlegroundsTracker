@@ -6,7 +6,7 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// The Tier list, in the right margin: buttons for the Tiers, and tabs with the Tribes, the Comps and the Keywords. An entry of a tab opens its cards under it,
+/// The Tier list, in the right margin: buttons for the Tiers, and tabs with the Tribes, the Comps, the Keywords and, once you have picked one, your hero. An entry of a tab opens its cards under it,
 /// and the others stay where they are; cards that don't fit go on in more columns towards the board. Resting on a card shows it whole with its Golden version;
 /// clicking it pins it, and clicking the pin of a Tribe, a Comp or a Keyword, or a Tribe's heading, pins that. It shows in a Game and between Games, never in
 /// Hearthstone's other modes. What is open folds away during a Combat, and the buttons stay.
@@ -35,7 +35,7 @@ sealed partial class TierListPanel : StackPanel
     int? spells; // how many Tavern spells the list has, when they fold under their heading
     readonly List<(Card Card, FrameworkElement Row)> listed = [];
     (Card Card, FrameworkElement Row)? hovered;
-    (Game?, IReadOnlyList<string>?, Cards, bool, bool) shown; // what Follow last sent, on the follower's thread
+    (Game?, IReadOnlyList<string>?, Cards, bool, bool, string?) shown; // what Follow last sent, on the follower's thread
 
     // How high a column can be: in a Game it ends above the Suggested Comps.
     double Room => OverlayWindow.BaselineHeight - Top - (game is null ? 12 : SuggestedCompsPanel.Above + 6);
@@ -55,14 +55,14 @@ sealed partial class TierListPanel : StackPanel
         previewDelay.Tick += (_, _) => { previewDelay.Stop(); ShowPreview(); };
     }
 
-    /// <summary>Called on the log follower's thread after each line: takes the Game on screen, its Lobby tribes and the card data when they change.</summary>
+    /// <summary>Called on the log follower's thread after each line: takes the Game on screen, its Lobby tribes, your hero and the card data when they change.</summary>
     /// <param name="cards">The card data to list: the log's, or before its first Game the latest.</param>
     public void Follow(Tracker tracker, Cards cards)
     {
         var game = tracker.GameOnScreen;
         var visible = (game is not null || !tracker.InAnyGame) && cards != Cards.None;
         var inCombat = game is { InCombat: true };
-        var now = (game, game?.LobbyTribes, cards, visible, inCombat);
+        var now = (game, game?.LobbyTribes, cards, visible, inCombat, game?.Hero);
         if (now == shown) return;
         var turned = inCombat != shown.Item5;
         shown = now;
@@ -74,7 +74,7 @@ sealed partial class TierListPanel : StackPanel
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Pins.Follow(game);
-            if (game is not null) AskForComps(); // for the Suggested Comps
+            if (game is not null) AskForGuides(); // for the Hero tips and the Suggested Comps
             Fill();
         });
     }
@@ -114,6 +114,9 @@ sealed partial class TierListPanel : StackPanel
                 foreach (var name in Keywords.All) AddEntry(name, name, 22, Look.Gold, pin: (Pins.Contains(name), () => Pins.Toggle(name)));
                 break;
             case Tab.Comps: FillComps(); return;
+            case Tab.Hero:
+                if (game?.Hero is { } hero) FillHero(hero);
+                return;
         }
         var (tier, group, keyword) = (open.Tier, open.Group, open.Keyword);
         if (group is null && keyword is null && (tier is null || open.Tab != Tab.None)) return;
@@ -182,11 +185,12 @@ sealed partial class TierListPanel : StackPanel
         }
         buttons.Children.Add(tiers);
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 1) };
-        foreach (var (tab, width) in new[] { (Tab.Tribes, 65), (Tab.Comps, 60), (Tab.Keywords, 71) })
+        foreach (var (tab, width, size) in game?.Hero is null ? new[] { (Tab.Tribes, 65, 14.5), (Tab.Comps, 60, 14.5), (Tab.Keywords, 71, 14.5) }
+            : [(Tab.Tribes, 49, 14), (Tab.Comps, 47, 14), (Tab.Keywords, 62, 14), (Tab.Hero, 41, 14)])
             tabs.Children.Add(Button(new Cut(5, 5)
             {
                 Width = width, Height = 23, Margin = new Thickness(tabs.Children.Count == 0 ? 0 : -3, 0, 0, 0), Background = open.Tab == tab ? Look.Gold : Look.Night,
-                Child = Look.Text($"{tab}", 14.5, open.Tab == tab ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
+                Child = Look.Text($"{tab}", size, open.Tab == tab ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
             }, () => open = open.Pick(tab)));
         buttons.Children.Add(tabs);
     }
@@ -204,8 +208,8 @@ sealed partial class TierListPanel : StackPanel
         foreach (var group in groups)
         {
             var folds = group.Name == Cards.TavernSpells && spells is not null;
-            // A group is a Tier when the list has no single one, unless it is a Comp's.
-            var name = Look.SideBySide(5, open.Tier is null && open.Tab != Tab.Comps ? Look.Symbol(Look.Star, 11, Look.OnBright) : null, Look.Text(group.Name, 15.5, Look.OnBright, FontWeights.Bold),
+            // A group is a Tier when the list has no single one, unless it is a Comp's or a hero's.
+            var name = Look.SideBySide(5, open.Tier is null && open.Tab is not (Tab.Comps or Tab.Hero) ? Look.Symbol(Look.Star, 11, Look.OnBright) : null, Look.Text(group.Name, 15.5, Look.OnBright, FontWeights.Bold),
                 group.IsTribe ? Look.Symbol(Pins.Contains(group.Name) ? Look.Pin : Look.PinOff, 11.5, Look.OnBright)
                     : folds ? Look.SideBySide(5, Look.Text($"{spells}", 15.5, Look.OnBright), Look.Symbol(spellsOpen ? Look.Up : Look.Down, 9, Look.OnBright)) : null);
             var heading = Heading(name, Hues.GetValueOrDefault(group.Name, Look.Muted));

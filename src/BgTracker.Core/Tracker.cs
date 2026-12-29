@@ -44,6 +44,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         public readonly Dictionary<string, string> Tags = [];
         public int PlaceOnScreen; // a hero's place on the leaderboard as the client shows it; 0 for none
         public bool FirstOnScreen; // whether the client shows a hero as the one of their Duos team who fights first in the next Combat
+        public bool LockedOnScreen; // whether the client shows a hero at hero pick as one you can't pick
         public string ZoneOnScreen = ""; // its zone as the client shows it; empty until it does
         public string CardOnScreen = ""; // the card it is, its place in that zone, from 1, and the player it belongs to, as the client shows them
         public int PositionOnScreen, ControllerOnScreen;
@@ -94,6 +95,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         if (source is "GameState.DebugPrintEntityChoices" or "GameState.SendChoices" or "GameState.DebugPrintEntitiesChosen")
         {
             Game?.Choosing = source == "GameState.DebugPrintEntityChoices";
+            UpdateHeroesToPick();
             return;
         }
 
@@ -128,7 +130,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         {
             // shortcut: a reconnect also prints CREATE_GAME and loses the picked hero, handle it when reconnects show up in real logs.
             entities.Clear(); playerNames.Clear(); tribesSeen.Clear();
-            ourHero = 0; inGame = false; Game = null; gameStart = now; InAnyGame = true;
+            ourHero = 0; inGame = false; pickOnScreen = false; Game = null; gameStart = now; InAnyGame = true;
             actions = 0; recruitStart = null; recruitTime = TimeSpan.Zero;
             gameHeader = newOddsEngine is null ? null : [];
             shopCards.Clear(); heldCards.Clear(); counterTags.Clear(); lasting.Clear(); nextTurn.Clear(); boardsToShow.Clear();
@@ -209,17 +211,21 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             case (var player, "HERO_ENTITY", var hero) when Player(dummy: false) is { } us && Get(Resolve(player)) == us:
                 SeeBoardOwner(Get(int.Parse(hero)).Int("PLAYER_ID") is not 0 and var owner && owner == us.Int("BACON_DUO_TEAMMATE_PLAYER_ID"));
                 break;
+            case (var player, "MULLIGAN_STATE", var state) when Get(Resolve(player)) == Player(dummy: false):
+                (pickOnScreen, boardUnknown) = (state == "INPUT", false);
+                UpdateHeroesToPick();
+                break;
             case (var entity, var tag, var value) when IsCounterTag(tag): SeeCounterTag(Resolve(entity), tag, value); break;
             case (var entity, var tag, var value): SeeClientTag(Resolve(entity), tag, value); break;
         }
     }
 
     /// <summary>
-    /// Sees whose board is on screen in a Duos recruit turn. The log doesn't have it, so whoever feeds the tracker calls this now and then between lines.
+    /// Sees whose board, or whose heroes to pick, are on screen in a Duos recruit turn or at hero pick. The log doesn't have it, so whoever feeds the tracker calls this now and then between lines.
     /// </summary>
     public void SeeBoardOnScreen()
     {
-        if (Game is not { Mode: Mode.Duos } || recruitStart is null || boardUnknown || now < liveFrom) return;
+        if (Game is not { Mode: Mode.Duos } || recruitStart is null && !Picking || boardUnknown || now < liveFrom) return;
         var theirs = ReadMemory(r => r.ReadTeammateOnScreen());
         boardUnknown = theirs is null; // a read that fails can take long: not again before the next turn
         Game.LookingAtTeammate = theirs == true;
@@ -233,6 +239,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         card.CardOnScreen = cardId;
         SeeShopCard(card);
         SeeHeldCard(card);
+        UpdateHeroesToPick();
     }
 
     // The client shows a tag of a card.
@@ -246,6 +253,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                 card.FirstOnScreen = number == 1;
                 if (Game is not null) UpdateLeaderboard();
                 break;
+            case "BACON_LOCKED_MULLIGAN_HERO": card.LockedOnScreen = number == 1; break;
             case "ZONE": card.ZoneOnScreen = value; break;
             case "ZONE_POSITION": card.PositionOnScreen = number; break;
             case "CONTROLLER": card.ControllerOnScreen = number; break;
@@ -256,6 +264,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         if (tag is "ZONE" or "ZONE_POSITION" or "CONTROLLER") SeeShopCard(card);
         if (tag is "ZONE" or "CONTROLLER") SeeHeldCard(card);
         if (tag is "ZONE" or FirstNumber or SecondNumber) SeeCounterCard(card, tag, number);
+        if (tag is "ZONE" or "ZONE_POSITION" or "CONTROLLER" or "BACON_LOCKED_MULLIGAN_HERO") UpdateHeroesToPick();
     }
 
     // The game's TURN counts recruit and combat phases separately.

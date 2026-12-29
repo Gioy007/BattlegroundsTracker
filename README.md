@@ -5,6 +5,7 @@ An overlay for Hearthstone Battlegrounds on Windows, for Solo and Duos. It draws
 - **Combat odds:** your chances, or your team's, to win, tie or lose each Combat, and to knock out or be knocked out, and the most damage a loss can do, once the Combat has started.
 - **Tier list:** the minions and Tavern spells of this Game, by Tier, Tribe and keyword. Pin the cards, the Tribes, the Comps or the keywords you look for, and the overlay frames their Tier in gold in the shop until the Game ends. A dashed frame is for a Comp's Support cards and for those that only interact with a keyword, as Brann Bronzebeard does with Battlecry. An open list folds away during a Combat and comes back with the shop.
 - **Comps:** those you can go for in this lobby, with their Core cards, their Support cards, how to play them and when to commit. They are [HSReplay's comp guides](https://hsreplay.net/battlegrounds/comps/).
+- **Hero tips:** while you pick a hero, how to play each one you can pick, under its Reroll button. Your own hero's stays in the Tier list's Hero tab for the whole Game, with the cards it names. They are JeefHS's hero guides on HSReplay.
 - **Suggested Comps:** while you buy, up to three Comps that the cards on your board and in your hand are closest to, taking turns in the bottom right corner, each with a line on what it is about. The cards you have are in colour, the ones to look for are dimmed. Click one to pin it.
 - **Last-seen boards:** hover a portrait on the leaderboard to see the board that player had when you last met them.
 - **Counters:** the bonuses you have built up, such as those of your Tavern spells and your Tribes, growing live during a Combat, and next turn's Gold. In Duos, your teammate's while their board is on screen.
@@ -22,7 +23,7 @@ The tracker has no window: right-click its star next to the clock to hide panels
 
 - It reads the log that Hearthstone writes, and your Rating, the lobby's Tribes and, in Duos, whose board you are looking at from the game's memory. It only reads: it never changes the game or plays for you. When a Hearthstone update keeps it from reading your Rating or the Tribes, the star's menu says so.
 - The installer turns that log on in two settings files, `%LOCALAPPDATA%\Blizzard\Hearthstone\log.config` and `client.config` in Hearthstone's folder. They stay after you uninstall. You can untick this step if another deck tracker has already done it.
-- It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com) and, when a Game starts or you open the Comps, the guides from HSReplay, at most once a day. Once an hour it asks GitHub whether there is a new release of the tracker. It sends nothing about you or your Games.
+- It downloads card data and pictures from [HearthstoneJSON](https://hearthstonejson.com) and, when a Game starts or you open the Comps, the Comps and the Hero tips from HSReplay, each at most once a day. Once an hour it asks GitHub whether there is a new release of the tracker. It sends nothing about you or your Games.
 - Your finished Games are saved in `%LOCALAPPDATA%\BattlegroundsTracker\games`.
 
 ## Build it yourself

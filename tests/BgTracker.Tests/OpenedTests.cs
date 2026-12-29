@@ -32,5 +32,6 @@ public class OpenedTests
         Assert.Equal(new(4), Opened.Nothing.Pick(Tab.Tribes).Pick(4));
         Assert.Equal(new(4), Opened.Nothing.Pick(Tab.Comps).Pick("12").Pick(4));
         Assert.Equal(new(null, Tab.Comps), new Opened(4).Pick(Tab.Comps));
+        Assert.Equal((new(null, Tab.Hero), new(4)), (new Opened(4).Pick(Tab.Hero), Opened.Nothing.Pick(Tab.Hero).Pick(4)));
     }
 }

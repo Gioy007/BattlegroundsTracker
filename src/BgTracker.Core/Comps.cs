@@ -50,14 +50,8 @@ public sealed partial class Comps
         JsonSerializer.Deserialize<Guide[]>(json, Json)?.Where(g => !g.Hidden).ToList() is { Count: > 0 } guides ? new(guides, cards) : throw new JsonException("No Comps.");
 
     /// <summary>The Comps, asked for at most once a day and else from the cache; null when there are none, not even old ones.</summary>
-    public static Comps? Load(string cacheDir, Cards cards, HttpClient http)
-    {
-        Comps Read(byte[] json) => Parse(new MemoryStream(json), cards);
-        if (CachedFile.Get("https://hsreplay.net/api/v1/battlegrounds/comp_guides/?language=en", Path.Combine(cacheDir, "comps.json"), TimeSpan.FromDays(1), http, json => Read(json)) is not { } path)
-            return null;
-        try { return Read(File.ReadAllBytes(path)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
-    }
+    public static Comps? Load(string cacheDir, Cards cards, HttpClient http) =>
+        CachedFile.Read("https://hsreplay.net/api/v1/battlegrounds/comp_guides/?language=en", Path.Combine(cacheDir, "comps.json"), TimeSpan.FromDays(1), http, json => Parse(json, cards));
 
     /// <summary>Those you can go for in a Game: of the Lobby tribes or without a Tribe. All of them until the Lobby tribes are known, and without a Game.</summary>
     public IReadOnlyList<Comp> For(Game? game) => game?.LobbyTribes is { } lobby
@@ -66,10 +60,10 @@ public sealed partial class Comps
     // HSReplay counts from 1, the best.
     static string Grade(int tier) => tier <= 1 ? "S" : $"{(char)('A' + tier - 2)}";
 
-    // Card names stand in the texts as [[Name||number]].
     static string Plain(string? text) => CardNameRx().Replace(text ?? "", "$1").Trim();
 
-    [GeneratedRegex(@"\[\[(.+?)(?:\|\|.*?)?\]\]")] private static partial Regex CardNameRx();
+    // Card names stand in HSReplay's texts as [[Name||number]].
+    [GeneratedRegex(@"\[\[(.+?)(?:\|\|(.*?))?\]\]")] internal static partial Regex CardNameRx();
 
     // A guide as HSReplay gives it. The cards and the Tribe are the game's own numbers.
     sealed record Guide(int Id, string Name, int Tier, int TierRank, int Difficulty, int? PrimaryTribe, int[]? CoreCards, int[]? AddonCards,

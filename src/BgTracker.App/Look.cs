@@ -36,6 +36,15 @@ static class Look
         VerticalAlignment = VerticalAlignment.Center,
     };
 
+    /// <summary>A Hero tip, over as many lines as it takes, with the names of cards in gold.</summary>
+    public static TextBlock Tip(HeroTip tip, double size)
+    {
+        var text = Text("", size);
+        (text.TextWrapping, text.TextTrimming) = (TextWrapping.Wrap, TextTrimming.None);
+        foreach (var (piece, isCard) in tip.Text) text.Inlines.Add(new System.Windows.Documents.Run(piece) { Foreground = isCard ? Gold : Ink });
+        return text;
+    }
+
     /// <summary>A figure or a heading, in bold.</summary>
     public static TextBlock Figure(string text, double size, Brush? color = null) => Text(text, size, color, FontWeights.Bold);
 

@@ -60,6 +60,10 @@ _Avoid_: Speed, actions per minute of game
 A value a player's cards build up over a **Game**, such as the bonus of their Blood Gems or their free Refreshes. It grows during a **Combat** too, but only by what lasts: a bonus that ends with the Combat is not part of it. In Duos your teammate has their own.
 _Avoid_: Buff tracker, stat, widget
 
+**Hero tip**:
+What a guide's author advises for playing a hero, in a few sentences that may name cards to look for.
+_Avoid_: Hero guide, hint, hero stats
+
 ## Minions
 
 **Shop**:

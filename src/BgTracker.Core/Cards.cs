@@ -44,6 +44,7 @@ public sealed class Card
     [JsonInclude] internal string[] Mechanics { get; init; } = [];
     [JsonInclude] internal string[] ReferencedTags { get; init; } = [];
     [JsonInclude] internal int DbfId { get; init; }
+    [JsonInclude, JsonPropertyName("battlegroundsSkinParentId")] internal int SkinOfDbfId { get; init; } // the hero that a skin is of; 0 for any other card
     [JsonInclude, JsonPropertyName("battlegroundsPremiumDbfId")] internal int GoldenDbfId { get; init; }
 }
 

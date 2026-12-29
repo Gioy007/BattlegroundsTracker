@@ -73,7 +73,7 @@ static class Program
         var updating = false;
         using var http = new HttpClient();
         Cards LoadCards() => Cards.Load(Cards.CacheDir, http);
-        overlay.TierList.LoadComps = cards => Comps.Load(Comps.CacheDir, cards, http);
+        overlay.TierList.LoadGuides = cards => (Comps.Load(Comps.CacheDir, cards, http), HeroTips.Load(HeroTips.CacheDir, cards, http));
         // shortcut: reads run on the log follower, so at a Game's end the Rating after holds it up to 15 s while the game receives it,
         // move that read off the follower if the overlay visibly lags after Games.
         var memory = new MemoryReader();
@@ -136,6 +136,7 @@ static class Program
             overlay.TierList.Follow(tracker, tracker.Cards != Cards.None ? tracker.Cards : cards);
             overlay.LastSeenBoards.Follow(tracker);
             overlay.CombatOdds.Follow(tracker);
+            overlay.HeroTips.Follow(tracker);
             overlay.Pinned.Follow(tracker);
             overlay.SuggestedComps.Follow(tracker);
             overlay.Counters.Follow(tracker);

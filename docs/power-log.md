@@ -86,6 +86,9 @@ Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind 
   - GameState leaves the Combat about a second into it and fills the next shop, up to 81 s before the client has shown the Combat (173 of 191 real Combats). So the shop is read from PowerTaskList alone, from its `BACON_IN_COMBAT_PHASE=0` on.
   - A card in the shop can turn into another: the client shows it with a `CHANGE_ENTITY`, and its place doesn't change.
 - **Choices**, such as a Discover's, cover the shop from `GameState.DebugPrintEntityChoices` until `GameState.SendChoices`. Each of the 129 in five saved logs has both.
+- **Hero pick:** four heroes under your Player in `ZONE=HAND`. PowerTaskList first moves them around, in the same batch of lines that ends with `MULLIGAN_STATE=INPUT` on your Player: only from there on is their `ZONE_POSITION` where you see them, and it lasts until `GameState.SendChoices` with `ChoiceType=MULLIGAN`.
+  - `BACON_LOCKED_MULLIGAN_HERO=1` is on the heroes you see but can't pick: the outer two in all 30 picks of fourteen logs.
+  - No saved log has a Reroll. The tracker takes it either way: the same entity turned into another card, or another entity in its place.
 - **Counter tags:** the game keeps your running values on your Player entity.
   - `BACON_BLOODGEMBUFFATKVALUE` and `…HEALTHVALUE` are what your Blood Gems give on top of 1/1.
   - `TAVERN_SPELL_ATTACK_INCREASE` and `…HEALTH_INCREASE` are the bonus of your Tavern spells.

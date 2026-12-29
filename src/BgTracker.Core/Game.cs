@@ -24,6 +24,9 @@ public sealed class Game(Mode mode)
     /// <summary>Card IDs of the heroes offered at hero pick, the picked one included.</summary>
     public IReadOnlyList<string> HeroesOffered { get; internal set; } = [];
 
+    /// <summary>The heroes on screen while you pick one, left to right; empty before and after. Replaced as a whole, so another thread can read it.</summary>
+    public IReadOnlyList<HeroToPick> HeroesToPick { get; internal set; } = [];
+
     /// <summary>Card ID of the picked hero; null until the pick.</summary>
     public string? Hero { get; internal set; }
 
