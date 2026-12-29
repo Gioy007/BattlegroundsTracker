@@ -22,7 +22,7 @@ public sealed partial class Cards
     public IReadOnlyList<TierGroup> TierList(Game? game, int? tier = null, string? group = null, string? keyword = null)
     {
         var cards = Offered(game).Where(m => (tier is null || m.Card.Tier == tier) && (group is null || m.Group == group)
-            && (keyword is null || m.Card.Keywords.Contains(keyword))).ToList();
+            && (keyword is null || m.Card.Keywords.ContainsKey(keyword))).ToList();
         return tier is null
             ? [.. cards.Select(m => m.Card).Distinct().GroupBy(c => c.Tier).OrderBy(g => g.Key).Select(g => new TierGroup($"Tier {g.Key}", [.. g]))]
             : [.. cards.GroupBy(m => m.Group, m => m.Card).OrderBy(g => Order(g.Key)).Select(g => new TierGroup(g.Key, [.. g]))];

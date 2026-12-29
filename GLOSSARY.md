@@ -91,7 +91,7 @@ How strong a **Comp** is held to be, from S, the best, downwards.
 _Avoid_: Tier, rating, power level
 
 **Pinned card**:
-A card you marked, on its own or through its **Tribe** or a **Comp**, so that the overlay frames its **Tier** in gold whenever the **Shop** offers it: with a dashed frame when it is only a pinned Comp's **Support card**. Pins last until the **Game** ends.
+A card you marked, on its own or through its **Tribe**, a **Comp** or a **Keyword**, so that the overlay frames its **Tier** in gold whenever the **Shop** offers it: with a dashed frame when it is only a pinned Comp's **Support card**, or only interacts with a pinned Keyword. Pins last until the **Game** ends.
 _Avoid_: Favourite, wish list
 
 **Tier**:
@@ -107,7 +107,7 @@ A minion type that can make up a lobby, such as Beast, Mech or Undead.
 _Avoid_: Race, minion type, subset
 
 **Keyword**:
-A named ability that cards carry or are about, such as Battlecry, Rally or Divine Shield.
+A named ability, such as Battlecry, Rally or Divine Shield, that a card has or only interacts with: Brann Bronzebeard has no Battlecry but interacts with it.
 _Avoid_: Mechanic, ability, tag
 
 **Lobby tribes**:

@@ -5,7 +5,7 @@ using System.Windows.Shapes;
 
 namespace BgTracker;
 
-/// <summary>A gold frame around the Tier flag of each Pinned card that the shop offers; a dashed one for a Comp's Support cards.</summary>
+/// <summary>A gold frame around the Tier flag of each Pinned card that the shop offers; a dashed one for a Comp's Support cards and those that only interact with a Keyword.</summary>
 sealed class PinnedPanel : Canvas
 {
     // The edge of the game's Tier flag, 331 long: the dashes go round it twelve times.

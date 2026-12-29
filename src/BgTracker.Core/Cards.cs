@@ -21,8 +21,12 @@ public sealed class Card
     /// <summary>What a Tavern spell costs; 0 for minions, which all cost the same.</summary>
     public int Cost { get; init; }
 
-    /// <summary>The keywords the card carries or its text is about, of those in <see cref="BgTracker.Keywords.All"/>.</summary>
-    public IEnumerable<string> Keywords => Mechanics.Concat(ReferencedTags).Select(t => BgTracker.Keywords.ByTag.GetValueOrDefault(t)).OfType<string>();
+    /// <summary>
+    /// The keywords the card is about, of those in <see cref="BgTracker.Keywords.All"/>, and whether it has each one or only interacts with it,
+    /// as Brann Bronzebeard does with Battlecry.
+    /// </summary>
+    [JsonIgnore] public IReadOnlyDictionary<string, bool> Keywords => keywords ??= BgTracker.Keywords.Of(this);
+    IReadOnlyDictionary<string, bool>? keywords;
 
     /// <summary>A minion the shop can offer; Golden versions are not in the pool.</summary>
     [JsonPropertyName("isBattlegroundsPoolMinion")] public bool IsPoolMinion { get; init; }
@@ -36,6 +40,7 @@ public sealed class Card
     /// <summary>The card's Golden version; null if it has none.</summary>
     public Card? Golden { get; internal set; }
 
+    [JsonInclude] internal string Text { get; init; } = "";
     [JsonInclude] internal string[] Mechanics { get; init; } = [];
     [JsonInclude] internal string[] ReferencedTags { get; init; } = [];
     [JsonInclude] internal int DbfId { get; init; }

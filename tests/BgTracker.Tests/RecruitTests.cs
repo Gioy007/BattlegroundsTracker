@@ -152,6 +152,19 @@ public class RecruitTests
     }
 
     [Fact]
+    public void APinnedKeywordMarksTheCardsThatHaveItWhollyAndThoseThatInteractWithItLess()
+    {
+        // After the first three come Brann's Blessing, which is about Battlecries, and Mantid Queen, which has Venomous.
+        var tracker = Replay(FirstTurn(), Card(104, "BG28_509", player: 11, position: 4, type: "BATTLEGROUND_SPELL"), Card(105, "BG22_402", player: 11, position: 5, attack: 5, health: 5));
+        var pins = Pinned("Battlecry", "Venomous");
+        Assert.Equal([(3, false), (4, true)], pins.Marked(tracker.Game, tracker.Cards));
+
+        // The strongest reason counts.
+        pins.Toggle("BG28_509");
+        Assert.Equal([(3, true), (4, true)], pins.Marked(tracker.Game, tracker.Cards));
+    }
+
+    [Fact]
     public void NothingIsMarkedWhileTheGameOffersAChoiceOverTheShop()
     {
         var tracker = Replay(FirstTurn(), "D 22:17:50.0 GameState.DebugPrintEntityChoices() - id=2 Player=Me#1234 TaskList=1196 ChoiceType=GENERAL CountMin=1 CountMax=1");

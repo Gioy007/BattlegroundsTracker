@@ -8,7 +8,7 @@ namespace BgTracker;
 /// <summary>
 /// The Tier list, in the right margin: buttons for the Tiers, and tabs with the Tribes, the Comps and the Keywords. An entry of a tab opens its cards under it,
 /// and the others stay where they are; cards that don't fit go on in more columns towards the board. Resting on a card shows it whole with its Golden version;
-/// clicking it pins it, and clicking the pin of a Tribe or a Comp, or a Tribe's heading, pins that. It shows in a Game and between Games, never in
+/// clicking it pins it, and clicking the pin of a Tribe, a Comp or a Keyword, or a Tribe's heading, pins that. It shows in a Game and between Games, never in
 /// Hearthstone's other modes. What is open folds away during a Combat, and the buttons stay.
 /// </summary>
 sealed partial class TierListPanel : StackPanel
@@ -111,7 +111,7 @@ sealed partial class TierListPanel : StackPanel
                     AddEntry(name, Short(name), 24, Hues.GetValueOrDefault(name, Look.Muted), CardArt.Icon(name), 62, Cards.IsTribe(name) ? (Pins.Contains(name), () => Pins.Toggle(name)) : null);
                 break;
             case Tab.Keywords:
-                foreach (var name in Keywords.All) AddEntry(name, name, 22, Look.Gold);
+                foreach (var name in Keywords.All) AddEntry(name, name, 22, Look.Gold, pin: (Pins.Contains(name), () => Pins.Toggle(name)));
                 break;
             case Tab.Comps: FillComps(); return;
         }
