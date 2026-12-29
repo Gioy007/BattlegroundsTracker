@@ -11,10 +11,12 @@ Building needs the .NET 10 SDK and Rust stable 1.95 or later, with the MSVC buil
 - Overlay app: `dotnet run --project src/BgTracker.App`. It has no window of its own; quit from its tray icon (Exit).
 - Console, for developers: `dotnet run --project src/BgTracker -- <path to Power.log>` replays a saved log and prints what the tracker sees, with the Combat odds of every Combat, Solo or Duos, or why there are none. Without a path it follows the live log. It never saves Games.
 - Odds check, for developers: `dotnet run --project src/BgTracker -- --check-odds <Power.log>...` replays saved logs and prints every Combat's odds next to how it really ended. Solo and Duos each have their own list and summary over all the logs: how many Combats had odds, the cards to blame for the rest, and the Brier scores with calibration buckets. Those cards have their real names, even the ones that the game hides and the overlay calls "a secret" or "a hidden card". It never saves Games.
-- Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--card C] [--board S] [--game G]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
+- Offscreen render: `dotnet run --project src/BgTracker.App -- --render <Power.log> <out.png> [--line N] [--tier T] [--tribes T] [--comps C] [--keywords K] [--card C] [--pin P] [--board S] [--game G]`. It draws the overlay at 1920x1080 into a PNG without showing a window.
   - It shows the state after line N, or at the end of the log by default. The end of an earlier launch's log is between Games: give a line number to see its last Game.
   - Like the live overlay, it shows what the client has shown by that line: a Combat's end comes with its PowerTaskList lines.
   - It runs the real combat odds engine, so the latest Combat odds show from that Combat's first attack on, in Duos a quarter of a second later.
+  - `--tribes T`, `--comps C` and `--keywords K` open that tab and its entry with that number from the top, or only the tab when there is none there (99).
+  - `--pin P` pins the shop's card P, counted from the left, and the open Comp too.
   - `--tier T` opens Tier T's list, and `--card C` shows the whole picture of its card C, counted from 1 at the top.
   - `--board S` shows the Last-seen board of leaderboard portrait S, counted from 1 at the top.
   - Between Games it shows the Session panel; `--game G` shows the Final board of the Session's Game G, 1 being the latest.

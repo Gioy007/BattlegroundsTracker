@@ -4,14 +4,10 @@ using System.Windows.Controls;
 
 namespace BgTracker;
 
-// The Comps, which open in the place of the Tier list's cards: the list of those you can go for, or one with its cards and how to play it.
+// The Comps' tab: those you can go for, and the open one's cards and how to play it.
 sealed partial class TierListPanel
 {
-    const double CompHeight = 34;
-
     (Comps? Comps, Cards Cards, DateTime Asked)? loaded;
-    bool showingComps;
-    int? openComp;
 
     /// <summary>Loads the Comps, with a card data. Called off the UI thread, when a Game starts or you open them.</summary>
     public Func<Cards, Comps?> LoadComps { get; set; } = _ => null;
@@ -25,15 +21,7 @@ sealed partial class TierListPanel
     public Task LoadingComps { get; private set; } = Task.CompletedTask;
 
     /// <summary>The Comp whose cards are listed; null for none.</summary>
-    public Comp? OpenedComp => showingComps ? loaded?.Comps?.For(game).FirstOrDefault(c => c.Id == openComp) : null;
-
-    /// <summary>Opens the Comps, as clicking their button does, and one of them by its place in the list if there is one there.</summary>
-    public void OpenComps(int place)
-    {
-        showingComps = true;
-        openComp = loaded?.Comps?.For(game).ElementAtOrDefault(place)?.Id;
-        Fill();
-    }
+    public Comp? OpenedComp => open.Tab == Tab.Comps ? Comps?.For(game).FirstOrDefault(c => $"{c.Id}" == open.Entry) : null;
 
     void AskForComps()
     {
@@ -60,46 +48,12 @@ sealed partial class TierListPanel
             return;
         }
 
-        if (OpenedComp is { } open) { FillComp(open); return; }
-        var list = comps.For(game);
-        main.Measure(new Size(ColumnWidth, double.PositiveInfinity));
-        var first = (int)((Room - main.DesiredSize.Height) / (CompHeight + Gap));
-        foreach (var comp in list.Take(first)) main.Children.Add(CompRow(comp));
-        foreach (var more in list.Skip(first).Chunk((int)(Room / (CompHeight + Gap))))
-        {
-            var column = AddColumn();
-            foreach (var comp in more) column.Children.Add(CompRow(comp));
-        }
-    }
-
-    FrameworkElement CompRow(Comp comp)
-    {
-        var grade = new Cut(0, 7) { Width = 28, Background = Look.Gold, Child = Look.Figure(comp.Grade, 20, Look.OnBright).Centered() };
-        var picture = Art.Slice(comp.CoreCards.FirstOrDefault()?.Id, 42, CompHeight, 7, 7);
-        picture.Margin = new Thickness(-4.5, 0, 0, 0);
-        var texts = new StackPanel
-        {
-            Margin = new Thickness(4, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
-            Children = { Look.Text(comp.ShortName, 14, weight: FontWeights.SemiBold), Look.Text(About(comp), 12.5, Look.Muted) },
-        };
-        var pin = Pins.Contains(comp) ? Look.Symbol(Look.Pin, 12, Look.Gold) : new();
-        pin.Margin = new Thickness(0, 0, Pins.Contains(comp) ? 7 : 0, 0);
-        DockPanel.SetDock(pin, Dock.Right);
-        return Button(new Border { Height = CompHeight, Margin = new Thickness(0, Gap, 0, 0), Background = Look.Deep, Child = new DockPanel { Children = { grade, picture, pin, texts } } },
-            () => openComp = comp.Id);
-    }
-
-    void FillComp(Comp comp)
-    {
-        var name = Look.Text(comp.Name, 14.5, weight: FontWeights.Bold);
-        (name.TextWrapping, name.TextTrimming) = (TextWrapping.Wrap, TextTrimming.None);
-        var back = new DockPanel { Children = { Look.Symbol(Look.Back, 12, Look.Gold), new StackPanel { Margin = new Thickness(7, 4, 18, 4), Children = { name, Look.Text($"Grade {comp.Grade}, {About(comp)}", 13) } } } };
-        back.Margin = new Thickness(7, 0, 7, 0);
-        main.Children.Add(Button(new Grid
-        {
-            Margin = new Thickness(0, 2, 0, 0), Background = Look.Raised, Children = { back, PinButton(Pins.Contains(comp), () => Pins.Toggle(comp)) },
-        }, () => openComp = null));
-        AddRows(main, new[] { new TierGroup("Core cards", comp.CoreCards), new TierGroup("Support cards", comp.SupportCards) }.Where(g => g.Cards.Count > 0));
+        // shortcut: more than 34 Comps between Games run off the screen, split them by Tribe when HSReplay has that many.
+        foreach (var one in comps.For(game))
+            AddEntry($"{one.Id}", one.ShortName, 26, Look.Gold, one.Tribe is null ? null : CardArt.Icon(one.Tribe), 30, (Pins.Contains(one), () => Pins.Toggle(one)), one.Grade);
+        if (OpenedComp is not { } comp) return;
+        list.Children.Add(Note(About(comp)));
+        AddCards([.. new[] { new TierGroup("Core cards", comp.CoreCards), new TierGroup("Support cards", comp.SupportCards) }.Where(g => g.Cards.Count > 0)]);
 
         var column = AddColumn();
         foreach (var (heading, text) in new[] { ("How to play", comp.HowToPlay), ("When to commit", comp.WhenToCommit) })

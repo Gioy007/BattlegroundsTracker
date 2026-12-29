@@ -20,7 +20,7 @@ static class Look
     // Windows' own symbols: its icon font, which Windows 10 has under the second name, and an older font for what that one lacks.
     static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets"), Emblems = new("Segoe UI Symbol");
 
-    public const string Bolt = "\uE945", Star = "\uE735", Pin = "\uE841", PinOff = "\uE718", Eye = "\uE890", Past = "\uE81C", Warning = "\uE7BA", Outside = "\uE8A7", Back = "\uE72B",
+    public const string Bolt = "\uE945", Star = "\uE735", Pin = "\uE841", PinOff = "\uE718", Eye = "\uE890", Past = "\uE81C", Warning = "\uE7BA", Outside = "\uE8A7",
         Up = "\uE70E", Down = "\uE70D", Trophy = "\U0001F3C6", Skull = "\U0001F480";
 
     public static SolidColorBrush Of(uint argb)

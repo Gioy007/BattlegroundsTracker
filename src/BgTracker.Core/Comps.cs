@@ -11,7 +11,7 @@ public sealed record Comp(int Id, string Name, string Grade, int Difficulty, str
     string HowToPlay, string WhenToCommit)
 {
     /// <summary>The name without the Tribe it often begins with, as in "Mechs - Divine Shield".</summary>
-    public string ShortName => Tribe is { } tribe && Name.StartsWith(tribe) && Name.IndexOf(" - ") is > 0 and var dash ? Name[(dash + 3)..] : Name;
+    public string ShortName => Tribe is { } tribe && Name.StartsWith(tribe) && Name.LastIndexOf(" - ") is > 0 and var dash ? Name[(dash + 3)..] : Name;
 }
 
 /// <summary>The Comps of HSReplay's comp guides.</summary>

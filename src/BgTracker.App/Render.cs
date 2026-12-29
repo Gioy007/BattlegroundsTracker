@@ -15,11 +15,12 @@ namespace BgTracker;
 static class Render
 {
     const string Usage = """
-        Usage: BgTracker.App --render <Power.log> <out.png> [--line N] [--tier T] [--comps C] [--card C] [--pin P] [--board S] [--game G]
+        Usage: BgTracker.App --render <Power.log> <out.png> [--line N] [--tier T] [--tribes T] [--comps C] [--keywords K] [--card C] [--pin P] [--board S] [--game G]
           --line N   the state after the log's line N, 1 being the first; without it, the end of the log,
                      which is between Games if Hearthstone has been started again since
           --tier T   Tier T's list open, 1 to 7
-          --comps C  the Comps open, and Comp C of their list, from the top; without one there, the list
+          --tribes T, --comps C, --keywords K
+                     that tab open, and its entry T, C or K from the top; without one there, the entries
           --card C   the whole card of the list's row C, from the top
           --pin P    the shop's card P pinned, from the left; with --comps the open Comp too
           --board S  the Last-seen board of the leaderboard's portrait S, 1 to 8 from the top
@@ -32,7 +33,7 @@ static class Render
         var options = new Dictionary<string, int>();
         var valid = args.Length >= 2 && args.Length % 2 == 0;
         for (var i = 2; valid && i < args.Length; i += 2)
-            valid = args[i] is "--line" or "--tier" or "--comps" or "--card" or "--pin" or "--board" or "--game" && int.TryParse(args[i + 1], out var n) && n > 0 && options.TryAdd(args[i], n);
+            valid = args[i] is "--line" or "--tier" or "--tribes" or "--comps" or "--keywords" or "--card" or "--pin" or "--board" or "--game" && int.TryParse(args[i + 1], out var n) && n > 0 && options.TryAdd(args[i], n);
         if (!valid || options.GetValueOrDefault("--tier") > 7 || options.GetValueOrDefault("--board") > 8)
         {
             Console.Error.WriteLine(Usage);
@@ -68,13 +69,16 @@ static class Render
             root.Measure(new Size(1920, 1080));
             root.Arrange(new Rect(0, 0, 1920, 1080));
             if (options.TryGetValue("--pin", out var place) && tracker.GameOnScreen?.Shop.ElementAtOrDefault(place - 1) is { } pinned) overlay.TierList.Pins.Toggle(pinned);
-            if (options.TryGetValue("--tier", out var tier)) overlay.TierList.Open(tier);
+            int? tier = options.TryGetValue("--tier", out var picked) ? picked : null;
+            if (tier is not null) overlay.TierList.Open(tier);
+            if (options.TryGetValue("--tribes", out var tribe)) overlay.TierList.Open(tier, Tab.Tribes, tribe - 1);
+            if (options.TryGetValue("--keywords", out var keyword)) overlay.TierList.Open(tier, Tab.Keywords, keyword - 1);
             if (options.TryGetValue("--comps", out var comp))
             {
-                overlay.TierList.OpenComps(comp - 1); // between Games they load only now
+                overlay.TierList.Open(null, Tab.Comps); // between Games they load only now
                 overlay.TierList.LoadingComps.Wait();
                 overlay.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
-                overlay.TierList.OpenComps(comp - 1);
+                overlay.TierList.Open(null, Tab.Comps, comp - 1);
                 if (options.ContainsKey("--pin") && overlay.TierList.OpenedComp is { } opened) overlay.TierList.Pins.Toggle(opened);
             }
             root.UpdateLayout();

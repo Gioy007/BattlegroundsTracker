@@ -6,10 +6,10 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// The Tier list, in the right margin: buttons pick a Tier, a Tribe and a Keyword, or the Comps, and the cards the shop can offer open under them,
-/// in more columns towards the board when one is not enough. Resting on a card shows it whole with its Golden version; clicking it pins it,
-/// and clicking the pin of a Tribe or of an open Comp, or a Tribe's heading, pins that. It shows in a Game and between Games, never in Hearthstone's other modes.
-/// What is open folds away during a Combat, and the buttons stay.
+/// The Tier list, in the right margin: buttons for the Tiers, and tabs with the Tribes, the Comps and the Keywords. An entry of a tab opens its cards under it,
+/// and the others stay where they are; cards that don't fit go on in more columns towards the board. Resting on a card shows it whole with its Golden version;
+/// clicking it pins it, and clicking the pin of a Tribe or a Comp, or a Tribe's heading, pins that. It shows in a Game and between Games, never in
+/// Hearthstone's other modes. What is open folds away during a Combat, and the buttons stay.
 /// </summary>
 sealed partial class TierListPanel : StackPanel
 {
@@ -29,10 +29,8 @@ sealed partial class TierListPanel : StackPanel
     readonly DispatcherTimer previewDelay = new() { Interval = TimeSpan.FromSeconds(0.25) };
     Game? game;
     Cards cards = Cards.None;
-    int? tier;
-    string? group, keyword;
-    Menu open;
-    (int?, string?, string?, Menu, bool, int?) folded; // what was open when the Combat on screen started
+    Opened open = Opened.Nothing, folded = Opened.Nothing; // now, and when the Combat on screen started
+    StackPanel list = new(); // the cards, under the entry they belong to
     bool spellsOpen;
     int? spells; // how many Tavern spells the list has, when they fold under their heading
     readonly List<(Card Card, FrameworkElement Row)> listed = [];
@@ -41,15 +39,6 @@ sealed partial class TierListPanel : StackPanel
 
     // How high a column can be: in a Game it ends above the Suggested Comps.
     double Room => OverlayWindow.BaselineHeight - Top - (game is null ? 12 : SuggestedCompsPanel.Above + 6);
-
-    // What is open under the buttons to pick from.
-    enum Menu { None, Tribes, Keywords }
-
-    (int?, string?, string?, Menu, bool, int?) Opened
-    {
-        get => (tier, group, keyword, open, showingComps, openComp);
-        set => (tier, group, keyword, open, showingComps, openComp) = value;
-    }
 
     /// <summary>The Pinned cards, which you pin here.</summary>
     public Pins Pins { get; } = new();
@@ -79,9 +68,9 @@ sealed partial class TierListPanel : StackPanel
         shown = now;
         Dispatcher.InvokeAsync(() =>
         {
-            if (this.game != game) (Opened, folded, spellsOpen) = (default, default, false);
-            if (turned && inCombat) (folded, Opened) = (Opened, default);
-            else if (turned && Opened == default) Opened = folded; // unless you have opened something else during the Combat
+            if (this.game != game) (open, folded, spellsOpen) = (Opened.Nothing, Opened.Nothing, false);
+            if (turned && inCombat) (folded, open) = (open, Opened.Nothing);
+            else if (turned && open == Opened.Nothing) open = folded; // unless you have opened something else during the Combat
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Pins.Follow(game);
@@ -90,10 +79,16 @@ sealed partial class TierListPanel : StackPanel
         });
     }
 
-    /// <summary>Opens a Tier's list, as clicking its button does; null closes it.</summary>
-    public void Open(int? tier)
+    /// <summary>Opens a tab and one of its entries, by its place from the top if there is one there, or a Tier, as clicking them does.</summary>
+    public void Open(int? tier, Tab tab = Tab.None, int place = -1)
     {
-        this.tier = tier;
+        var entry = tab switch
+        {
+            Tab.Tribes => cards.TierListGroups(game).ElementAtOrDefault(place),
+            Tab.Comps => Comps?.For(game).ElementAtOrDefault(place) is { } comp ? $"{comp.Id}" : null,
+            _ => Keywords.All.ElementAtOrDefault(place),
+        };
+        open = new(tier, tab, entry);
         Fill();
     }
 
@@ -101,27 +96,67 @@ sealed partial class TierListPanel : StackPanel
     {
         hovered = null;
         listed.Clear();
-        // A Tribe picked before the Lobby tribes were known may not be one of them.
-        if (group is not null && !cards.TierListGroups(game).Contains(group)) group = null;
-        if (tier is not null || group is not null || keyword is not null) showingComps = false;
-        if (!showingComps) openComp = null;
+        // A Tribe opened before the Lobby tribes were known may not be one of them.
+        if (open.Group is not null && !cards.TierListGroups(game).Contains(open.Group)) open = open with { Entry = null };
         ShowPreview();
         FillButtons();
         columns.Children.Clear();
         while (main.Children.Count > 1) main.Children.RemoveAt(1);
-        if (showingComps) { FillComps(); return; }
-        if (tier is null && group is null && keyword is null) return;
+        list = new();
+        switch (open.Tab)
+        {
+            case Tab.None: main.Children.Add(list); break;
+            case Tab.Tribes:
+                foreach (var name in cards.TierListGroups(game))
+                    AddEntry(name, Short(name), 24, Hues.GetValueOrDefault(name, Look.Muted), CardArt.Icon(name), 62, Cards.IsTribe(name) ? (Pins.Contains(name), () => Pins.Toggle(name)) : null);
+                break;
+            case Tab.Keywords:
+                foreach (var name in Keywords.All) AddEntry(name, name, 22, Look.Gold);
+                break;
+            case Tab.Comps: FillComps(); return;
+        }
+        var (tier, group, keyword) = (open.Tier, open.Group, open.Keyword);
+        if (group is null && keyword is null && (tier is null || open.Tab != Tab.None)) return;
 
         var groups = cards.TierList(game, tier, group, keyword);
         // A whole Tier has as many Tavern spells as three Tribes have minions: they wait under their heading.
         spells = group is null && keyword is null ? groups.FirstOrDefault(g => g.Name == Cards.TavernSpells)?.Cards.Count : null;
         if (spells is not null && !spellsOpen) groups = [.. groups.Select(g => g.Name == Cards.TavernSpells ? g with { Cards = [] } : g)];
-        if (groups.Count == 0) main.Children.Add(Note("No cards here"));
-        else if (game is { LobbyTribes: null }) main.Children.Add(Note("Every Tribe is listed until the lobby's are known"));
+        if (groups.Count == 0) list.Children.Add(Note("No cards here"));
+        else if (game is { LobbyTribes: null }) list.Children.Add(Note("Every Tribe is listed until the lobby's are known"));
+        AddCards(groups);
+    }
+
+    // As many as fit under the open entry with the others after it, and the rest in more columns.
+    void AddCards(IReadOnlyList<TierGroup> groups)
+    {
         main.Measure(new Size(ColumnWidth, double.PositiveInfinity));
         var filled = TierListLayout.Columns(groups, (int)((Room - main.DesiredSize.Height) / RowHeight), (int)(Room / RowHeight));
-        AddRows(main, filled[0]);
+        AddRows(list, filled[0]);
         foreach (var more in filled.Skip(1)) AddRows(AddColumn(), more);
+    }
+
+    // An entry of the open tab, with the cards after it when it is the open one. The pin has its own clicks.
+    void AddEntry(string entry, string name, double height, Brush hue, string? picture = null, double pictureWidth = 0, (bool On, Action Toggle)? pin = null, string? grade = null)
+    {
+        var on = open.Entry == entry;
+        var ink = on ? Look.OnBright : Look.Ink;
+        var row = new DockPanel { Height = height, Margin = new Thickness(0, Gap, 0, 0), Background = on ? hue : Look.Night };
+        void Add(FrameworkElement part, Dock side) { DockPanel.SetDock(part, side); row.Children.Add(part); }
+        var arrow = Look.Symbol(on ? Look.Up : Look.Down, 9, on ? Look.OnBright : Look.Muted);
+        arrow.Margin = new Thickness(7, 0, 6, 0);
+        Add(arrow, Dock.Left);
+        if (grade is not null) Add(new Border { Width = 18, Child = Look.Text(grade, 16, ink, FontWeights.Bold) }, Dock.Left);
+        if (pin is var (pinned, toggle))
+        {
+            var button = new Border { Width = 24, Background = Brushes.Transparent, Child = Look.Symbol(pinned ? Look.Pin : Look.PinOff, 12, on ? Look.OnBright : pinned ? Look.Gold : Look.Muted).Centered() };
+            button.MouseLeftButtonDown += (_, e) => { e.Handled = true; toggle(); }; // not a click on the entry
+            Add(button, Dock.Right);
+        }
+        if (picture is not null && !on) Add(Art.Slice(picture, pictureWidth, height, 8, pin is null ? 0 : 8), Dock.Right);
+        row.Children.Add(Look.Text(name, 14.5, ink, FontWeights.SemiBold));
+        main.Children.Add(Button(row, () => open = open.Pick(entry)));
+        if (on) main.Children.Add(list);
     }
 
     // Each further from the margin, as the list goes on. Two are clear of a shop of seven.
@@ -138,66 +173,30 @@ sealed partial class TierListPanel : StackPanel
         var tiers = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var number in Enumerable.Range(1, 7))
         {
-            var on = tier == number;
+            var on = open.Tier == number;
             tiers.Children.Add(Button(new Cut(6, 6)
             {
                 Width = 30.6, Height = 30, Margin = new Thickness(number == 1 ? 0 : -4, 0, 0, 0), Background = on ? Look.Gold : Look.Night,
                 Child = Look.Figure($"{number}", 21, on ? Look.OnBright : Look.Ink).Centered(),
-            }, () => tier = on ? null : number));
+            }, () => open = open.Pick(number)));
         }
         buttons.Children.Add(tiers);
-        // The rest waits behind three buttons. One with a filter on has its name, and takes it off.
-        var menu = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
-        void Add(string text, double width, bool on, Action pick) => menu.Children.Add(Button(new Cut(5, 5)
-        {
-            Width = width, Height = 23, Margin = new Thickness(menu.Children.Count == 0 ? 0 : -3, 0, 0, 0), Background = on ? Look.Gold : Look.Night,
-            Child = Look.Text(text, 14.5, on ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
-        }, pick));
-        Add(Short(group) ?? "Tribes", 65, group is not null || open == Menu.Tribes, () => (showingComps, group, open) = (false, null, group is null && open != Menu.Tribes ? Menu.Tribes : Menu.None));
-        Add("Comps", 60, showingComps, () => (showingComps, openComp, tier, group, keyword, open) = (!showingComps, null, null, null, null, Menu.None));
-        Add(keyword ?? "Keywords", 71, keyword is not null || open == Menu.Keywords, () => (showingComps, keyword, open) = (false, null, keyword is null && open != Menu.Keywords ? Menu.Keywords : Menu.None));
-        buttons.Children.Add(menu);
-
-        if (open == Menu.Tribes)
-        {
-            var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 3, -3, 0) };
-            foreach (var name in cards.TierListGroups(game))
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 1) };
+        foreach (var (tab, width) in new[] { (Tab.Tribes, 65), (Tab.Comps, 60), (Tab.Keywords, 71) })
+            tabs.Children.Add(Button(new Cut(5, 5)
             {
-                var label = new Border { Height = 16, VerticalAlignment = VerticalAlignment.Bottom, Background = Look.Deep, Child = Look.Text(Short(name)!, 13.5, weight: FontWeights.SemiBold).Centered() };
-                var tile = new Grid { Height = 38, Margin = new Thickness(0, 0, 3, 3), Background = Look.Night, Children = { Art.Slice(CardArt.Icon(name), 62, 38, 0, 0), label } };
-                if (Cards.IsTribe(name)) tile.Children.Add(PinButton(Pins.Contains(name), () => Pins.Toggle(name)));
-                tiles.Children.Add(Button(tile, () => (group, open) = (name, Menu.None)));
-            }
-            buttons.Children.Add(tiles);
-        }
-        if (open != Menu.Keywords) return;
-        var keywords = new WrapPanel { Margin = new Thickness(0, 3, -3, 0) };
-        foreach (var name in Keywords.All)
-            keywords.Children.Add(Button(new Border
-            {
-                Height = 22, Margin = new Thickness(0, 0, 3, 3), Padding = new Thickness(7, 0, 7, 0), Background = Look.Raised, Child = Look.Text(name, 14.5),
-            }, () => (keyword, open) = (name, Menu.None)));
-        buttons.Children.Add(keywords);
+                Width = width, Height = 23, Margin = new Thickness(tabs.Children.Count == 0 ? 0 : -3, 0, 0, 0), Background = open.Tab == tab ? Look.Gold : Look.Night,
+                Child = Look.Text($"{tab}", 14.5, open.Tab == tab ? Look.OnBright : Look.Ink, FontWeights.SemiBold).Centered(),
+            }, () => open = open.Pick(tab)));
+        buttons.Children.Add(tabs);
     }
 
-    static string? Short(string? group) => group == Cards.TavernSpells ? "Spells" : group;
+    static string Short(string group) => group == Cards.TavernSpells ? "Spells" : group;
 
     FrameworkElement Button(FrameworkElement button, Action pick)
     {
         button.MouseLeftButtonDown += (_, _) => { pick(); Fill(); };
         return button;
-    }
-
-    // The pin in the corner of a Tribe's button or of a Comp.
-    static Border PinButton(bool on, Action toggle)
-    {
-        var pin = new Border
-        {
-            Width = 20, Height = 20, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Background = on ? Look.Gold : Look.Deep, Child = Look.Symbol(on ? Look.Pin : Look.PinOff, 12, on ? Look.OnBright : Look.Ink).Centered(),
-        };
-        pin.MouseLeftButtonDown += (_, e) => { e.Handled = true; toggle(); }; // not a click on the button under it
-        return pin;
     }
 
     void AddRows(StackPanel column, IEnumerable<TierGroup> groups)
@@ -206,13 +205,13 @@ sealed partial class TierListPanel : StackPanel
         {
             var folds = group.Name == Cards.TavernSpells && spells is not null;
             // A group is a Tier when the list has no single one, unless it is a Comp's.
-            var name = Look.SideBySide(5, tier is null && !showingComps ? Look.Symbol(Look.Star, 11, Look.OnBright) : null, Look.Text(group.Name, 15.5, Look.OnBright, FontWeights.Bold),
+            var name = Look.SideBySide(5, open.Tier is null && open.Tab != Tab.Comps ? Look.Symbol(Look.Star, 11, Look.OnBright) : null, Look.Text(group.Name, 15.5, Look.OnBright, FontWeights.Bold),
                 group.IsTribe ? Look.Symbol(Pins.Contains(group.Name) ? Look.Pin : Look.PinOff, 11.5, Look.OnBright)
                     : folds ? Look.SideBySide(5, Look.Text($"{spells}", 15.5, Look.OnBright), Look.Symbol(spellsOpen ? Look.Up : Look.Down, 9, Look.OnBright)) : null);
             var heading = Heading(name, Hues.GetValueOrDefault(group.Name, Look.Muted));
             if (group.IsTribe) heading.MouseLeftButtonDown += (_, _) => Pins.Toggle(group.Name);
             if (folds) Button(heading, () => spellsOpen = !spellsOpen);
-            column.Children.Add(heading);
+            if (group.Name != open.Group) column.Children.Add(heading); // the open entry's name is already over it
             foreach (var card in group.Cards) column.Children.Add(Row(card));
         }
     }
