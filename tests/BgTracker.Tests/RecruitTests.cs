@@ -131,7 +131,7 @@ public class RecruitTests
     {
         // The shop has Treasure Parrot, Iron Groundskeeper, Shiny Ring and a Golden Timecap'n Hooktail.
         var tracker = Replay(FirstTurn(), Card(104, "BG27_005_G", player: 11, position: 4, attack: 2, health: 8));
-        Comp Comp(int id, string[] core, string[] support) => new(id, "Made up", "S", 1, null, [.. core.Select(c => tracker.Cards[c]!)], [.. support.Select(c => tracker.Cards[c]!)], "", "");
+        Comp Comp(int id, string[] core, string[] support) => new(id, "Made up", "S", 1, null, [.. core.Select(c => tracker.Cards[c]!)], [.. support.Select(c => tracker.Cards[c]!)], "", "", "");
         var (first, second) = (Comp(1, ["BG36_763"], ["BG27_005", "BG28_168"]), Comp(2, ["BG28_168"], ["BG36_763"]));
         var pins = Pinned();
 

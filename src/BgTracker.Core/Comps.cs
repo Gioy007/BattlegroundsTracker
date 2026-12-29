@@ -7,8 +7,9 @@ namespace BgTracker;
 /// <param name="Grade">S, the best, then A, B and so on.</param>
 /// <param name="Difficulty">How hard it is to play: from 1, easy, to 3, hard.</param>
 /// <param name="Tribe">The Tribe it is built around, as the Tier list names it; null for none.</param>
+/// <param name="Summary">What it is about, in a few words; empty when the guide doesn't say.</param>
 public sealed record Comp(int Id, string Name, string Grade, int Difficulty, string? Tribe, IReadOnlyList<Card> CoreCards, IReadOnlyList<Card> SupportCards,
-    string HowToPlay, string WhenToCommit)
+    string HowToPlay, string WhenToCommit, string Summary)
 {
     /// <summary>The name without the Tribe it often begins with, as in "Mechs - Divine Shield".</summary>
     public string ShortName => Tribe is { } tribe && Name.StartsWith(tribe) && Name.LastIndexOf(" - ") is > 0 and var dash ? Name[(dash + 3)..] : Name;
@@ -39,7 +40,7 @@ public sealed partial class Comps
         IReadOnlyList<Card> Known(int[]? dbfIds) => [.. (dbfIds ?? []).Select(cards.ByDbfId).OfType<Card>()];
         All = [.. guides.OrderBy(g => g.Tier).ThenBy(g => g.TierRank).Select(g => new Comp(g.Id, g.Name, Grade(g.Tier), g.Difficulty,
             Tribes.ByRaceId.TryGetValue(g.PrimaryTribe ?? 0, out var tribe) ? Tribes.DisplayName(tribe) : null,
-            Known(g.CoreCards), Known(g.AddonCards), Plain(g.HowToPlay), Plain(g.WhenToCommit)))];
+            Known(g.CoreCards), Known(g.AddonCards), Plain(g.HowToPlay), Plain(g.WhenToCommit), Plain(g.Summary).TrimEnd('.')))];
         Authors = string.Join(", ", guides.Select(g => g.AuthorName).Where(a => !string.IsNullOrEmpty(a)).Distinct());
         Updated = guides.Max(g => g.LastUpdated);
     }
@@ -72,5 +73,5 @@ public sealed partial class Comps
 
     // A guide as HSReplay gives it. The cards and the Tribe are the game's own numbers.
     sealed record Guide(int Id, string Name, int Tier, int TierRank, int Difficulty, int? PrimaryTribe, int[]? CoreCards, int[]? AddonCards,
-        string? HowToPlay, string? WhenToCommit, DateTime LastUpdated, bool Hidden, string? AuthorName);
+        string? HowToPlay, string? WhenToCommit, string? Summary, DateTime LastUpdated, bool Hidden, string? AuthorName);
 }

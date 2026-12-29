@@ -52,7 +52,7 @@ sealed partial class TierListPanel
         foreach (var one in comps.For(game))
             AddEntry($"{one.Id}", one.ShortName, 26, Look.Gold, one.Tribe is null ? null : CardArt.Icon(one.Tribe), 30, (Pins.Contains(one), () => Pins.Toggle(one)), one.Grade);
         if (OpenedComp is not { } comp) return;
-        list.Children.Add(Note(About(comp)));
+        list.Children.Add(Note(comp.Summary, About(comp)));
         AddCards([.. new[] { new TierGroup("Core cards", comp.CoreCards), new TierGroup("Support cards", comp.SupportCards) }.Where(g => g.Cards.Count > 0)]);
 
         var column = AddColumn();

@@ -269,9 +269,10 @@ sealed partial class TierListPanel : StackPanel
         ShowPreview();
     }
 
-    static Border Note(string text)
+    static Border Note(string text, string below = "")
     {
         var note = Look.Text(text, 14.5);
+        if (below.Length > 0) note.Inlines.Add(new System.Windows.Documents.Run(text.Length > 0 ? $"\n{below}" : below) { FontSize = 13, Foreground = Look.Muted });
         (note.TextWrapping, note.TextTrimming) = (TextWrapping.Wrap, TextTrimming.None);
         return new() { Margin = new Thickness(0, 3, 0, 1), Padding = new Thickness(7, 3, 7, 4), Background = Look.Night, Child = note };
     }

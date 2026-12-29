@@ -7,17 +7,17 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// The Suggested Comps, in the bottom right corner while you buy: each a line of small cards under its tab, those you have in colour and the others dimmed.
+/// The Suggested Comps, in the bottom right corner while you buy: each what it is about and a line of small cards under its tab, those you have in colour and the others dimmed.
 /// They lie on top of each other and take turns in front, but not while the mouse is over them; clicking a tab brings its Comp to the front.
-/// Clicking the cards pins the Comp, or takes its pin off. A pinned one stays in front.
+/// Clicking the text or the cards pins the Comp, or takes its pin off. A pinned one stays in front.
 /// </summary>
 sealed class SuggestedCompsPanel : Grid
 {
     // Just above the client's two buttons, and clear of your Gold.
-    const double PanelWidth = 492, Bottom = 50, TabWidth = 166, TabHeight = 22, CardWidth = 74, CardHeight = 70, Edge = 3, Slant = 9;
+    const double PanelWidth = 492, Bottom = 50, TabWidth = 166, TabHeight = 22, TextHeight = 20, CardWidth = 74, CardHeight = 70, Edge = 3, Slant = 9;
 
     /// <summary>How far above the bottom of the screen it ends.</summary>
-    public const double Above = Bottom + TabHeight + CardHeight + 2 * Edge;
+    public const double Above = Bottom + TabHeight + TextHeight + CardHeight + 2 * Edge;
 
     static readonly TimeSpan Tick = TimeSpan.FromSeconds(0.25);
 
@@ -71,7 +71,7 @@ sealed class SuggestedCompsPanel : Grid
         front.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(PanelWidth, 0, TimeSpan.FromSeconds(0.45)) { EasingFunction = new CubicEase() });
     }
 
-    StackPanel Sheet(SuggestedComp one, int index)
+    DockPanel Sheet(SuggestedComp one, int index)
     {
         var (comp, pinned, line) = one;
         var (back, ink) = comp.Id == turns.Front ? (Look.Gold, Look.OnBright) : (Look.Raised, Look.Ink);
@@ -93,9 +93,13 @@ sealed class SuggestedCompsPanel : Grid
         };
         var cards = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (card, held) in line) cards.Children.Add(Tile(card, held, first: cards.Children.Count == 0));
-        var row = new Border { Background = Look.Night, Padding = new Thickness(Edge), Child = cards };
+        var body = new StackPanel { Children = { cards } };
+        if (comp.Summary.Length > 0)
+            body.Children.Insert(0, new Border { Height = TextHeight, Padding = new Thickness(5, 0, 5, 0), Child = Look.Text(comp.Summary, 14) });
+        var row = new Border { Background = Look.Night, Padding = new Thickness(Edge), Child = body };
         row.MouseLeftButtonDown += (_, _) => comps.Pins.Toggle(comp);
-        return new() { Children = { tab, row } };
+        DockPanel.SetDock(tab, Dock.Top);
+        return new() { Children = { tab, row } }; // the row takes what is left, so that a Comp without a text covers the others too
     }
 
     static Cut Tile(Card card, bool held, bool first)

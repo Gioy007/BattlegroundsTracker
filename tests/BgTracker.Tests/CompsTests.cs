@@ -9,7 +9,7 @@ public class CompsTests : IDisposable
     const string Guides = """
         [
           {"id":1,"name":"Pirates of old","tier":3,"tier_rank":1,"difficulty":1,"primary_tribe":23,"core_cards":[103676,999999],"addon_cards":[132987,109230],
-           "how_to_play":"Play [[Timecap'n Hooktail||103676]] with [[Shiny Ring||109230]].","when_to_commit":"With a [[Treasure Parrot||132987]].",
+           "how_to_play":"Play [[Timecap'n Hooktail||103676]] with [[Shiny Ring||109230]].","when_to_commit":"With a [[Treasure Parrot||132987]].","summary":"Buy [[Shiny Ring||109230]]s to scale Pirates. ",
            "last_updated":"2026-12-02T10:00:00Z","hidden":false,"author_name":"Ann"},
           {"id":2,"name":"Mechs at last","tier":1,"tier_rank":2,"difficulty":3,"primary_tribe":17,"core_cards":[135699],"addon_cards":[],
            "how_to_play":null,"when_to_commit":null,"last_updated":"2026-12-20T10:00:00Z","hidden":false,"author_name":"Bob"},
@@ -37,6 +37,7 @@ public class CompsTests : IDisposable
         Assert.Equal(["Timecap'n Hooktail"], pirates.CoreCards.Select(c => c.Name));
         Assert.Equal(["Treasure Parrot", "Shiny Ring"], pirates.SupportCards.Select(c => c.Name));
         Assert.Equal(("Play Timecap'n Hooktail with Shiny Ring.", "With a Treasure Parrot."), (pirates.HowToPlay, pirates.WhenToCommit));
+        Assert.Equal(("Buy Shiny Rings to scale Pirates", ""), (pirates.Summary, comps.All.Single(c => c.Tribe == "Mech").Summary));
         Assert.Equal(("Ann, Bob", new DateTime(2026, 12, 20)), (comps.Authors, comps.Updated.Date));
     }
 
