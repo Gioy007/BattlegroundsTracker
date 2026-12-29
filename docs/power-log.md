@@ -63,6 +63,7 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–28 
 
 Measured on the 139 Combats of three logs, 19–22 Dec 2026. The numbers behind each fact are in `research_notes/Combat odds engine/duos_combat_odds.md`.
 
+- **Who fights first:** `BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT=1` on the hero of one teammate in every team. The client puts that portrait on top of the other on the leaderboard, and moves it when PowerTaskList changes the tag.
 - **Whose board:** there are still only two Player entities. The `PLAYER_ID` of the hero in play tells whose board is on the field, and `BACON_DUO_TEAMMATE_PLAYER_ID` on our Player tells who our teammate is.
 - **Copies:** right after `BACON_IN_COMBAT_PHASE=1`, the log copies the boards of the next opponent, our teammate and the next opponent's teammate, always in this order, into `ZONE=SETASIDE` and under our control.
   - Each copy starts with a hero that has its `PLAYER_ID` and gets `BACON_COMBAT_PHASE_HERO=1`. Its hero powers, trinkets, Deity, secrets and hand follow, then its minions between GameEntity's `1453=1` and `1453=0`, without a `ZONE_POSITION`. The log doesn't name the tags `1453` and `3533`.

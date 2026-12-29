@@ -43,6 +43,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         public string CardId = "";
         public readonly Dictionary<string, string> Tags = [];
         public int PlaceOnScreen; // a hero's place on the leaderboard as the client shows it; 0 for none
+        public bool FirstOnScreen; // whether the client shows a hero as the one of their Duos team who fights first in the next Combat
         public string ZoneOnScreen = ""; // its zone as the client shows it; empty until it does
         public string CardOnScreen = ""; // the card it is, its place in that zone, from 1, and the player it belongs to, as the client shows them
         public int PositionOnScreen, ControllerOnScreen;
@@ -241,6 +242,10 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         var number = int.TryParse(value, out var parsed) ? parsed : 0;
         switch (tag)
         {
+            case "BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT":
+                card.FirstOnScreen = number == 1;
+                if (Game is not null) UpdateLeaderboard();
+                break;
             case "ZONE": card.ZoneOnScreen = value; break;
             case "ZONE_POSITION": card.PositionOnScreen = number; break;
             case "CONTROLLER": card.ControllerOnScreen = number; break;
@@ -292,8 +297,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))];
 
     // One portrait per player: the first hero with a place, since a hero that dies gets a copy with its place too.
-    // Duos teammates share their team's place, so they end up next to each other.
-    // shortcut: teammates keep the order their heroes were created in, unverified on the Duos client, check it there when a hover shows the wrong board.
+    // Duos teammates share their team's place, so they end up next to each other: the client puts whoever fights first next on top.
     void UpdateLeaderboard()
     {
         var us = Player(dummy: false);
@@ -301,7 +305,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         Game!.Leaderboard = [.. entities.Values
             .Where(e => e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") != 0 && e.PlaceOnScreen != 0)
             .DistinctBy(e => e.Int("PLAYER_ID"))
-            .OrderBy(e => e.PlaceOnScreen)
+            .OrderBy(e => e.PlaceOnScreen).ThenByDescending(e => e.FirstOnScreen)
             .Select(e => new LeaderboardHero(e.CardId, !ourTeam.Contains(e.Int("PLAYER_ID")), Game.LastSeenBoards.GetValueOrDefault(e.Int("PLAYER_ID"))))];
     }
 

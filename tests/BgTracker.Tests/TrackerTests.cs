@@ -624,5 +624,28 @@ public class TrackerTests
         Assert.Equal([3, 3, null, null, null, null], game.Leaderboard.Select(h => h.Board?.Turn));
     }
 
+    [Fact]
+    public void TheTeammateWhoFightsFirstNextIsTheUpperOneOnceTheClientShowsIt()
+    {
+        // HERO_D and HERO_C are a team; the rest of the lobby has no place yet.
+        var tracker = new Tracker().Replay(DuosLobby, HeroPick, """
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:51.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=PLAYER_LEADERBOARD_PLACE value=1
+            D 22:17:58.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT value=1
+            D 22:18:40.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT value=0
+            D 22:18:40.0 GameState.DebugPrintPower() - TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=11] tag=BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT value=1
+            """);
+        IEnumerable<string> Team() => tracker.Game!.Leaderboard.Select(h => h.Hero).Where(h => h is "HERO_C" or "HERO_D");
+        Assert.Equal(["HERO_C", "HERO_D"], Team());
+
+        tracker.Replay("""
+            D 22:19:10.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=11] tag=BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT value=0
+            D 22:19:10.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero D id=112 zone=SETASIDE zonePos=0 cardId=HERO_D player=11] tag=BACON_DUO_PLAYER_FIGHTS_FIRST_NEXT_COMBAT value=1
+            """);
+        Assert.Equal(["HERO_D", "HERO_C"], Team());
+    }
+
     static Game? Replay(params string[] excerpts) => new Tracker().Replay(excerpts).Game;
 }
