@@ -40,15 +40,15 @@ public sealed class Pins
     }
 
     /// <summary>
-    /// The places in the shop, 0 being the leftmost, of the cards to flag; none while a choice covers the shop or your teammate's is on screen.
-    /// The flag is a full one but for a card that is there only as a Support card.
+    /// The places in the shop, 0 being the leftmost, of the cards to mark; none while a choice covers the shop or your teammate's is on screen.
+    /// The mark is a whole one but for a card that is there only as a Support card.
     /// </summary>
-    public IReadOnlyList<(int Place, bool Full)> Flagged(Game? game, Cards cards)
+    public IReadOnlyList<(int Place, bool Whole)> Marked(Game? game, Cards cards)
     {
         if (game is null or { Choosing: true } or { TeammateOnScreen: true }) return [];
         var (core, support) = (CardIds(c => c.CoreCards), CardIds(c => c.SupportCards));
-        return [.. game.Shop.Index().Select(c => (c.Index, c.Item, Full: core.Contains(c.Item) || IsPinned(c.Item, cards)))
-            .Where(c => c.Full || support.Contains(c.Item)).Select(c => (c.Index, c.Full))];
+        return [.. game.Shop.Index().Select(c => (c.Index, c.Item, Whole: core.Contains(c.Item) || IsPinned(c.Item, cards)))
+            .Where(c => c.Whole || support.Contains(c.Item)).Select(c => (c.Index, c.Whole))];
     }
 
     // Those of the pinned Comps' cards, with their Golden versions.

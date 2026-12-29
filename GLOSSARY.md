@@ -91,7 +91,7 @@ How strong a **Comp** is held to be, from S, the best, downwards.
 _Avoid_: Tier, rating, power level
 
 **Pinned card**:
-A card you marked, on its own or through its **Tribe** or a **Comp**, so that the overlay puts a flag with a pin on it whenever the **Shop** offers it. Pins last until the **Game** ends.
+A card you marked, on its own or through its **Tribe** or a **Comp**, so that the overlay frames its **Tier** in gold whenever the **Shop** offers it: with a dashed frame when it is only a pinned Comp's **Support card**. Pins last until the **Game** ends.
 _Avoid_: Favourite, wish list
 
 **Tier**:
