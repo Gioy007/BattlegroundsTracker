@@ -53,9 +53,13 @@ These are facts the real logs proved, from build 258741, Solo and Duos, 13–28 
   - Players never see it, so the odds name the minion that carries it, or else the card that made it, from its `CREATOR_DBID`.
   - In both real cases it was `BG37_230e`, made by Ruthless Pursuer. It sat on a Tavern spell played in the recruit turn, and left `ZONE=PLAY` only after the Combat's first attack. It only makes the card cost (1).
 - **Effects that grow:** the amount to use is in the script tags, with all improvements so far.
+  - Colossus (`BG31_HERO_802pt`) deals `TAG_SCRIPT_DATA_NUM_2` damage to each neighbor of its target, and none to the target. The number is already doubled on the Golden one.
+  - Carrier (`BG31_HERO_802pt1`) summons an Interceptor (`…pt1t`, base 5/5) as big as its `TAG_SCRIPT_DATA_NUM_2`: 7 at first, and 7 more after each one. In the one summon logged, a 21/21, it entered just left of the Carrier.
   - Fire-forged Evoker (`BG32_822`) gives Attack `TAG_SCRIPT_DATA_NUM_1` and Health `_2` to every Dragon, itself included.
   - A Battlecruiser's upgrades are enchantments on it, with the amount in `TAG_SCRIPT_DATA_NUM_1`: Yamato Cannon `BG31_HERO_801ptce`, Advanced Ballistics `…ptde`, and Caduceus Reactor `…ptee`, whose Deathrattle goes to the leftmost minion.
   - Tentacular (`BG23_HERO_201p`) has the size of its Tentacle in `TAG_SCRIPT_DATA_NUM_1`, and no `_2`. The Tentacle's `CREATOR` is the hero power.
+- **Diremuck Forager** (`BG27_556`): on a full board it waits for space, with `TAG_SCRIPT_DATA_NUM_1=1` until it triggers. It triggered while alive in 7 of 8 logged Combats; in the other it died first, and nothing was summoned when space opened again.
+- **Void Ray** (`BG31_HERO_802pt5`): its +5 Attack, for the attacker and for itself, comes before the attacker's Rally. When it attacks it gets both, so +10.
 - **Tags left by a magnetized minion:** Transport Reactor (enchantments `BGDUO31_211e` and `BGDUO31_211_Ge`) leaves `AURA=1` on its host, though it gives only stats.
 - **Lock and Load** (`BG22_HERO_000p_Alt`): the minion it took is the entity in `TAG_SCRIPT_DATA_ENT_1`, and `TAG_SCRIPT_DATA_NUM_1=1` until it fires. In Duos the log doesn't show a teammate's or an opponent's until it fires, as an entity with the power as its `CREATOR` and `COPIED_FROM_ENTITY_ID` that entity.
 

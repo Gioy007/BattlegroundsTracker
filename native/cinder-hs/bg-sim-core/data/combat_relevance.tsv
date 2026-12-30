@@ -2363,7 +2363,7 @@ BG31_HERO_801pth3	BATTLEGROUND_SPELL	no_combat_effect	Fortified Bunker	Tavern sp
 BG31_HERO_801pthe	ENCHANTMENT	no_combat_effect	Fortified Bunker	recruit-only text
 BG31_HERO_801pti	BATTLEGROUND_SPELL	no_combat_effect	Missile Pod	Tavern spell cast in the Recruit phase
 BG31_HERO_801pti2	BATTLEGROUND_SPELL	no_combat_effect	Missile Pod	Tavern spell cast in the Recruit phase
-BG31_HERO_801ptie	ENCHANTMENT	combat	Missile Pod Active	yamato cannon triggers twice.
+BG31_HERO_801ptie	ENCHANTMENT	start_of_combat	Missile Pod Active	yamato cannon triggers twice.
 BG31_HERO_801ptj	BATTLEGROUND_SPELL	no_combat_effect	Ultra-Capacitor	Tavern spell cast in the Recruit phase
 BG31_HERO_801ptj2	BATTLEGROUND_SPELL	no_combat_effect	Ultra-Capacitor	Tavern spell cast in the Recruit phase
 BG31_HERO_801ptje	ENCHANTMENT	combat	Ultra-Capacitor	reborn with full health and enchantments.

@@ -681,6 +681,9 @@ pub struct Minion {
     pub salvage_slots: Vec<u8>,
     #[serde(default)]
     pub blood_gem_stats_applied: (i32, i32),
+    /// BattlegroundsTracker: a Battlecruiser's Ultra-Capacitor: Reborn with full Health and enchantments.
+    #[serde(default)]
+    pub reborn_full_enchant: bool,
     #[serde(default)]
     pub initial_damage: i32,
     /// Geomagus Roogug: whenever a Blood Gem is played on this, play this many on a different ally.
@@ -865,6 +868,10 @@ pub enum OnSummonEffect {
         multiplier: NonZeroU8,
         charges: u8,
     },
+    /// BattlegroundsTracker: Timewarped Embalmer: the next `charges` minions summoned without Reborn gain it.
+    GiveReborn {
+        charges: u8,
+    },
     BabyYShaarj {
         attack: u16,
         health: u16,
@@ -905,6 +912,8 @@ pub enum OnFriendlyAttackEffect {
     Deathstrider { repeats: NonZeroU8 },
     Devolitionist { multiplier: NonZeroU8 },
     Eclipsion { charges: u8 },
+    /// BattlegroundsTracker: Void Ray gives the attacker and itself Attack, so twice when it attacks.
+    VoidRay { attack: u16 },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1073,6 +1082,8 @@ pub enum OnAllyStatGainEffect {
 pub enum OnFriendlyTauntAttackedEffect {
     /// Wandering Treant: whenever a friendly Taunt minion is attacked, give warband +attack/+health.
     BuffWarband { attack: u16, health: u16 },
+    /// BattlegroundsTracker: Timewarped Arm: whenever a friendly minion is attacked, with Taunt or not, give it +attack.
+    BuffAttacked { attack: u16 },
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -1323,7 +1334,8 @@ pub enum GrantedDeathrattleKind {
 pub enum SpaceSummon {
     Tentacle { stats: i32 },
     TauntBeetle,
-    DiremuckMurloc,
+    /// BattlegroundsTracker: only while its Forager lives.
+    DiremuckMurloc { forager_serial: u16 },
     HighestStatCopy { by_health: bool },
     LockAndLoadSaved { saved_idx: u8 },
     /// BattlegroundsTracker: the log doesn't tell which minion of the Tavern it holds.
@@ -1489,6 +1501,10 @@ pub enum RallyEffect {
     GainTierAttack {
         multiplier: NonZeroU8,
     },
+    /// BattlegroundsTracker: Colossus damages its target's neighbors, not the target.
+    DamageNeighbors {
+        damage: u16,
+    },
     BuffOtherMinions {
         attack: u16,
         health: u16,
@@ -1617,6 +1633,11 @@ pub enum AvengeEffect {
         attacks: NonZeroU8,
     },
     SummonEternalKnight(EternalKnight),
+    /// BattlegroundsTracker: Carrier: summon a `size`/`size` Interceptor, and make the next one 7/7 bigger (golden 14/14).
+    SummonInterceptor {
+        size: u16,
+        golden: bool,
+    },
     Reborn,
     TauntAndReborn,
     BuffSelf {
@@ -1834,6 +1855,15 @@ pub enum FriendlyDeathrattle {
         #[serde(default)]
         murloc_only: bool,
     },
+    /// BattlegroundsTracker: Timewarped Scourfin: give a random minion in hand +attack/+health and summon it.
+    BuffAndSummonFromHand {
+        attack: u16,
+        health: u16,
+    },
+    /// BattlegroundsTracker: Timewarped Bristler: give this minion's Blood Gems to 2 friendly Quilboar, `repeats` times.
+    GiveOwnBloodGems {
+        repeats: NonZeroU8,
+    },
     /// Ghastcoiler: summon `count` random Deathrattle minions from the active pool.
     SummonRandomDeathrattle {
         count: NonZeroU8,
@@ -1917,6 +1947,10 @@ pub enum FriendlyDeathrattle {
     /// Kaboom Bot: deal `damage` (+ Kaboom Bot Portrait bonus) to a random enemy minion `bombs` times.
     KaboomBot {
         damage: u16,
+        bombs: NonZeroU8,
+    },
+    /// BattlegroundsTracker: Baneling: deal this minion's Attack to a random enemy minion `bombs` times.
+    DamageRandomEnemyByAttack {
         bombs: NonZeroU8,
     },
     /// Impulsive Trickster: give own max Health to a random ally (or adjacent allies with Impulsive Portrait), `repeats` times.

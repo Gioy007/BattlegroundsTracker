@@ -3388,7 +3388,7 @@ fn goldrinn_blessing_aura_and_patch_37_2_diremuck_extract_cleanly() {
     assert_eq!(super::side_persistent_beast_aura(Some(&side)), (330, 90));
     assert_eq!(super::side_beast_aura_first_attack(Some(&side)), (330, 90));
 
-    // Patch 37.2 Diremuck Forager without BG27_556pe queues diremuck_summons on a full board.
+    // Patch 37.2 Diremuck Forager without BG27_556pe waits for space on a full board.
     let mut opp_side = bg_state_engine::SideSnapshot::default();
     for id in 0..7 {
         opp_side.minions.push(bg_state_engine::EntityState {
@@ -3412,7 +3412,10 @@ fn goldrinn_blessing_aura_and_patch_37_2_diremuck_extract_cleanly() {
         crate::StartMode::FirstAttackSnapshot,
         &mut unsupported,
     );
-    assert_eq!(wb.effects.diremuck_summons, 1);
+    assert_eq!(
+        wb.space_queue,
+        [crate::SpaceSummon::DiremuckMurloc { forager_serial: 6 }]
+    );
     assert!(unsupported.is_empty());
 
     // Generic DEATHRATTLE tag fallback preserves has_any_deathrattle for Macaw/Shackled Shade

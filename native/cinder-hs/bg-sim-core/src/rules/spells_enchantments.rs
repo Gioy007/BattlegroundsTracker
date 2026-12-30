@@ -97,6 +97,7 @@ pub(crate) fn is_implemented(card_id: &str) -> bool {
             | "BG31_HERO_801ptce"
             | "BG31_HERO_801ptde"
             | "BG31_HERO_801ptee"
+            | crate::observed::ULTRA_CAPACITOR
     )
 }
 

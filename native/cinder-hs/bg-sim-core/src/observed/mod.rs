@@ -40,6 +40,8 @@ use serde::Serialize;
 use std::num::NonZeroI32;
 
 pub(crate) const LOCK_AND_LOAD: &str = "BG22_HERO_000p_Alt";
+/// BattlegroundsTracker: a Battlecruiser's upgrade: "Reborn with full Health and enchantments".
+pub(crate) const ULTRA_CAPACITOR: &str = "BG31_HERO_801ptje";
 
 #[derive(Debug, Serialize)]
 pub struct Estimate {
@@ -913,16 +915,25 @@ fn apply_side_snapshot_common(
             .map_or(0, |p| has_card(&p.enchantments, DIREMUCK_ENCH));
     let diremuck_from_minion = diremuck_count == 0 && start_mode == StartMode::FirstAttackSnapshot;
     if diremuck_from_minion && warband.minions.len() == crate::MAX_BOARD_SIZE {
-        for minion in &state.minions {
-            match minion.card_id.as_deref() {
-                Some("BG27_556") => diremuck_count += 1,
-                Some("BG27_556_G") => diremuck_count += 2,
-                _ => {}
+        for (index, minion) in state.minions.iter().enumerate() {
+            let murlocs = match minion.card_id.as_deref() {
+                Some("BG27_556") => 1,
+                Some("BG27_556_G") => 2,
+                _ => 0,
+            };
+            diremuck_count += murlocs;
+            // BattlegroundsTracker: tied to the Forager, whose number is its place on the board from 1.
+            for _ in 0..murlocs {
+                warband.space_queue.push(SpaceSummon::DiremuckMurloc {
+                    forager_serial: index as u16 + 1,
+                });
             }
         }
     }
     if diremuck_count > 0 {
-        warband.effects.diremuck_summons = diremuck_count.min(7) as u8;
+        if !diremuck_from_minion {
+            warband.effects.diremuck_summons = diremuck_count.min(7) as u8;
+        }
         let revealed_murlocs = warband
             .hand
             .iter()
@@ -956,12 +967,20 @@ fn apply_side_snapshot_common(
         }
     }
     if has_hidden_hand
-        && let Some(murloc_only) = warband.minions.iter().find_map(|m| {
+        && let Some((card_id, name)) = warband.minions.iter().find_map(|m| {
             match m.deathrattle.as_ref().and_then(|dr| dr.friendly_effect) {
                 Some(crate::FriendlyDeathrattle::SummonHighestHealthFromHand {
                     murloc_only,
                     ..
-                }) => Some(murloc_only),
+                }) => Some(if murloc_only {
+                    ("BG26_350", "Bassgill")
+                } else {
+                    ("BG21_HERO_030t", "Sneed's New Shredder")
+                }),
+                // BattlegroundsTracker: Timewarped Scourfin.
+                Some(crate::FriendlyDeathrattle::BuffAndSummonFromHand { .. }) => {
+                    Some(("BG34_Giant_017", "Timewarped Scourfin"))
+                }
                 _ => None,
             }
         })
@@ -971,20 +990,8 @@ fn apply_side_snapshot_common(
             UnsupportedEffect {
                 side: Some(side),
                 source: EffectSource::Minion,
-                card_id: Some(
-                    if murloc_only {
-                        "BG26_350"
-                    } else {
-                        "BG21_HERO_030t"
-                    }
-                    .into(),
-                ),
-                name: if murloc_only {
-                    "Bassgill"
-                } else {
-                    "Sneed's New Shredder"
-                }
-                .into(),
+                card_id: Some(card_id.into()),
+                name: name.into(),
                 carrier: None,
                 detail: "Opponent hand cards are hidden".into(),
                 count: 1,

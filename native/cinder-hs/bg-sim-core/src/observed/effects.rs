@@ -424,6 +424,12 @@ struct HookContext<'a> {
     has_deathrattle: bool,
 }
 
+fn has_ultra_capacitor(enchantments: &[bg_state_engine::EntityState]) -> bool {
+    enchantments
+        .iter()
+        .any(|effect| effect.card_id.as_deref() == Some(super::ULTRA_CAPACITOR))
+}
+
 pub(super) const CUNNING_DR_ENCH: &str = "BG37_321e";
 pub(super) const FADING_REFLECTION_ENCH: &str = "BG37_Giant_825e";
 pub(super) const FADING_REFLECTION_GOLDEN_ENCH: &str = "BG37_Giant_825_Ge";
@@ -643,7 +649,7 @@ fn decode_card_rules(
         .filter(|_| ctx.has_aura)
         .map_or(0, crate::rules::extra_deathrattles);
     let taunt_while_shielded = ctx.has_aura && id.is_some_and(crate::rules::shield_dependent_taunt);
-    let avenge = id.filter(|_| ctx.check_avenge).and_then(|id| {
+    let mut avenge = id.filter(|_| ctx.check_avenge).and_then(|id| {
         crate::rules::avenge(id).or_else(|| {
             if ctx.require_knight_deaths_for_dr {
                 knight_deaths
@@ -654,6 +660,16 @@ fn decode_card_rules(
             }
         })
     });
+    // BattlegroundsTracker: a Carrier's script number is the size of its next Interceptor, with the improvements so far.
+    if let Some(crate::Avenge {
+        effect: crate::AvengeEffect::SummonInterceptor { size, .. },
+        ..
+    }) = &mut avenge
+        && let Some(logged) = script_num_2.and_then(|value| u16::try_from(value).ok())
+        && logged > 0
+    {
+        *size = logged;
+    }
     let mut deathrattle_scaling: Option<(u16, u16)> =
         id.and_then(crate::rules::deathrattle_scaling);
     for effect in ctx.enchantments {
@@ -1166,6 +1182,7 @@ pub(super) fn entity_to_minion(
         battlecry_effect: rules.battlecry_effect,
         in_hand_soc: rules.in_hand_soc,
         blood_gem_stats_applied: blood_gem_stats_from_enchantments(&entity.enchantments),
+        reborn_full_enchant: has_ultra_capacitor(&entity.enchantments),
         on_blood_gem: rules.on_blood_gem,
         on_demon_damage: rules.on_demon_damage,
         fish_copies: rules.fish_copies,
@@ -1380,6 +1397,8 @@ pub(super) fn board_minions_with_mode<'a>(
                                 || rules.on_take_damage.is_some()
                                 || rules.on_friendly_kill.is_some()
                                 || rules.on_ally_stat_gain.is_some()
+                                // BattlegroundsTracker: Timewarped Saurolisk.
+                                || rules.deathrattle_scaling.is_some()
                                 || rules.deathrattle_warband_scaling.is_some()
                                 || rules.on_friendly_death.is_some()
                                 || rules.on_friendly_taunt_attacked.is_some()
@@ -1682,6 +1701,7 @@ pub(super) fn board_minions_with_mode<'a>(
                     battlecry_effect: rules.battlecry_effect,
                     in_hand_soc: rules.in_hand_soc,
                     blood_gem_stats_applied: blood_gem_stats_from_enchantments(enchantments),
+                    reborn_full_enchant: has_ultra_capacitor(enchantments),
                     initial_damage,
                     on_blood_gem: rules.on_blood_gem,
                     on_demon_damage: rules.on_demon_damage,

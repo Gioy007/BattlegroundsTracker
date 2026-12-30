@@ -866,7 +866,10 @@ impl Unit {
         // Mission progress occupies mut_b; these effects already own that slot.
         if minion.combat_mission.is_some() {
             let counter_in_use =
-                matches!(minion.on_summon, Some(OnSummonEffect::StalwartKodo { .. }))
+                matches!(
+                    minion.on_summon,
+                    Some(OnSummonEffect::StalwartKodo { .. } | OnSummonEffect::GiveReborn { .. })
+                )
                     || matches!(
                         minion.on_friendly_attack,
                         Some(OnFriendlyAttackEffect::Eclipsion { .. })
@@ -1069,6 +1072,7 @@ impl Unit {
             }
         }
         Self::init_mut_fields(&mut unit, &templates[usize::from(template)]);
+        unit.set_reborn_full_enchant(minion.reborn_full_enchant);
         unit.check_attack_threshold();
         Ok(unit)
     }
@@ -1100,7 +1104,10 @@ impl Unit {
             self.mut_a = i32::try_from(scribe.previous_deaths).unwrap_or(i32::MAX);
         } else if let Some(OnSummonEffect::LurkingLeviathan { bonus, .. }) = tpl.on_summon {
             self.mut_a = bonus;
-        } else if let Some(OnSummonEffect::StalwartKodo { charges, .. }) = tpl.on_summon {
+        } else if let Some(
+            OnSummonEffect::StalwartKodo { charges, .. } | OnSummonEffect::GiveReborn { charges },
+        ) = tpl.on_summon
+        {
             self.mut_b = u16::from(charges);
         } else if let Some(OnFriendlyAttackEffect::Eclipsion { charges }) = tpl.on_friendly_attack {
             self.mut_b = u16::from(charges);
@@ -1118,6 +1125,12 @@ impl Unit {
         {
             self.mut_a = i32::from(attack);
             self.mut_b = health;
+        } else if let Some(Avenge {
+            effect: crate::AvengeEffect::SummonInterceptor { size, .. },
+            ..
+        }) = tpl.avenge
+        {
+            self.mut_a = i32::from(size);
         } else if tpl.on_lose_shield.is_some()
             && let Some(StartOfCombat::BuffWarband { attack, health }) = tpl.start_of_combat
         {

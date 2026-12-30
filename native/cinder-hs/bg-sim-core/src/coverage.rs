@@ -57,6 +57,9 @@ pub fn mechanic_status_by_id(card_id: &str, mechanic: &str) -> Status {
                 || rules::on_summon(card.id, None).is_some()
                 || rules::on_friendly_attack(card.id).is_some()
                 || rules::on_friendly_death(card.id).is_some()
+                // BattlegroundsTracker: Timewarped Saurolisk and Timewarped Ghoul-acabra, which upstream models but doesn't list.
+                || rules::deathrattle_scaling(card.id).is_some()
+                || rules::deathrattle_warband_scaling(card.id, None, None).is_some()
                 || rules::on_friendly_kill(card.id).is_some()
                 || rules::on_lose_shield(card.id).is_some()
                 || rules::on_ally_stat_gain(card.id).is_some()

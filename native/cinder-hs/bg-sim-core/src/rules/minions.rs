@@ -113,7 +113,8 @@ pub(crate) fn start_of_combat_rule(card_id: &str) -> Option<StartOfCombatRule> {
             count: NonZeroU8::new(3).unwrap(),
             multiplier: mult,
         },
-        "BG34_Treasure_994" => {
+        // BattlegroundsTracker: Kerrigan's Ultralisk too.
+        "BG34_Treasure_994" | "BG31_HERO_811t10" => {
             let factor = NonZeroU8::new(if golden { 3 } else { 2 }).unwrap();
             StartOfCombatRule::MultiplyOwnStats {
                 attack_mult: factor,
@@ -230,6 +231,10 @@ pub(crate) fn rally(card_id: &str) -> Option<RallyEffect> {
         "BG37_Giant_304" => RallyEffect::NoOp,
         // BattlegroundsTracker: Hydralisk.
         "BG31_HERO_811t4" => RallyEffect::GainTierAttack { multiplier: copies },
+        // BattlegroundsTracker: Colossus, before it improves.
+        "BG31_HERO_802pt" => RallyEffect::DamageNeighbors {
+            damage: 2 * u16::from(copies.get()),
+        },
         _ => return None,
     })
 }
@@ -258,6 +263,12 @@ pub(crate) fn rally_with_tags(
                 repeats,
             })
         }
+        // BattlegroundsTracker: Colossus's damage so far, already doubled when it is Golden.
+        "BG31_HERO_802pt" | "BG31_HERO_802pt_G" => script_num_2
+            .and_then(|v| u16::try_from(v).ok())
+            .filter(|&v| v > 0)
+            .map(|damage| RallyEffect::DamageNeighbors { damage })
+            .or_else(|| rally(card_id)),
         _ => rally(card_id),
     }
 }
@@ -438,6 +449,27 @@ pub(crate) fn deathrattle(card_id: &str) -> Option<Deathrattle> {
         "TB_BaconUps_028" => Some(KaboomBot {
             damage: 4,
             bombs: NonZeroU8::new(2).unwrap(),
+        }),
+        // BattlegroundsTracker: Baneling, Timewarped Scourfin and Timewarped Bristler.
+        "BG31_HERO_811t5" => Some(DamageRandomEnemyByAttack {
+            bombs: NonZeroU8::new(1).unwrap(),
+        }),
+        "BG31_HERO_811t5_G" => Some(DamageRandomEnemyByAttack {
+            bombs: NonZeroU8::new(2).unwrap(),
+        }),
+        "BG34_Giant_017" => Some(BuffAndSummonFromHand {
+            attack: 10,
+            health: 10,
+        }),
+        "BG34_Giant_017_G" => Some(BuffAndSummonFromHand {
+            attack: 20,
+            health: 20,
+        }),
+        "BG34_Giant_104" => Some(GiveOwnBloodGems {
+            repeats: NonZeroU8::new(1).unwrap(),
+        }),
+        "BG34_Giant_104_G" => Some(GiveOwnBloodGems {
+            repeats: NonZeroU8::new(2).unwrap(),
         }),
         "BG21_006" => Some(ImpulsiveTrickster {
             repeats: NonZeroU8::new(1).unwrap(),
@@ -1026,6 +1058,27 @@ pub(crate) fn avenge(card_id: &str) -> Option<Avenge> {
             )
         }
         "BG34_Giant_082" | "BG34_Giant_082_G" => (4, AvengeEffect::NoOp),
+        // BattlegroundsTracker: Carrier, whose size `decode_card_rules` takes from the log, and Lurker.
+        "BG31_HERO_802pt1" | "BG31_HERO_802pt1_G" => {
+            let golden = card_id.ends_with("_G");
+            (
+                4,
+                AvengeEffect::SummonInterceptor {
+                    size: if golden { 14 } else { 7 },
+                    golden,
+                },
+            )
+        }
+        "BG31_HERO_811t7" | "BG31_HERO_811t7_G" => {
+            let scale = if card_id.ends_with("_G") { 2 } else { 1 };
+            (
+                1,
+                AvengeEffect::BuffSelf {
+                    attack: scale,
+                    health: scale,
+                },
+            )
+        }
         _ => return None,
     };
     Some(Avenge {
@@ -1050,9 +1103,15 @@ pub(crate) fn trigger_after_combat_only(card_id: &str) -> bool {
             | "BG37_Giant_823_G"
             | "BGFYM_000"
             | "BGFYM_000_G"
-            // BattlegroundsTracker: Hydralisk morphs each turn, and minions are consumed (Timewarped Shivarra) only in the Tavern.
+            // BattlegroundsTracker: the Zerg morph each turn, and minions are consumed (Timewarped Shivarra) and Gold spent (Colossus) only in the Tavern.
+            | "BG31_HERO_802pt"
+            | "BG31_HERO_802pt_G"
             | "BG31_HERO_811t4"
             | "BG31_HERO_811t4_G"
+            | "BG31_HERO_811t5"
+            | "BG31_HERO_811t5_G"
+            | "BG31_HERO_811t7"
+            | "BG31_HERO_811t7_G"
             | "BG34_Giant_311"
             | "BG34_Giant_311_G"
     )
@@ -1121,6 +1180,12 @@ pub(crate) fn on_summon_with_tags(
             multiplier: NonZeroU8::new(if golden { 3 } else { 2 }).unwrap(),
             charges: 3,
         },
+        // BattlegroundsTracker: Timewarped Embalmer, whose script number is how many it has left this turn.
+        "BG34_Giant_332" => OnSummonEffect::GiveReborn {
+            charges: script_num_1.map_or(scale as u8, |left| {
+                u8::try_from(left.max(0)).unwrap_or(u8::MAX)
+            }),
+        },
         "BG34_Giant_595" => OnSummonEffect::Tamuzo {
             multiplier: NonZeroU8::new(if golden { 3 } else { 2 }).unwrap(),
         },
@@ -1172,6 +1237,8 @@ pub(crate) fn on_friendly_attack(card_id: &str) -> Option<OnFriendlyAttackEffect
         },
         "BG36_208" => OnFriendlyAttackEffect::Deathstrider { repeats: mult },
         "BG36_102" => OnFriendlyAttackEffect::Devolitionist { multiplier: mult },
+        // BattlegroundsTracker: Void Ray.
+        "BG31_HERO_802pt5" => OnFriendlyAttackEffect::VoidRay { attack: 5 * scale },
         _ => return None,
     })
 }
@@ -1265,6 +1332,9 @@ pub(crate) fn untagged_cleave(card_id: &str) -> bool {
             | "BG34_Giant_680_G"
             | "BG34_Treasure_994"
             | "BG34_Treasure_994_G"
+            // BattlegroundsTracker: Ultralisk.
+            | "BG31_HERO_811t10"
+            | "BG31_HERO_811t10_G"
     )
 }
 
@@ -1424,8 +1494,13 @@ pub(crate) fn on_ally_stat_gain(card_id: &str) -> Option<OnAllyStatGainEffect> {
     }
 }
 
-pub(crate) fn on_friendly_taunt_attacked(_card_id: &str) -> Option<OnFriendlyTauntAttackedEffect> {
-    None
+pub(crate) fn on_friendly_taunt_attacked(card_id: &str) -> Option<OnFriendlyTauntAttackedEffect> {
+    // BattlegroundsTracker: Timewarped Arm.
+    match card_id {
+        "BG34_Giant_027" => Some(OnFriendlyTauntAttackedEffect::BuffAttacked { attack: 8 }),
+        "BG34_Giant_027_G" => Some(OnFriendlyTauntAttackedEffect::BuffAttacked { attack: 16 }),
+        _ => None,
+    }
 }
 
 pub(crate) fn on_card_added_to_hand(card_id: &str) -> Option<OnHandAddEffect> {

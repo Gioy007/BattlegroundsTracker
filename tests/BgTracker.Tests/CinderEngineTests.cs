@@ -164,6 +164,44 @@ public class CinderEngineTests
     }
 
     [Fact]
+    public async Task ColossusHitsOnlyItsTargetsNeighborsForTheDamageInTheLog()
+    {
+        // Our 1/2 attacks the Taunt in the middle, and its 9 damage kills the 1/9 on each side. The 1/2 Taunt has 1 Health left, and they trade: a tie.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_802pt", attack: 1, health: 2),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_2 value=9",
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 9, position: 1),
+            Minion(32, ours: false, "BG27_000", attack: 1, health: 2, position: 2),
+            "D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAUNT value=1",
+            Minion(33, ours: false, "BG27_000", attack: 1, health: 9, position: 3)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task VoidRayGivesAttackToTheFriendlyMinionThatAttacks()
+    {
+        // Our 1/2 strikes as a 6/2 and kills the 1/6.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 1, health: 2, position: 1),
+            Minion(22, ours: true, "BG31_HERO_802pt5", attack: 1, health: 1, position: 2),
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 6)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Win);
+    }
+
+    [Fact]
+    public async Task AVoidRayThatAttacksGetsItsAttackTwice()
+    {
+        // As in the real log: as the attacker and as itself. Our 2/1 strikes as a 12/1 and trades with the 1/12.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_802pt5", attack: 2, health: 1),
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 12)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
     public async Task MutaliskGainsAttackWhenAFriendlyMinionKills()
     {
         // Our 5/1 trades with the Taunt, so the 2/2 Mutalisk meets the 1/5 as a 5/2 and wins. As a 2/2 it would lose.
@@ -217,6 +255,128 @@ public class CinderEngineTests
             Minion(23, ours: true, "BG27_000", attack: 1, health: 1, position: 3),
             "D 22:18:46.2 GameState.DebugPrintPower() -         tag=TAUNT value=1",
             Minion(31, ours: false, "BG27_000", attack: 6, health: 7)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Theory]
+    [InlineData(61, 100.0)]
+    [InlineData(62, null)] // one Health left, and the Carrier has no Attack: nobody wins
+    public async Task ACarrierSummonsAnInterceptorOfItsLoggedSizeAndMakesTheNextOneBigger(int health, double? win)
+    {
+        // Whatever fights the opponent's minion hits it once and dies: four 1/1 (4), the 2/1 each comes back as (8), and
+        // the Interceptors of the fourth and the eighth death, a 21/21 and a 28/28 (49). Together that is 61.
+        string[] taunts = [.. Enumerable.Range(1, 4).SelectMany(position => new[] { Minion(20 + position, ours: true, "BG27_000", attack: 1, health: 1, position), Tag("TAUNT"), Tag("REBORN") })];
+
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            [.. taunts, Minion(25, ours: true, "BG31_HERO_802pt1", attack: 0, health: 1, position: 5), Tag("AVENGE"), Tag("STEALTH"), Tag("TAG_SCRIPT_DATA_NUM_2", 21),
+            Minion(31, ours: false, "BG27_000", attack: 100, health)]), FirstAttack());
+
+        Assert.Equal(win, (odds as CombatOdds.Odds)?.Win);
+    }
+
+    [Fact]
+    public async Task BanelingDealsItsAttackToAnEnemyAsItDies()
+    {
+        // The 1/6 takes 3 from the attack and 3 from the Deathrattle: a tie. Without the Deathrattle we would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_811t5", attack: 3, health: 1), Tag("DEATHRATTLE"),
+            Minion(31, ours: false, "BG27_000", attack: 1, health: 6)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task LurkerGrowsWithEachFriendlyDeath()
+    {
+        // Our 1/1 leaves the 2/4 at 3 Health and dies, so the 2/2 Lurker meets it as a 3/3 and wins. As a 2/2 it would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 1, health: 1, position: 1), Tag("TAUNT"),
+            Minion(22, ours: true, "BG31_HERO_811t7", attack: 2, health: 2, position: 2), Tag("AVENGE"),
+            Minion(31, ours: false, "BG27_000", attack: 2, health: 4)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Win);
+    }
+
+    [Fact]
+    public async Task UltraliskAlsoDamagesTheMinionsBesideItsTarget()
+    {
+        // One attack kills both 4/4 and the 4/4 Ultralisk with them: a tie. If it hit only one, we would lose.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_811t10", attack: 4, health: 4),
+            Minion(31, ours: false, "BG27_000", attack: 4, health: 4, position: 1),
+            Minion(32, ours: false, "BG27_000", attack: 4, health: 4, position: 2)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task TimewarpedArmGivesAttackToAMinionBeforeItIsHit()
+    {
+        // The 100/9 attacks one of our two 1/1, which hits back as a 9/1: both die, and the other wins.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG34_Giant_027", attack: 1, health: 1, position: 1),
+            Minion(22, ours: true, "BG27_000", attack: 1, health: 1, position: 2),
+            Minion(31, ours: false, "BG27_000", attack: 100, health: 9)), FirstAttack(attacker: 31));
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Win);
+    }
+
+    [Theory]
+    [InlineData(1, 15)] // the summoned 11/11 comes back as a 2/1
+    [InlineData(0, 13)] // the Embalmer has already given its Reborn this turn
+    public async Task TimewarpedScourfinSummonsFromHandAndTimewarpedEmbalmerGivesReborn(int left, int health)
+    {
+        // Whatever fights the opponent's minion hits it once and dies: the Scourfin (1), the 1/1 from our hand with +10/+10
+        // (11), and the Embalmer (1). With exactly that much Health, it is a tie.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG34_Giant_017", attack: 1, health: 1, position: 1), Tag("DEATHRATTLE"),
+            Minion(22, ours: true, "BG34_Giant_332", attack: 1, health: 1, position: 2), Tag("TAG_SCRIPT_DATA_NUM_1", left),
+            Minion(23, ours: true, "BG27_000", attack: 1, health: 1).Replace("value=PLAY", "value=HAND"),
+            Minion(31, ours: false, "BG27_000", attack: 100, health)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Theory]
+    [InlineData("BG34_Giant_104", 5, 7)] // the other Quilboar gets its Blood Gems, +5 Attack: 1 + 6
+    [InlineData("BG34_Giant_202", 0, 7)] // gains +5/+4 as the Deathrattle triggers: 1 + 6
+    [InlineData("BG34_Giant_609", 0, 6)] // gives our minions +4/+3 as the Deathrattle triggers: 1 + 5
+    public async Task WhatADeathrattleOfTimewarpedBristlerDoesForTheMinionBesideIt(string beside, int bloodGems, int health)
+    {
+        // The opponent's minion takes 1 from the Bristler, then what the one beside it has become: a tie with exactly that much Health.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG34_Giant_104", attack: 1, health: 1, position: 1), Tag("DEATHRATTLE"), Tag("TAUNT"),
+            Enchantment(23, on: 21, ours: true, "BG20_GEMe", bloodGems),
+            Minion(22, ours: true, beside, attack: 1, health: 1, position: 2),
+            Minion(31, ours: false, "BG27_000", attack: 100, health)), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Theory]
+    [InlineData(1, 7)] // it attacks first and dies, so nothing comes from the hand: seven 1/1
+    [InlineData(7, 18)] // another minion dies first: the 11/1 Murloc joins them
+    public async Task DiremuckForagerSummonsFromHandOnlyWhileItLives(int position, int health)
+    {
+        // Whatever fights the opponent's minion hits it once and dies. With exactly that much Health, it is a tie.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            [.. Enumerable.Range(1, 7).Select(i => Minion(20 + i, ours: true, i == position ? "BG27_556" : "BG27_000", attack: 1, health: 1, position: i)),
+            Minion(28, ours: true, "BG32_330", attack: 11, health: 1).Replace("value=PLAY", "value=HAND"),
+            Minion(31, ours: false, "BG27_000", attack: 100, health)]), FirstAttack());
+
+        Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
+    }
+
+    [Fact]
+    public async Task ABattlecruiserWithUltraCapacitorComesBackAsItWas()
+    {
+        // It deals its 10 twice: a tie. Reborn as a 2/1 it would lose. Missile Pod did its part at the Start of Combat.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG31_HERO_801pt", attack: 10, health: 5), Tag("REBORN"),
+            Enchantment(23, on: 21, ours: true, "BG31_HERO_801ptje"),
+            Enchantment(24, on: 21, ours: true, "BG31_HERO_801ptie"),
+            Minion(31, ours: false, "BG27_000", attack: 100, health: 20)), FirstAttack());
 
         Assert.Equal(100, Assert.IsType<CombatOdds.Odds>(odds).Tie);
     }
@@ -375,6 +535,9 @@ public class CinderEngineTests
 
         Assert.Equal(["a secret"], Assert.IsType<CombatOdds.Unsupported>(odds).Cards);
     }
+
+    /// <summary>A tag of the minion before it.</summary>
+    static string Tag(string tag, int value = 1) => $"D 22:18:46.2 GameState.DebugPrintPower() -         tag={tag} value={value}";
 
     /// <summary>The test card data with more cards, given as JSON objects.</summary>
     static string CardsWith(string cards) => $"{File.ReadAllText("cards.json").TrimEnd().TrimEnd(']')},{cards}]";

@@ -26,13 +26,17 @@ The workspace these crates build in is ours: [`../Cargo.toml`](../Cargo.toml). I
 5. An attack made at once can open the Combat, such as that of the minion Lock and Load fires. The snapshot stands before it, and upstream leaves it out. `Warband::immediate_attacker` (`bg-sim-core/src/lib.rs`), set in `observed/mod.rs`, now makes it the first attack of the simulation (`fight/mod.rs` and `fight/state.rs`), in both Modes. Wingmen is left to upstream, which simulates it from the opening board.
 6. `bg-sim-core/src/observed/mod.rs`: a Prototype Builder on a board that is still full at the first attack summons its Automaton once there is space. Upstream only has it wait when the simulation starts before the Start of Combat.
 7. `bg-sim-core/src/observed/effects.rs`, `hand_minions`: a minion in hand marked `LITERALLY_UNPLAYABLE` is left out. The game marks one that a card such as Sneed's New Shredder summoned from the hand, and doesn't choose it again. The mark counts only when the board had it at the first attack: `merge_static_reveal` in `bg-state-engine/src/lib.rs` leaves it out of what the log reveals later.
-8. Cards that upstream can't model, met in the real logs up to 28 Dec 2026. How they show in the log is in [`docs/power-log.md`](../../docs/power-log.md). In `bg-sim-core/src`, with their effects in `lib.rs` and `fight/mod.rs`:
-   - `rules/minions.rs`: Hydralisk, Mutalisk and Jelly Belly. Timewarped Shivarra does nothing in a Combat, and Hydralisk's morph neither.
+8. Cards that upstream can't model: those met in the real logs up to 30 Dec 2026, and those that a sweep of the card data found among what a player can get (Kerrigan's Zerg, Raynor's upgrades, Timewarped minions). How they show in the log is in [`docs/power-log.md`](../../docs/power-log.md). In `bg-sim-core/src`, with their effects in `lib.rs` and `fight/mod.rs`:
+   - `rules/minions.rs`: Hydralisk, Mutalisk, Jelly Belly, Colossus, Void Ray and Carrier. Timewarped Shivarra does nothing in a Combat, and Hydralisk's morph neither.
+   - `rules/minions.rs` too, from the texts of the cards alone, as no log shows them: Baneling, Lurker, Ultralisk, and Timewarped Arm, Bristler, Embalmer and Scourfin.
+   - `coverage.rs` and `observed/effects.rs`: Timewarped Saurolisk and Ghoul-acabra, which upstream simulates and yet reports as missing.
    - `rules/mod.rs`: Fire-forged Evoker.
-   - `observed/effects.rs` and `rules/spells_enchantments.rs`: a Battlecruiser's Yamato Cannon, Advanced Ballistics and Caduceus Reactor. The `AURA` tag that a magnetized Transport Reactor leaves is only stats.
+   - `observed/effects.rs` and `rules/spells_enchantments.rs`: a Battlecruiser's Yamato Cannon, Advanced Ballistics and Caduceus Reactor. The `AURA` tag that a magnetized Transport Reactor leaves is only stats. Ultra-Capacitor (`observed/mod.rs`), from its text alone, brings the Battlecruiser back with all its enchantments.
    - `observed/mod.rs`: Tentacular without the tag that upstream expects, and a random minion of the Tavern for Lock and Load while the log doesn't tell which one it holds.
-   - `../data/combat_relevance.tsv`: `BG37_230e` (Ruthless Pursuer's enchantment) has no Combat effect. Missile Pod does have one, which nothing models yet: upstream takes it as harmless, so its odds would be wrong without a warning.
+   - `../data/combat_relevance.tsv`: `BG37_230e` (Ruthless Pursuer's enchantment) has no Combat effect. Missile Pod acts at the Start of Combat, which upstream takes as harmless: it is over by the first attack, where the odds of Solo start, and unsupported on a Duos board simulated from its start.
+   - Still unsupported: Timewarped Stoneshell copies every friendly Rally, and a minion here holds one extra Rally; Timewarped Magnanimoose summons from the warband of an opponent that can't be known.
 9. `bg-state-engine/src/duos.rs`: a Duos Combat also learns what the log reveals after its first attack, as upstream does in Solo. A Reserve board's hand cards that stay unknown came during the Combat, and are left out.
+10. A Diremuck Forager summons from the hand only while it lives (`SpaceSummon::DiremuckMurloc` in `bg-sim-core/src/lib.rs`, `fight/mod.rs`, `observed/mod.rs`). Upstream lets it summon after its death too, which gave 89% to a Combat that we could only lose.
 
 ## Dependency audit
 

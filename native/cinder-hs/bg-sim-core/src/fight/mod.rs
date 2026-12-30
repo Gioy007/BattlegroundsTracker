@@ -1783,6 +1783,8 @@ impl Board {
         let mut kodo_buff = (0_i32, 0_i32);
         let mut tier_summon_buff = (0_i32, 0_i32);
         let mut tamuzo_mult = 1_i32;
+        let has_reborn = self.slots[inserted].has(Keyword::Reborn, templates);
+        let mut gains_reborn = false;
         if (self.active_hooks & hooks::SUMMON) != 0 {
             let len = self.len();
             for slot in &mut self.slots[..len] {
@@ -1798,6 +1800,13 @@ impl Board {
                             .0
                             .saturating_add(slot.attack.max(0).saturating_mul(mult));
                         kodo_buff.1 = kodo_buff.1.saturating_add(max_hp.saturating_mul(mult));
+                    }
+                    // BattlegroundsTracker: Timewarped Embalmer.
+                    Some(OnSummonEffect::GiveReborn { .. })
+                        if slot.mut_b > 0 && !has_reborn && !gains_reborn =>
+                    {
+                        slot.mut_b -= 1;
+                        gains_reborn = true;
                     }
                     Some(OnSummonEffect::BabyYShaarj { attack, health })
                         if summoned_tier == self.tier =>
@@ -1815,6 +1824,9 @@ impl Board {
                     _ => {}
                 }
             }
+        }
+        if gains_reborn {
+            self.grant_bonus_keyword_depth(inserted, Keyword::Reborn, templates, None, 0);
         }
         if kodo_buff != (0, 0) {
             self.grant_stats(inserted, kodo_buff.0, kodo_buff.1, templates);
@@ -2213,7 +2225,13 @@ impl Board {
                 let beetle = self.make_beetle(true);
                 Some(self.insert(self.len(), beetle, pools).is_some())
             }
-            SpaceSummon::DiremuckMurloc => {
+            SpaceSummon::DiremuckMurloc { forager_serial } => {
+                if !self.slots[..self.len()]
+                    .iter()
+                    .any(|unit| unit.serial == forager_serial && !unit.is_dead())
+                {
+                    return Some(false);
+                }
                 let hand_len = usize::from(self.hand_len);
                 let max_atk = self.hand[..hand_len]
                     .iter()
@@ -4208,6 +4226,39 @@ impl Board {
                     }
                 }
             }
+            // BattlegroundsTracker: Timewarped Scourfin. A card in hand that isn't a minion has no Health.
+            FriendlyDeathrattle::BuffAndSummonFromHand { attack, health } => {
+                let mut minions = [0_usize; MAX_HAND_SIZE];
+                let mut count = 0;
+                for (index, unit) in self.hand[..usize::from(self.hand_len)].iter().enumerate() {
+                    if !unit.is_dead() {
+                        minions[count] = index;
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    let chosen = minions[usize::from(random.choose(count as u8))];
+                    self.grant_hand_stats(chosen, i32::from(attack), i32::from(health), templates);
+                    if self.len() < MAX_BOARD_SIZE {
+                        let unit = self.take_hand_for_summon(chosen);
+                        if self.insert(insert_pos.min(self.len()), unit, pools).is_some() {
+                            spawned += 1;
+                        }
+                    }
+                }
+            }
+            // BattlegroundsTracker: Timewarped Bristler.
+            FriendlyDeathrattle::GiveOwnBloodGems { repeats } => {
+                let (attack, health) = (source.blood_gem_atk, source.blood_gem_hp);
+                for _ in 0..repeats.get() {
+                    for index in self.tribe_targets(Tribe::Quilboar, None, 2, random) {
+                        let target = &mut self.slots[index];
+                        target.blood_gem_atk = target.blood_gem_atk.saturating_add(attack);
+                        target.blood_gem_hp = target.blood_gem_hp.saturating_add(health);
+                        self.grant_stats(index, attack, health, templates);
+                    }
+                }
+            }
             FriendlyDeathrattle::SummonRandomDeathrattle { count } => {
                 if !pools.deathrattle.is_empty() {
                     let pool_len = pools.deathrattle.len().min(u8::MAX as usize) as u8;
@@ -4679,8 +4730,13 @@ impl Board {
                     }
                 }
             }
-            FriendlyDeathrattle::KaboomBot { damage, bombs } => {
-                let total_dmg = i32::from(damage.saturating_add(static_effects.kaboom_bot_bonus));
+            FriendlyDeathrattle::KaboomBot { bombs, .. }
+            | FriendlyDeathrattle::DamageRandomEnemyByAttack { bombs } => {
+                let total_dmg = if let FriendlyDeathrattle::KaboomBot { damage, .. } = effect {
+                    i32::from(damage.saturating_add(static_effects.kaboom_bot_bonus))
+                } else {
+                    source.attack.max(0)
+                };
                 for _ in 0..bombs.get() {
                     let mut candidates = [0_usize; MAX_BOARD_SIZE];
                     let mut count = 0;
@@ -5625,6 +5681,7 @@ impl Board {
                 }
             }
         }
+        let mut carriers = [None; MAX_BOARD_SIZE];
         for index in 0..self.len() {
             let Some(avenge) = self.slots[index].tpl(templates).avenge.filter(|_| {
                 !self.slots[index].is_dead() && self.slots[index].serial <= last_survivor_serial
@@ -5654,6 +5711,9 @@ impl Board {
                         unit.queue_attacks(1, issued);
                         self.insert(self.len(), unit, pools);
                     }
+                }
+                AvengeEffect::SummonInterceptor { golden, .. } => {
+                    carriers[index] = Some((self.slots[index].serial, golden));
                 }
                 AvengeEffect::Reborn => {
                     self.grant_bonus_keyword(index, Keyword::Reborn, templates, random);
@@ -5798,6 +5858,29 @@ impl Board {
                 }
                 AvengeEffect::TeammateGainCard | AvengeEffect::NoOp => {}
             }
+        }
+        // BattlegroundsTracker: an Interceptor comes to the left of its Carrier, as the one in the logs did. They come after
+        // the loop, because they move the minions it goes through.
+        for (serial, golden) in carriers.into_iter().flatten() {
+            let Some(carrier) = self.slots[..self.len()]
+                .iter()
+                .position(|unit| unit.serial == serial)
+            else {
+                continue;
+            };
+            let scale = if golden { 2 } else { 1 };
+            let size = self.slots[carrier].mut_a;
+            self.slots[carrier].mut_a = size.saturating_add(7 * scale);
+            let mut interceptor = Unit {
+                attack: size,
+                reborn_attack: 5 * scale,
+                health: size,
+                tier_and_dr_len: 1,
+                tribes: Tribe::Mech.bit(),
+                ..Unit::default()
+            };
+            interceptor.set_bit(ubits::GOLDEN, golden);
+            self.insert(carrier, interceptor, pools);
         }
     }
 
@@ -8042,8 +8125,9 @@ fn execute_unit_soc_rule(
             }
         }
         StartOfCombatRule::DiremuckSummon { count } => {
+            let forager_serial = friendly.slots[index].serial;
             for _ in 0..count.get() {
-                friendly.push_space_summon(SpaceSummon::DiremuckMurloc);
+                friendly.push_space_summon(SpaceSummon::DiremuckMurloc { forager_serial });
             }
         }
         StartOfCombatRule::DestroyAndSaveForDeathrattle { both_neighbors } => {
@@ -9120,18 +9204,28 @@ fn attack_impl<const TRACE: bool>(
         }
     }
     trigger_defend_secrets(defenders, defender, pools, random);
-    if (defenders.active_hooks & hooks::TAUNT_ATTACKED) != 0
-        && defenders.slots[defender].has(Keyword::Taunt, templates)
-    {
+    if (defenders.active_hooks & hooks::TAUNT_ATTACKED) != 0 {
+        let has_taunt = defenders.slots[defender].has(Keyword::Taunt, templates);
         let mut taunt_buff = (0_i32, 0_i32);
+        let mut attacked_buff = 0_i32;
         for unit in &defenders.slots[..defenders.len()] {
-            if !unit.is_dead()
-                && let Some(OnFriendlyTauntAttackedEffect::BuffWarband { attack, health }) =
-                    unit.tpl(templates).on_friendly_taunt_attacked
-            {
-                taunt_buff.0 = taunt_buff.0.saturating_add(i32::from(attack));
-                taunt_buff.1 = taunt_buff.1.saturating_add(i32::from(health));
+            if unit.is_dead() {
+                continue;
             }
+            match unit.tpl(templates).on_friendly_taunt_attacked {
+                Some(OnFriendlyTauntAttackedEffect::BuffWarband { attack, health }) if has_taunt => {
+                    taunt_buff.0 = taunt_buff.0.saturating_add(i32::from(attack));
+                    taunt_buff.1 = taunt_buff.1.saturating_add(i32::from(health));
+                }
+                // BattlegroundsTracker: Timewarped Arm.
+                Some(OnFriendlyTauntAttackedEffect::BuffAttacked { attack }) => {
+                    attacked_buff = attacked_buff.saturating_add(i32::from(attack));
+                }
+                _ => {}
+            }
+        }
+        if attacked_buff > 0 {
+            defenders.grant_stats(defender, attacked_buff, 0, templates);
         }
         if taunt_buff != (0, 0) {
             for pos in 0..defenders.len() {
@@ -9174,6 +9268,7 @@ fn attack_impl<const TRACE: bool>(
     let mut dragon_buff = (0_u32, 0_u32);
     let mut beast_buff = (0_u32, 0_u32);
     let mut blessing_casts = 0_u16;
+    let mut void_ray_attack = [0_i32; MAX_BOARD_SIZE];
     if (attackers.active_hooks & hooks::FRIENDLY_ATTACK) != 0 {
         for (index, unit) in attackers.slots[..attackers.len()].iter().enumerate() {
             match unit.tpl(templates).on_friendly_attack {
@@ -9202,8 +9297,17 @@ fn attack_impl<const TRACE: bool>(
                     beast_buff.0 = beast_buff.0.saturating_add(u32::from(attack));
                     beast_buff.1 = beast_buff.1.saturating_add(u32::from(health));
                 }
+                Some(OnFriendlyAttackEffect::VoidRay { attack }) if !unit.is_dead() => {
+                    void_ray_attack[index] += i32::from(attack);
+                    void_ray_attack[attacker] += i32::from(attack);
+                }
                 _ => {}
             }
+        }
+    }
+    for (pos, attack) in void_ray_attack.into_iter().enumerate() {
+        if attack > 0 {
+            attackers.grant_stats(pos, attack, 0, templates);
         }
     }
     if gem_count > 0 {
@@ -9773,6 +9877,15 @@ fn trigger_rally(
         RallyEffect::GainTierAttack { multiplier } => {
             let gain = i32::from(attackers.tier) * i32::from(multiplier.get());
             attackers.grant_stats(attacker, gain, 0, templates);
+        }
+        RallyEffect::DamageNeighbors { damage } => {
+            let source = attackers.slots[attacker].serial;
+            let right = (defender + 1 < defenders.len()).then_some(defender + 1);
+            for index in [defender.checked_sub(1), right].into_iter().flatten() {
+                if defenders.receive_effect_damage(index, i32::from(damage), source, pools) {
+                    attackers.credit_effect_damage(attacker, i32::from(damage), pools);
+                }
+            }
         }
         RallyEffect::GainDivineShield => {
             attackers.grant_bonus_keyword(attacker, Keyword::DivineShield, templates, random);
