@@ -537,6 +537,9 @@ public class TrackerTests
             D 16:49:00.2 GameState.DebugPrintPower() -         tag=ATK value=6
             D 16:49:00.2 GameState.DebugPrintPower() -         tag=HEALTH value=4
             D 16:49:00.2 GameState.DebugPrintPower() -         tag=PREMIUM value=1
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=TAUNT value=1
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=DIVINE_SHIELD value=1
+            D 16:49:00.2 GameState.DebugPrintPower() -         tag=REBORN value=0
             D 16:49:00.2 GameState.DebugPrintPower() -         tag=ZONE value=PLAY
             D 16:49:00.2 GameState.DebugPrintPower() -         tag=ZONE_POSITION value=1
             D 16:49:00.5 GameState.DebugPrintPower() - BLOCK_START BlockType=ATTACK Entity=[entityName=Minion Y id=616 zone=PLAY zonePos=1 cardId=MINION_Y player=13] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1
@@ -548,7 +551,7 @@ public class TrackerTests
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_E"], game.Leaderboard.Select(h => h.Hero));
         var board = game.Leaderboard[1].Board!;
         Assert.Equal(1, board.Turn);
-        Assert.Equal([new Minion("MINION_Y", 6, 4, Golden: true)], board.Minions);
+        Assert.Equal([new Minion("MINION_Y", 6, 4, Golden: true, MinionKeywords.Taunt | MinionKeywords.DivineShield)], board.Minions);
         Assert.Equal([null, null, null], new[] { 0, 2, 3 }.Select(i => game.Leaderboard[i].Board));
     }
 
@@ -569,6 +572,30 @@ public class TrackerTests
             D 16:49:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Hero C id=111 zone=SETASIDE zonePos=0 cardId=HERO_C player=13] tag=PLAYER_LEADERBOARD_PLACE value=4
             """);
         Assert.Equal(["HERO_E", "HERO_D", "HERO_B", "HERO_C"], tracker.Game.Leaderboard.Select(h => h.Hero));
+    }
+
+    [Fact]
+    public void TheHeroUnderTheCursorIsTheOneTheGameSaysOnceMemoryHasToldOne()
+    {
+        string? hovered = "";
+        var reads = 0;
+        var tracker = new Tracker(memory: new ScriptedMemory(hovered: () => { reads++; return hovered; })).Replay(SoloLeaderboard);
+        string? Hover(string? hero, bool cursorOnPortrait = true) { hovered = hero; tracker.SeeHoveredHero(cursorOnPortrait); return tracker.Game!.HoveredHero; }
+
+        Assert.Null(Hover("")); // nothing has shown yet that memory can tell
+        Assert.Equal("HERO_D", Hover("HERO_D"));
+        Assert.Equal("", Hover(""));
+        Assert.Equal((3, "", 3), (reads, Hover("HERO_E", cursorOnPortrait: false), reads));
+
+        // A read that fails isn't tried again before the next recruit turn.
+        Assert.Null(Hover(null));
+        Assert.Null(Hover("HERO_E"));
+        Assert.Equal(4, reads);
+        tracker.Replay("""
+            D 16:49:00.1 GameState.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=1
+            D 16:49:30.0 PowerTaskList.DebugPrintPower() -     TAG_CHANGE Entity=GameEntity tag=BACON_IN_COMBAT_PHASE value=0
+            """);
+        Assert.Equal("HERO_E", Hover("HERO_E"));
     }
 
     [Fact]

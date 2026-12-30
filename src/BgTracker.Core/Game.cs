@@ -5,7 +5,11 @@ public enum Mode { Solo, Duos }
 /// <summary>A Combat on a Battlegrounds turn; Opponent is the card ID of the opponent's hero, null if unknown.</summary>
 public sealed record Combat(int Turn, string? Opponent);
 
-public sealed record Minion(string CardId, int Attack, int Health, bool Golden);
+/// <summary>What a minion has on the board and can lose in a Combat, by the name on its card.</summary>
+[Flags]
+public enum MinionKeywords { None = 0, Taunt = 1, DivineShield = 2, Reborn = 4, Windfury = 8, Venomous = 16, Stealth = 32 }
+
+public sealed record Minion(string CardId, int Attack, int Health, bool Golden, MinionKeywords Keywords = MinionKeywords.None);
 
 /// <summary>An opponent's minions, in board order, and their Deity unless it is still 1/1, as the Combat on Turn began.</summary>
 public sealed record LastSeenBoard(string Hero, int Turn, IReadOnlyList<Minion> Minions, string? Deity);
@@ -109,4 +113,7 @@ public sealed class Game(Mode mode)
     /// Replaced as a whole on every change, so another thread can read it.
     /// </summary>
     public IReadOnlyList<LeaderboardHero> Leaderboard { get; internal set; } = [];
+
+    /// <summary>Card ID of the hero whose portrait on the leaderboard the game has under the cursor, empty for none; null when only the cursor's place tells.</summary>
+    public string? HoveredHero { get; internal set; }
 }

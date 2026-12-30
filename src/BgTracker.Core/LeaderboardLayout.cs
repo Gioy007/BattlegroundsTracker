@@ -27,4 +27,10 @@ public static class LeaderboardLayout
         }
         return null;
     }
+
+    /// <summary>The hero under the cursor, which is on the portrait at a place from the top, null for none: the one the game says, or else the one that should be there.</summary>
+    /// <param name="hovered">The Game's <see cref="Game.HoveredHero"/>.</param>
+    public static LeaderboardHero? HeroUnder(int? portrait, IReadOnlyList<LeaderboardHero> leaderboard, string? hovered) =>
+        portrait is null || hovered == "" ? null
+        : leaderboard.FirstOrDefault(h => h.Hero == hovered) ?? leaderboard.ElementAtOrDefault(portrait.Value);
 }

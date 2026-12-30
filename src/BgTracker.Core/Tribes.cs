@@ -1,8 +1,10 @@
 namespace BgTracker;
 
-// Every name for a Tribe in one place. A Tribe is named as in cards.json's races, such as MECHANICAL or QUILBOAR;
-// the game's log, its memory and its screen name them otherwise.
-static class Tribes
+/// <summary>
+/// Every name for a Tribe in one place. A Tribe is named as in cards.json's races, such as MECHANICAL or QUILBOAR;
+/// the game's log, its memory and its screen name them otherwise.
+/// </summary>
+public static class Tribes
 {
     // cards.json's race for minions of every Tribe, which are in every lobby.
     public const string All = "ALL";
@@ -24,6 +26,6 @@ static class Tribes
         [20] = "BEAST", [23] = "PIRATE", [24] = "DRAGON", [43] = "QUILBOAR", [92] = "NAGA", [126] = "ABERRATION",
     };
 
-    // A Tribe as the game shows it, such as Mech or Quilboar.
+    /// <summary>A Tribe as the game shows it, such as Mech or Quilboar.</summary>
     public static string DisplayName(string tribe) => tribe == "MECHANICAL" ? "Mech" : tribe[..1] + tribe[1..].ToLowerInvariant();
 }

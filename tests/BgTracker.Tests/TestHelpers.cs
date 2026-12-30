@@ -31,12 +31,13 @@ static class TestHelpers
 /// and the Lobby tribes as the game holds them, a list of race IDs (TAG_RACE).
 /// </summary>
 sealed class ScriptedMemory(int? solo = null, int? duos = null, int? after = null, Func<IReadOnlyList<int>?>? lobbyTribes = null,
-    Func<bool?>? teammate = null) : IMemoryReader
+    Func<bool?>? teammate = null, Func<string?>? hovered = null) : IMemoryReader
 {
     public int? ReadRating(Mode mode) => mode == Mode.Duos ? duos : solo;
     public int? ReadRatingAfterGame() => after;
     public IReadOnlyList<int>? ReadLobbyTribes() => lobbyTribes?.Invoke();
     public bool? ReadTeammateOnScreen() => teammate?.Invoke();
+    public string? ReadHoveredHero() => hovered?.Invoke();
 }
 
 /// <summary>

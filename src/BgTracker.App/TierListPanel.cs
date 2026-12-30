@@ -9,7 +9,7 @@ namespace BgTracker;
 /// The Tier list, in the right margin: buttons for the Tiers, and tabs with the Tribes, the Comps, the Keywords and, once you have picked one, your hero. An entry of a tab opens its cards under it,
 /// and the others stay where they are; cards that don't fit go on in more columns towards the board. Resting on a card shows it whole with its Golden version;
 /// clicking it pins it, and clicking the pin of a Tribe, a Comp or a Keyword, or a Tribe's heading, pins that. It shows in a Game and between Games, never in
-/// Hearthstone's other modes. What is open folds away during a Combat, and the buttons stay.
+/// Hearthstone's other modes. What is open stays open during a Combat.
 /// </summary>
 sealed partial class TierListPanel : StackPanel
 {
@@ -29,13 +29,13 @@ sealed partial class TierListPanel : StackPanel
     readonly DispatcherTimer previewDelay = new() { Interval = TimeSpan.FromSeconds(0.25) };
     Game? game;
     Cards cards = Cards.None;
-    Opened open = Opened.Nothing, folded = Opened.Nothing; // now, and when the Combat on screen started
+    Opened open = Opened.Nothing;
     StackPanel list = new(); // the cards, under the entry they belong to
     bool spellsOpen;
     int? spells; // how many Tavern spells the list has, when they fold under their heading
     readonly List<(Card Card, FrameworkElement Row)> listed = [];
     (Card Card, FrameworkElement Row)? hovered;
-    (Game?, IReadOnlyList<string>?, Cards, bool, bool, string?) shown; // what Follow last sent, on the follower's thread
+    (Game?, IReadOnlyList<string>?, Cards, bool, string?) shown; // what Follow last sent, on the follower's thread
 
     // How high a column can be: in a Game it ends above the Suggested Comps.
     double Room => OverlayWindow.BaselineHeight - Top - (game is null ? 12 : SuggestedCompsPanel.Above + 6);
@@ -61,16 +61,12 @@ sealed partial class TierListPanel : StackPanel
     {
         var game = tracker.GameOnScreen;
         var visible = (game is not null || !tracker.InAnyGame) && cards != Cards.None;
-        var inCombat = game is { InCombat: true };
-        var now = (game, game?.LobbyTribes, cards, visible, inCombat, game?.Hero);
+        var now = (game, game?.LobbyTribes, cards, visible, game?.Hero);
         if (now == shown) return;
-        var turned = inCombat != shown.Item5;
         shown = now;
         Dispatcher.InvokeAsync(() =>
         {
-            if (this.game != game) (open, folded, spellsOpen) = (Opened.Nothing, Opened.Nothing, false);
-            if (turned && inCombat) (folded, open) = (open, Opened.Nothing);
-            else if (turned && open == Opened.Nothing) open = folded; // unless you have opened something else during the Combat
+            if (this.game != game) (open, spellsOpen) = (Opened.Nothing, false);
             (this.game, this.cards) = (game, cards);
             Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Pins.Follow(game);

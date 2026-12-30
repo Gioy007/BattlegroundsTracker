@@ -23,6 +23,7 @@ public class RatingTests : IDisposable
         public int? ReadRatingAfterGame() => throw new ArgumentException("Field '_NewRating' does not exist.");
         public IReadOnlyList<int>? ReadLobbyTribes() => throw new InvalidOperationException("Hearthstone is not running.");
         public bool? ReadTeammateOnScreen() => throw new InvalidOperationException("Hearthstone is not running.");
+        public string? ReadHoveredHero() => throw new InvalidOperationException("Hearthstone is not running.");
     }
 
     [Fact]

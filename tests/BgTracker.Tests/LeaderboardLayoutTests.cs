@@ -28,6 +28,20 @@ public class LeaderboardLayoutTests
         Assert.Equal(1, LeaderboardLayout.PortraitAt(x, y, width, height, Mode.Solo));
     }
 
+    // The game knows better than the order in the log which hero is on a portrait.
+    [Theory]
+    [InlineData(1, null, "HERO_B")]
+    [InlineData(1, "HERO_C", "HERO_C")]
+    [InlineData(1, "HERO_NOT_THERE", "HERO_B")]
+    [InlineData(1, "", null)]
+    [InlineData(null, "HERO_C", null)]
+    [InlineData(5, null, null)]
+    public void TheHeroUnderTheCursorIsTheOneTheGameSaysOrElseTheOneAtThatPlace(int? portrait, string? hovered, string? hero)
+    {
+        LeaderboardHero[] leaderboard = [new("HERO_A", true, null), new("HERO_B", true, null), new("HERO_C", true, null)];
+        Assert.Equal(hero, LeaderboardLayout.HeroUnder(portrait, leaderboard, hovered)?.Hero);
+    }
+
     // Duos draws eight smaller portraits with a gap between teams.
     [Theory]
     [InlineData(290, 200, 0)]

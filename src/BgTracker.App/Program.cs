@@ -96,9 +96,12 @@ static class Program
             {
                 // Here the log has been read to its end, so the tracker knows whether a game is on.
                 if (updater.Ready && !tracker.InAnyGame && !updating) { updating = true; app.Dispatcher.InvokeAsync(app.Shutdown); }
-                if (Environment.TickCount64 < nextLook) return;
-                nextLook = Environment.TickCount64 + 300;
-                tracker.SeeBoardOnScreen();
+                tracker.SeeHoveredHero(overlay.LastSeenBoards.CursorOnPortrait);
+                if (Environment.TickCount64 >= nextLook)
+                {
+                    nextLook = Environment.TickCount64 + 300;
+                    tracker.SeeBoardOnScreen();
+                }
                 show(tracker);
             });
         }) { IsBackground = true, Name = "Power.log follower" }.Start();

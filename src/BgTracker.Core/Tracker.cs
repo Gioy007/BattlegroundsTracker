@@ -58,6 +58,7 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
     int gameEntity, currentEntity, clientEntity, ourHero;
     bool inGame, spectating, rated, ratingBeforeRead;
     bool boardUnknown; // memory hasn't told whose board is on screen in this recruit turn
+    bool hoverUnknown, hoverTold; // memory hasn't told which portrait the cursor is on this turn; it has told one in this launch
     bool boardPending; // an opponent's hero entered the Combat and their board isn't seen yet
     readonly Dictionary<int, (int PlayerId, LastSeenBoard Board)> boardsToShow = []; // by the hero whose entrance the client has still to show
     DateTime now = launchStart, gameStart; // full dates of the latest line and of the current Game's CREATE_GAME
@@ -231,6 +232,20 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         Game.LookingAtTeammate = theirs == true;
     }
 
+    /// <summary>
+    /// Sees which portrait of the leaderboard the game has under the cursor. The log doesn't have it, so whoever feeds the tracker calls this between lines.
+    /// Until memory has told one, the cursor's place on the screen has to do.
+    /// </summary>
+    /// <param name="cursorOnPortrait">Whether the cursor is where the game draws the portraits: anywhere else there is nothing to read.</param>
+    public void SeeHoveredHero(bool cursorOnPortrait)
+    {
+        if (Game is not { Leaderboard.Count: > 0 } || now < liveFrom) return;
+        var hovered = !cursorOnPortrait ? "" : hoverUnknown ? null : ReadMemory(r => r.ReadHoveredHero());
+        hoverUnknown |= hovered is null; // a read that fails can take long: not again before the next turn
+        hoverTold |= hovered is { Length: > 0 };
+        Game.HoveredHero = hoverTold ? hovered : null;
+    }
+
     // The client shows which card an entity is, or turns it into another.
     void SeeClientCard(int id, string cardId)
     {
@@ -299,11 +314,24 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
         UpdateLeaderboard();
     }
 
+    static MinionKeywords Keywords(Entity minion)
+    {
+        var has = MinionKeywords.None;
+        foreach (var (tag, keyword) in KeywordTags) if (minion.Int(tag) == 1) has |= keyword;
+        return has;
+    }
+
+    static readonly (string Tag, MinionKeywords Keyword)[] KeywordTags =
+    [
+        ("TAUNT", MinionKeywords.Taunt), ("DIVINE_SHIELD", MinionKeywords.DivineShield), ("REBORN", MinionKeywords.Reborn),
+        ("WINDFURY", MinionKeywords.Windfury), ("VENOMOUS", MinionKeywords.Venomous), ("STEALTH", MinionKeywords.Stealth),
+    ];
+
     // A player's minions in play, in board order.
     IReadOnlyList<Minion> Minions(Entity player) => [.. entities.Values
         .Where(e => e.Tag("CARDTYPE") == "MINION" && e.Tag("ZONE") == "PLAY" && e.Int("CONTROLLER") == player.Int("PLAYER_ID"))
         .OrderBy(e => e.Int("ZONE_POSITION"))
-        .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1))];
+        .Select(e => new Minion(e.CardId, e.Int("ATK"), e.Int("HEALTH") - e.Int("DAMAGE"), e.Int("PREMIUM") == 1, Keywords(e)))];
 
     // One portrait per player: the first hero with a place, since a hero that dies gets a copy with its place too.
     // Duos teammates share their team's place, so they end up next to each other: the client puts whoever fights first next on top.
@@ -332,7 +360,12 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
                     e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
                 Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
                 if (Player(dummy: false) is { } us) Game.Board = Minions(us);
-                if (Game.Combat.Turn == 1) CheckLobbyTribes();
+                if (Game.Combat.Turn == 1)
+                {
+                    CheckLobbyTribes();
+                    // As the Game starts the client is still loading, and a read can fail.
+                    Game.RatingBefore ??= ReadMemory(r => r.ReadRating(Game.Mode));
+                }
             }
             else if (tag == "STATE" && value == "COMPLETE")
             {

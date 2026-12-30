@@ -25,6 +25,7 @@ public class MemoryWorksTests : IDisposable
         public int? ReadRatingAfterGame() => Read<int?>(6568);
         public IReadOnlyList<int>? ReadLobbyTribes() { TribeReads++; return Read<IReadOnlyList<int>>([11, 14, 17, 20, 23]); }
         public bool? ReadTeammateOnScreen() => Read<bool?>(false);
+        public string? ReadHoveredHero() => Read("");
     }
 
     [Theory]
@@ -48,6 +49,19 @@ public class MemoryWorksTests : IDisposable
 
         tracker.Replay(Complete("22:30:00.0"));
         Assert.Equal((true, true), (tracker.LobbyTribesWork, tracker.RatingWorks));
+    }
+
+    [Fact]
+    public void ARatingThatCantBeReadAsTheGameStartsIsReadAsTheFirstCombatStarts()
+    {
+        var memory = new Memory { Now = "fails" };
+        var tracker = Start(memory).Replay(Game());
+        Assert.Null(tracker.Game!.RatingBefore);
+
+        memory.Now = "works";
+        tracker.Replay(FirstCombat);
+
+        Assert.Equal(6500, tracker.Game!.RatingBefore);
     }
 
     [Fact]

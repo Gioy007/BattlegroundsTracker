@@ -157,11 +157,16 @@ Recruit time runs from GameState `TURN=1`, or from PowerTaskList `BACON_IN_COMBA
 
 ## Memory (read-only, UnitySpy at 71d31783)
 
-The paths follow Firestone's readers. The Rating, before and after a Game, and whose board is on screen are confirmed against the live client (build 258741, 28 Dec 2026). The Lobby tribes aren't yet.
+The paths follow Firestone's readers. The Rating, before and after a Game, and whose board is on screen are confirmed against the live client (build 258741, 28 Dec 2026). The Lobby tribes and the portrait under the cursor aren't yet.
 
 - **Lobby tribes:** `GameState.s_instance.m_availableRacesInBattlegroundsExcludingAmalgam`, a `List<int>` of TAG_RACE ids. `Tribes.ByRaceId` names them.
 - **Whose board is on screen** in a Duos recruit turn: `TeammateBoardViewer.s_instance.m_viewingTeammate`, true while you look at your teammate's.
   - In a real Duos Game it was true 20 times, for 0.2 to 29 seconds, and 17 of them began and ended within one recruit turn.
   - The client sets it back to false itself, within 0.6 seconds of the recruit turn's end.
+- **Portrait under the cursor** on the leaderboard: `PlayerLeaderboardManager.s_instance.m_currentlyMousedOverTile.m_playerHeroEntity.m_cardIdInternal`, with no tile when there is none. The names are those in the client's class library of 30 Dec 2026; it was never read from a running game yet.
+  - Without it the hero comes from the order of `PLAYER_LEADERBOARD_PLACE`. PowerTaskList has the places after a Combat up to 17 seconds before `BACON_IN_COMBAT_PHASE=0`, with others in between, and the log doesn't say when the client moves the portraits.
 - **Rating:** `NetCache` → `m_netCache.valueSlots`, in `<Rating>k__BackingField` and `<DuosRating>k__BackingField`.
 - **Rating after a Game:** `GameState.s_instance.m_gameEntity.<RatingChangeData>k__BackingField._NewRating`. The tracker tries up to 10 times, 1.5 s apart.
+- **A read as a Game starts can fail.** In two launches of 29–30 Dec 2026 none of the three Games had its Rating before, though the one after was read; in the launches between them every Game had both.
+  - An image built later in the second launch read the Rating at once. So the likely cause is the image of the game's classes, which the tracker built at its first read of a launch, while the client was loading, and kept for the whole launch.
+  - It now builds a new one whenever a read finds nothing, and reads the Rating again at the first Combat.

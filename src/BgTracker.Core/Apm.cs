@@ -17,7 +17,7 @@ public sealed partial class Tracker
     void StartRecruit()
     {
         if (!inGame) return;
-        (recruitStart, boardUnknown) = (now, false);
+        (recruitStart, boardUnknown, hoverUnknown) = (now, false, false);
     }
 
     // APM changes only as a recruit turn ends, so it doesn't jump around on the first Actions of a turn.

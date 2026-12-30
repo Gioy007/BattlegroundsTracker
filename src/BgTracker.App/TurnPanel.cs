@@ -3,11 +3,11 @@ using System.Windows.Controls;
 
 namespace BgTracker;
 
-/// <summary>In a Game, at the top of the left margin: its turn and your APM, then your Rating, how it moved this Session and the Session's Placements in this Mode.</summary>
+/// <summary>In a Game, at the top of the left margin: its turn and your APM, then your Rating, how it moved this Session, the Session's Placements in this Mode and the Lobby tribes.</summary>
 sealed class TurnPanel : StackPanel
 {
     const int Placements = 7; // what one line holds
-    (Mode?, int?, int?, int?) shown; // what Follow last sent, on the follower's thread
+    (Mode?, int?, int?, int?, IReadOnlyList<string>?) shown; // what Follow last sent, on the follower's thread
 
     public TurnPanel()
     {
@@ -21,18 +21,18 @@ sealed class TurnPanel : StackPanel
     public void Follow(Tracker tracker, SavedGames games, IReadOnlyDictionary<Mode, (int? Start, int? Now)> ratings)
     {
         var game = tracker.GameOnScreen;
-        var now = (game?.Mode, game?.Turn, game?.Apm, game?.RatingBefore);
+        var now = (game?.Mode, game?.Turn, game?.Apm, game?.RatingBefore, game?.LobbyTribes);
         if (now == shown) return;
         shown = now;
         Dispatcher.InvokeAsync(() =>
         {
             Visibility = now.Mode is null ? Visibility.Collapsed : Visibility.Visible;
             // Before the Session's first Game the saved ones have no Rating, and memory none either while Hearthstone is closed.
-            if (now is ({ } mode, { } turn, var apm, var before)) Fill(mode, turn, apm, games, ratings.GetValueOrDefault(mode) is { Now: not null } known ? known : (before, before));
+            if (now is ({ } mode, { } turn, var apm, var before, var tribes)) Fill(mode, turn, apm, games, ratings.GetValueOrDefault(mode) is { Now: not null } known ? known : (before, before), tribes ?? []);
         });
     }
 
-    void Fill(Mode mode, int turn, int? apm, SavedGames games, (int? Start, int? Now) rating)
+    void Fill(Mode mode, int turn, int? apm, SavedGames games, (int? Start, int? Now) rating, IReadOnlyList<string> tribes)
     {
         Children.Clear();
         var title = turn == 0 ? Look.Figure($"{mode}", 25, Look.OnBright)
@@ -59,5 +59,11 @@ sealed class TurnPanel : StackPanel
             places.Children.Add(place);
         }
         if (places.Children.Count > 0) Children.Add(places);
+        foreach (var (index, tribe) in tribes.Select(Tribes.DisplayName).Index())
+            Children.Add(new Cut(0, 5)
+            {
+                Width = 98, Height = 20, Margin = new Thickness(0, index == 0 ? 5 : 1, 0, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
+                Child = Look.SideBySide(6, Art.Slice(CardArt.Icon(tribe), 28, 20, 0, 5), Look.Text(tribe, 14)),
+            });
     }
 }

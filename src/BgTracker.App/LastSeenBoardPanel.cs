@@ -14,7 +14,12 @@ sealed class LastSeenBoardPanel : Border
     IReadOnlyList<LeaderboardHero> leaderboard = [];
     Cards cards = Cards.None;
     LeaderboardHero? shown;
-    IReadOnlyList<LeaderboardHero>? followed; // what Follow last sent, on the follower's thread
+    string? hovered; // the hero the game has under the cursor
+    (IReadOnlyList<LeaderboardHero>?, string?) followed; // what Follow last sent, on the follower's thread
+    volatile bool cursorOnPortrait;
+
+    /// <summary>Whether the cursor is on one of the leaderboard's portraits; read on the log follower's thread.</summary>
+    public bool CursorOnPortrait => cursorOnPortrait;
 
     public LastSeenBoardPanel()
     {
@@ -25,17 +30,22 @@ sealed class LastSeenBoardPanel : Border
         new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) => Update(), Dispatcher).Start();
     }
 
-    /// <summary>Called on the log follower's thread after each line: takes the leaderboard of the Game on screen when it changes.</summary>
+    /// <summary>Called on the log follower's thread after each line: takes the leaderboard of the Game on screen, and the hero under the cursor, when they change.</summary>
     public void Follow(Tracker tracker)
     {
         var game = tracker.GameOnScreen;
-        if (game?.Leaderboard == followed) return;
-        followed = game?.Leaderboard;
-        var (mode, leaderboard, cards) = (game?.Mode ?? Mode.Solo, followed ?? [], tracker.Cards);
+        var now = (game?.Leaderboard, game?.HoveredHero);
+        if (now == followed) return;
+        followed = now;
+        var (mode, leaderboard, cards) = (game?.Mode ?? Mode.Solo, now.Leaderboard ?? [], tracker.Cards);
         Dispatcher.InvokeAsync(() =>
         {
-            (this.mode, this.leaderboard, this.cards, shown) = (mode, leaderboard, cards, null);
-            Visibility = Visibility.Collapsed;
+            hovered = now.HoveredHero;
+            if (this.leaderboard != leaderboard)
+            {
+                (this.mode, this.leaderboard, this.cards, shown) = (mode, leaderboard, cards, null);
+                Visibility = Visibility.Collapsed;
+            }
             Update();
         });
     }
@@ -43,10 +53,12 @@ sealed class LastSeenBoardPanel : Border
     void Update()
     {
         var window = Window.GetWindow(this);
-        if (window is not { IsLoaded: true, Opacity: > 0 }) return;
+        if (window is not { IsLoaded: true, Opacity: > 0 }) { cursorOnPortrait = false; return; }
         var cursor = System.Windows.Forms.Cursor.Position;
         var at = window.PointFromScreen(new Point(cursor.X, cursor.Y));
-        Show(LeaderboardLayout.PortraitAt(at.X, at.Y, window.ActualWidth, window.ActualHeight, mode), window);
+        var portrait = LeaderboardLayout.PortraitAt(at.X, at.Y, window.ActualWidth, window.ActualHeight, mode);
+        cursorOnPortrait = portrait is not null;
+        Show(portrait, window);
     }
 
     /// <summary>
@@ -55,7 +67,7 @@ sealed class LastSeenBoardPanel : Border
     /// </summary>
     public void Show(int? index, FrameworkElement client)
     {
-        var hero = index < leaderboard.Count ? leaderboard[index.Value] : null;
+        var hero = LeaderboardLayout.HeroUnder(index, leaderboard, hovered);
         if (hero == shown) return;
         shown = hero;
         // Us and our Duos teammate: nothing the game doesn't already show.

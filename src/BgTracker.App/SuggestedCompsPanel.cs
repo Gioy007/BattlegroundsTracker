@@ -7,7 +7,7 @@ using System.Windows.Threading;
 namespace BgTracker;
 
 /// <summary>
-/// The Suggested Comps, in the bottom right corner while you buy: each what it is about and a line of small cards under its tab, those you have in colour and the others dimmed.
+/// The Suggested Comps, in the bottom right corner during a Game: each what it is about and a line of small cards under its tab, those you have in colour and the others dimmed.
 /// They lie on top of each other and take turns in front, but not while the mouse is over them; clicking a tab brings its Comp to the front.
 /// Clicking the text or the cards pins the Comp, or takes its pin off. A pinned one stays in front.
 /// </summary>
@@ -25,7 +25,7 @@ sealed class SuggestedCompsPanel : Grid
     readonly CompsInTurn turns = new();
     readonly DispatcherTimer timer = new() { Interval = Tick };
     (Game?, IReadOnlyList<string>?, IReadOnlyList<string>?, bool) shown; // what Follow last sent, on the follower's thread
-    Game? game; // the Game on screen, while you buy
+    Game? game; // the Game on screen, unless you are looking at your teammate's board
     IReadOnlyList<SuggestedComp> suggested = [];
     int? drawn; // the Comp in front as last drawn
 
@@ -39,14 +39,14 @@ sealed class SuggestedCompsPanel : Grid
         timer.Tick += (_, _) => { if (!IsMouseOver && turns.Wait(Tick)) Fill(slide: true); };
     }
 
-    /// <summary>Called on the log follower's thread after each line: takes your cards and the Lobby tribes while you buy.</summary>
+    /// <summary>Called on the log follower's thread after each line: takes your cards, which a Combat leaves as they were before it, and the Lobby tribes.</summary>
     public void Follow(Tracker tracker)
     {
-        var buying = tracker.GameOnScreen is { InCombat: false, TeammateOnScreen: false } onScreen ? onScreen : null;
-        var now = (buying, buying?.Held, buying?.LobbyTribes, buying is not null);
+        var yours = tracker.GameOnScreen is { LookingAtTeammate: false } onScreen ? onScreen : null;
+        var now = (yours, yours?.Held, yours?.LobbyTribes, yours is not null);
         if (now == shown) return;
         shown = now;
-        Dispatcher.InvokeAsync(() => { game = buying; Update(); });
+        Dispatcher.InvokeAsync(() => { game = yours; Update(); });
     }
 
     void Update()
