@@ -648,6 +648,7 @@ public class TrackerTests
 
         Assert.Equal(["HERO_C", "HERO_D", "HERO_B", "HERO_T", "HERO_E", "HERO_F"], game.Leaderboard.Select(h => h.Hero));
         Assert.Equal([true, true, false, false, true, true], game.Leaderboard.Select(h => h.IsOpponent));
+        Assert.Equal(new Combat(3, "HERO_C", Teammate: "HERO_T", OpponentTeammate: "HERO_D"), game.Combat);
         Assert.Equal([3, 3, null, null, null, null], game.Leaderboard.Select(h => h.Board?.Turn));
     }
 

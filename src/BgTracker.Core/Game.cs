@@ -2,8 +2,11 @@ namespace BgTracker;
 
 public enum Mode { Solo, Duos }
 
-/// <summary>A Combat on a Battlegrounds turn; Opponent is the card ID of the opponent's hero, null if unknown.</summary>
-public sealed record Combat(int Turn, string? Opponent);
+/// <summary>
+/// A Combat on a Battlegrounds turn; Opponent is the card ID of the opponent's hero, null if unknown. In Duos Teammate is your
+/// teammate's, and OpponentTeammate that of the opponent's; null in Solo.
+/// </summary>
+public sealed record Combat(int Turn, string? Opponent, string? Teammate = null, string? OpponentTeammate = null);
 
 /// <summary>What a minion has on the board and can lose in a Combat, by the name on its card.</summary>
 [Flags]

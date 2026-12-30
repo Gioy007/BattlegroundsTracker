@@ -355,11 +355,15 @@ public sealed partial class Tracker(Func<Cards>? loadCards = null, string? games
             else if (tag == "BACON_IN_COMBAT_PHASE" && value == "1")
             {
                 EndRecruit();
-                var opponentId = Player(dummy: false)?.Int("NEXT_OPPONENT_PLAYER_ID");
-                var opponent = entities.Values.FirstOrDefault(e =>
-                    e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") == opponentId && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
-                Game!.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId);
-                if (Player(dummy: false) is { } us) Game.Board = Minions(us);
+                var us = Player(dummy: false);
+                var heroes = entities.Values.Where(e => e.Tag("CARDTYPE") == "HERO" && e.Int("PLAYER_ID") != 0 && e.Int("BACON_COMBAT_PHASE_HERO") != 1);
+                var opponent = heroes.FirstOrDefault(e => e.Int("PLAYER_ID") == us?.Int("NEXT_OPPONENT_PLAYER_ID"));
+                var teammate = heroes.FirstOrDefault(e => e.Int("PLAYER_ID") == us?.Int("BACON_DUO_TEAMMATE_PLAYER_ID")); // 0 in Solo, and no hero's
+                // In Duos teammates share their team's place, and no one else has it.
+                var opponentTeammate = Game!.Mode == Mode.Duos && opponent?.Int("PLAYER_LEADERBOARD_PLACE") is > 0 and var place
+                    ? heroes.FirstOrDefault(e => e.Int("PLAYER_LEADERBOARD_PLACE") == place && e.Int("PLAYER_ID") != opponent.Int("PLAYER_ID")) : null;
+                Game.Combat = new(BattlegroundsTurn(Get(gameEntity).Int("TURN")), opponent?.CardId, teammate?.CardId, opponentTeammate?.CardId);
+                if (us is not null) Game.Board = Minions(us);
                 if (Game.Combat.Turn == 1)
                 {
                     CheckLobbyTribes();

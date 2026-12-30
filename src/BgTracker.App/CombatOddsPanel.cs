@@ -5,8 +5,9 @@ namespace BgTracker;
 
 /// <summary>
 /// The Combat odds of the latest Combat, or why there are none, at the top centre: from the Combat's first estimate until the next one starts
-/// or the client has shown the Game's end. They read like a match's score between your hero and the opponent's, in Duos for the two teams;
-/// under it a bar splits the outcomes, with the knock-outs at its two ends, and on the side of the loss the most damage it can do.
+/// or the client has shown the Game's end. They read like a match's score between your hero and the opponent's, in Duos between both heroes of
+/// the two teams; under it a bar splits the outcomes, with the knock-outs at its two ends. Beside the heroes are the chance that each side
+/// knocks the other out, and on the side of the loss the most damage it can do.
 /// </summary>
 sealed class CombatOddsPanel : Border
 {
@@ -15,7 +16,7 @@ sealed class CombatOddsPanel : Border
 
     public CombatOddsPanel()
     {
-        (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Top);
+        VerticalAlignment = VerticalAlignment.Top;
         Visibility = Visibility.Collapsed;
         IsHitTestVisible = false;
     }
@@ -43,25 +44,30 @@ sealed class CombatOddsPanel : Border
             CombatOdds.Odds known => Chart(known, game!),
             _ => new Cut(10, 10)
             {
-                Background = Look.Night, Padding = new Thickness(20, 5, 20, 6),
+                HorizontalAlignment = HorizontalAlignment.Center, Background = Look.Night, Padding = new Thickness(20, 5, 20, 6),
                 Child = Look.SideBySide(7, Look.Symbol(Look.Warning, 14, Look.Gold), new TextBlock { Text = CombatOddsText.Of(odds), MaxWidth = 340, TextWrapping = TextWrapping.Wrap, FontSize = 15, Foreground = Look.Ink }),
             },
         };
         Visibility = odds is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    static StackPanel Chart(CombatOdds.Odds odds, Game game)
+    static Grid Chart(CombatOdds.Odds odds, Game game)
     {
         const double Slant = 10, High = 38;
         var overlap = new Thickness(3 - Slant, 0, 0, 0);
-        var theirs = Art.Slice(game.Combat?.Opponent, 58, High, -Slant, 0);
-        theirs.Margin = overlap;
+        // A hero of our team, or of theirs with the slant the other way.
+        Cut Hero(string? hero, double slant)
+        {
+            var slice = Art.Slice(hero, 58, High, slant, slant);
+            slice.Margin = overlap;
+            return slice;
+        }
         var score = new StackPanel
         {
             Orientation = Orientation.Horizontal, Height = High,
             Children =
             {
-                Art.Slice(game.Hero, 48, High, 0, Slant),
+                Hero(game.Hero, Slant),
                 new Cut(Slant, Slant)
                 {
                     Width = 100, Margin = overlap, Background = Look.Good,
@@ -77,11 +83,14 @@ sealed class CombatOddsPanel : Border
                     Width = 100, Margin = overlap, Background = Look.Bad,
                     Child = Look.SideBySide(5, Look.Figure($"{odds.Loss:0}", 36, Look.OnBright), Look.Text("Loss", 15, Look.OnBright, FontWeights.Bold)).Centered(),
                 },
-                theirs,
+                Hero(game.Combat?.Opponent, -Slant),
             },
         };
+        if (game.Combat?.Teammate is { } teammate) score.Children.Insert(0, Hero(teammate, Slant));
+        if (game.Combat?.OpponentTeammate is { } theirTeammate) score.Children.Add(Hero(theirTeammate, -Slant));
+        ((Cut)score.Children[0]).Margin = default;
 
-        var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 3) };
+        var bar = new Grid { Height = 5, Margin = new Thickness(0, 3, 0, 0) };
         foreach (var (share, color) in new[]
         {
             (odds.KnocksOut, Look.GoodStrong), (odds.Win - odds.KnocksOut, Look.Good), (odds.Tie, Look.Even),
@@ -95,21 +104,31 @@ sealed class CombatOddsPanel : Border
             bar.Children.Add(part);
         }
 
-        // The skulls have the colours of the bar's two ends, and stand under the side that knocks out; none without a chance of it.
-        var (loses, dies) = (odds.Loss >= 0.5, odds.KnockedOut >= 0.5);
-        var knocksOut = new Cut(0, 6)
+        // The skulls have the colours of the bar's two ends, and stand on the side that knocks out; none without a chance of it.
+        var knocksOut = odds.KnocksOut < 0.5 ? null : Look.SideBySide(6, Look.Symbol(Look.Skull, 15, Look.GoodStrong), Look.Figure($"{odds.KnocksOut:0}%", 18)).Centered();
+        var knockedOut = odds.KnockedOut < 0.5 ? null : Look.SideBySide(6, Look.Figure($"{odds.KnockedOut:0}%", 18), Look.Symbol(Look.Skull, 15, Look.BadStrong)).Centered();
+        var damage = odds.Loss < 0.5 ? null : Look.Text($"Up to {odds.WorstLoss} damage", 13).Centered();
+        // As much room on both sides keeps the score at the centre.
+        var chart = new Grid { ColumnDefinitions = { new(), new() { Width = GridLength.Auto }, new() } };
+        void Place(int column, UIElement element)
         {
-            Height = 20, Padding = new Thickness(8, 0, 14, 0), Background = Look.Night, HorizontalAlignment = HorizontalAlignment.Left,
-            Visibility = odds.KnocksOut < 0.5 ? Visibility.Hidden : Visibility.Visible,
-            Child = Look.SideBySide(5, Look.Symbol(Look.Skull, 12, Look.GoodStrong), Look.Text($"{odds.KnocksOut:0}%", 14, weight: FontWeights.SemiBold)),
-        };
-        var knockedOut = new Cut(6, 0)
+            Grid.SetColumn(element, column);
+            chart.Children.Add(element);
+        }
+        void Beside(int column, double slant, HorizontalAlignment side, Thickness margin, params FrameworkElement?[] lines)
         {
-            Height = 20, Padding = new Thickness(14, 0, 8, 0), Background = Look.Night,
-            Visibility = loses ? Visibility.Visible : Visibility.Hidden,
-            Child = Look.SideBySide(10, Look.Text($"Up to {odds.WorstLoss} damage", 14),
-                dies ? Look.SideBySide(5, Look.Text($"{odds.KnockedOut:0}%", 14, weight: FontWeights.SemiBold), Look.Symbol(Look.Skull, 12, Look.BadStrong)) : null),
-        };
-        return new() { Width = 360, Children = { score, bar, Look.Ends(knocksOut, knockedOut) } };
+            if (lines.All(line => line is null)) return;
+            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            foreach (var line in lines.OfType<FrameworkElement>()) stack.Children.Add(line);
+            Place(column, new Cut(slant, slant)
+            {
+                Height = High, Padding = new Thickness(Slant + 6, 0, Slant + 6, 0), Margin = margin, Background = Look.Night,
+                HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Top, Child = stack,
+            });
+        }
+        Beside(0, Slant, HorizontalAlignment.Right, new Thickness(0, 0, 3 - Slant, 0), knocksOut);
+        Place(1, new StackPanel { Children = { score, bar } });
+        Beside(2, -Slant, HorizontalAlignment.Left, overlap, knockedOut, damage);
+        return chart;
     }
 }
