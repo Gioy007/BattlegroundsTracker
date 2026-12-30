@@ -35,7 +35,21 @@ public class CinderEngineTests
             Minion(31, ours: false, "BG27_000", attack: 4, health: 1, position: 1),
             Minion(32, ours: false, "BG27_000", attack: 1, health: 1, position: 2)), FirstAttack());
 
-        Assert.Equal(new CombatOdds.Odds(Win: 0, Tie: 49.47, Loss: 50.53, KnocksOut: 0, KnockedOut: 50.53, Simulations: 10_000, WorstLoss: 5), odds);
+        Assert.Equal(new CombatOdds.Odds(Win: 0, Tie: 49.47, Loss: 50.53, KnocksOut: 0, KnockedOut: 50.53, Simulations: 10_000, LeastLoss: 5, WorstLoss: 5), odds);
+    }
+
+    [Fact]
+    public async Task ALossGoesFromTheLeastToTheMostDamage()
+    {
+        // Our 1/1 hits one of their two minions and dies, and only the 4/1 dies with it: the 9/9 survives alone, or both do.
+        // That is their Tier 2 and one minion of Tier 3, or two.
+        var odds = await OddsOf(health: 30, CombatStart(turn: 1,
+            Minion(21, ours: true, "BG27_000", attack: 1, health: 1),
+            Minion(31, ours: false, "BG27_000", attack: 4, health: 1, position: 1),
+            Minion(32, ours: false, "BG27_000", attack: 9, health: 9, position: 2)), FirstAttack());
+
+        var known = Assert.IsType<CombatOdds.Odds>(odds);
+        Assert.Equal((100, 5, 8), (known.Loss, known.LeastLoss, known.WorstLoss));
     }
 
     [Theory]

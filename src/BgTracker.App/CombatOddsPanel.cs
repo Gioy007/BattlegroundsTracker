@@ -7,7 +7,7 @@ namespace BgTracker;
 /// The Combat odds of the latest Combat, or why there are none, at the top centre: from the Combat's first estimate until the next one starts
 /// or the client has shown the Game's end. They read like a match's score between your hero and the opponent's, in Duos between both heroes of
 /// the two teams; under it a bar splits the outcomes, with the knock-outs at its two ends. Beside the heroes are the chance that each side
-/// knocks the other out, and on the side of the loss the most damage it can do.
+/// knocks the other out, and on the side of the loss the damage it does, from the least to the most.
 /// </summary>
 sealed class CombatOddsPanel : Border
 {
@@ -107,7 +107,7 @@ sealed class CombatOddsPanel : Border
         // The skulls have the colours of the bar's two ends, and stand on the side that knocks out; none without a chance of it.
         var knocksOut = odds.KnocksOut < 0.5 ? null : Look.SideBySide(6, Look.Symbol(Look.Skull, 15, Look.GoodStrong), Look.Figure($"{odds.KnocksOut:0}%", 18)).Centered();
         var knockedOut = odds.KnockedOut < 0.5 ? null : Look.SideBySide(6, Look.Figure($"{odds.KnockedOut:0}%", 18), Look.Symbol(Look.Skull, 15, Look.BadStrong)).Centered();
-        var damage = odds.Loss < 0.5 ? null : Look.Text($"Up to {odds.WorstLoss} damage", 13).Centered();
+        var damage = odds.Loss < 0.5 ? null : Look.Text(CombatOddsText.DamageOf(odds), 13).Centered();
         // As much room on both sides keeps the score at the centre.
         var chart = new Grid { ColumnDefinitions = { new(), new() { Width = GridLength.Auto }, new() } };
         void Place(int column, UIElement element)

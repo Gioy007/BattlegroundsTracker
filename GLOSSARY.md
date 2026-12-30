@@ -37,7 +37,7 @@ Your minions as the last **Combat** of a **Game** began.
 _Avoid_: End board, winning lineup
 
 **Combat odds**:
-Your chances to win, tie or lose a **Combat**, and for each side to be knocked out of the **Game** by it, with the most damage a loss can do, known only once that Combat has started. In Duos the sides are the two teams, so the odds are your team's.
+Your chances to win, tie or lose a **Combat**, and for each side to be knocked out of the **Game** by it, with the least and the most damage a loss does in the simulations, known only once that Combat has started. In Duos the sides are the two teams, so the odds are your team's.
 _Avoid_: Simulation, prediction, Bob's Buddy
 
 **Rating**:

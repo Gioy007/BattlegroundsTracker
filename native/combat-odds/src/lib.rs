@@ -64,6 +64,8 @@ struct Estimate {
     knocks_out: u32,
     /// Losses that knock us out.
     knocked_out: u32,
+    /// The least damage that one of the losses does; 0 without any.
+    least_loss: u16,
     /// The most damage that one of the losses does; 0 without any.
     worst_loss: u16,
     /// The Combat drew no randomness, so its single simulation is certain.
@@ -348,6 +350,13 @@ fn estimate_combat<E: Display + Send>(
         losses: simulation.losses,
         knocks_out: simulation.lethal,
         knocked_out: simulation.death,
+        // From the most damage we take to the most we do.
+        least_loss: simulation
+            .damage
+            .distribution
+            .iter()
+            .rfind(|bin| bin.damage < 0)
+            .map_or(0, |bin| bin.damage.unsigned_abs()),
         worst_loss: simulation.worst_loss_damage.map_or(0, i16::unsigned_abs),
         exact: simulation.exact,
         unsupported: combats

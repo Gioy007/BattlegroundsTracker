@@ -6,8 +6,9 @@ public abstract record CombatOdds
     /// <summary>Your chances, as percentages of the completed simulations.</summary>
     /// <param name="KnocksOut">The chance that the Combat knocks the opponent, or in Duos the opponents' team, out of the Game.</param>
     /// <param name="KnockedOut">The chance that it knocks you, or in Duos your team, out.</param>
-    /// <param name="WorstLoss">The most damage a loss did to you, or in Duos to your team; 0 without a loss. One too rare to be simulated can do more.</param>
-    public sealed record Odds(double Win, double Tie, double Loss, double KnocksOut, double KnockedOut, int Simulations, int WorstLoss = 0) : CombatOdds;
+    /// <param name="LeastLoss">The least damage a loss did to you, or in Duos to your team; 0 without a loss.</param>
+    /// <param name="WorstLoss">The most damage a loss did; 0 without a loss. One too rare to be simulated can do less or more.</param>
+    public sealed record Odds(double Win, double Tie, double Loss, double KnocksOut, double KnockedOut, int Simulations, int LeastLoss = 0, int WorstLoss = 0) : CombatOdds;
 
     /// <summary>The engine can't model something in the Combat: any odds would be wrong.</summary>
     /// <param name="Cards">Names of the cards to blame, each once; one that the game hides is only "a secret" or "a hidden card".</param>
@@ -24,7 +25,7 @@ public abstract record CombatOdds
         if (!estimate.Exact && estimate.Completed < MinSimulations) return new TooFewSimulations(estimate.Completed);
         double Percent(int count) => 100.0 * count / estimate.Completed;
         return new Odds(Percent(estimate.Wins), Percent(estimate.Ties), Percent(estimate.Losses),
-            Percent(estimate.KnocksOut), Percent(estimate.KnockedOut), estimate.Completed, estimate.WorstLoss);
+            Percent(estimate.KnocksOut), Percent(estimate.KnockedOut), estimate.Completed, estimate.LeastLoss, estimate.WorstLoss);
     }
 }
 
